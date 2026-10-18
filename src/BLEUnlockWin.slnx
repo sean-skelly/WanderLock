@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="BLEUnlockWin.Tests/BLEUnlockWin.Tests.csproj" />
+  <Project Path="BLEUnlockWin/BLEUnlockWin.csproj" />
+</Solution>

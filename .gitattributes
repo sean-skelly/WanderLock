@@ -1,0 +1,6 @@
+# Text files should always be treated as text
+*.cs text
+*.csproj text
+*.md text
+*.json text
+*.xml text

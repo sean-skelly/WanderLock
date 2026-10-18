@@ -1,0 +1,13 @@
+﻿# Build results (bin, obj folders and contents)
+**/bin
+**/obj
+
+# Visual Studio
+**/.vs/
+
+# Rider
+**/.idea/
+
+# Test Results (coverage files go here when running with --coverage)
+**/TestResults
+**/coverage*.xml
