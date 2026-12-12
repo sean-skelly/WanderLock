@@ -1,6 +1,6 @@
-# Testing Instructions - xUnit v3 MTP with .NET 10
+# Testing Instructions - xUnit v3 MTP with .NET 11
 
-This guide covers testing and code coverage setup, execution, and artifact management for BLEUnlockWin using Microsoft Testing Platform (MTP) on .NET 10.
+This guide covers testing and code coverage setup, execution, and artifact management for BLEUnlockWin using Microsoft Testing Platform (MTP) on .NET 11.
 
 ---
 
@@ -25,73 +25,35 @@ The root `global.json` file configures test execution:
 - This enables the `--coverage` flag integration with Microsoft.Testing.Extensions.CodeCoverage
 - Without this, coverage collection will fail with "incompatible test runner" errors
 
-**Note:** The `sdk.version` section (if present) is for SDK version pinning and is **optional**. Only the `test.runner` setting is required for MTP.
+### Creating global.json (if not exists)
 
-### Creating global.json
-
-If `global.json` doesn't exist at your project root:
-
-1. Create it at: `global.json`
+1. Create at: `global.json`
 2. Add only the test runner configuration above
-3. SDK version section (`sdk.version`) is optional - add only if you need to pin a specific SDK version for CI/reproducibility
-
-**Why This Works:** 
-- xUnit v3 supports multiple test runners (VSTest, MTP)
-- The `test.runner` setting in global.json selects the MTP runner by default for all xUnit tests in this project
-- This eliminates the need for per-test-project configuration or runner registration in csproj files
+3. SDK version section (`sdk.version`) is optional
 
 ---
 
-## Quick Start
+## Test Execution
 
-### Setup
-
-Add this package to your test project's `.csproj`:
-
-```xml
-<ItemGroup>
-  <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0">
-    <PrivateAssets>all</PrivateAssets>
-    <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-  </PackageReference>
-</ItemGroup>
-```
-
-**That's it!** Run tests and coverage is automatically collected.
-
----
-
-## Test Execution with Coverage
-
-### Binary Format (Default)
-
-Run tests to collect coverage in compact binary format:
+### Run Tests (No Coverage)
 
 ```bash
-dotnet test src/BLEUnlockWin.Tests.csproj -- --coverage
+dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 ```
 
-**Output:**
+**Expected output:**
 ```
-Running tests from ...\BLEUnlockWin.Tests.dll (net10.0|x64)
-C:\...\BLEUnlockWin.Tests.dll passed (842ms)
-
-In process file artifacts produced:
-  - C:\...\TestResults\<uuid>.coverage
+Running tests from .../BLEUnlockWin.Tests.dll (net11.0|x64)
+C:\...\BLEUnlockWin.Tests.dll (net11.0|x64) passed (~3s)
 
 Test run summary: Passed!
-  total: 72
+  total: 118
   failed: 0
-  succeeded: 72
+  succeeded: 118
   skipped: 0
-  duration: 1s 307ms
 ```
 
-**Coverage File Details:**
-- **Location:** `src/BLEUnlockWin.Tests/TestResults/<uuid>.coverage`
-- **Size:** ~50KB (compact binary PDB format)
-- **Format:** Microsoft Testing Platform proprietary coverage binary
-- **Persistence:** Created automatically, persists after test run
+All tests are expected to pass. This command does not create artifact files.
 
 ### XML Format (Human-Readable)
 
@@ -104,25 +66,19 @@ dotnet test --coverage --coverage-output-format cobertura
 **Output:**
 - **Location:** `TestResults/<uuid>.cobertura.xml`
 - **Format:** Human-readable Cobertura XML
-- **No conversion needed** - Generated natively by Microsoft Testing Platform
+- **Includes:** Line and branch coverage per class/method
 
-**XML includes:**
-- Line coverage (`line-rate`)
-- Branch coverage (`branch-rate`)
-- Per-class/method line hits and misses
-- Full file paths for context
+### Coverage Commands Reference
 
-### Format Support Matrix
+| Command | Purpose |
+|---------|---------|
+| `dotnet test --verbosity minimal` | Run tests (no coverage) |
+| `dotnet test --coverage` | Run with binary coverage collection |
+| `dotnet test --coverage --coverage-output-format cobertura` | Run with XML coverage output |
 
-The Microsoft Testing Platform extension supports these formats via `--coverage-output-format`:
+### Troubleshooting: Smart App Control
 
-| Format | Description | Status in v18.12.0 |
-|--------|-------------|---------------------|
-| `coverage` | Binary `.coverage` file (default) | ✅ **WORKS** - Compact, fast |
-| `cobertura` | Cobertura XML format | ⚠️ Flag not fully working |
-| `json` | JSON format | ⚠️ Available if needed later |
-
-**Note:** For reliable Cobertura XML output, use ReportGenerator (see Viewing Coverage below).
+If Windows Smart App Control is on, it can occasionally block the test host from loading a freshly built, unsigned `BLEUnlockWin.dll` and show a Windows Defender signing warning. The block is logged in **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational** (events 3033/3077). Re-running usually succeeds once Defender has checked the new file.
 
 ---
 
@@ -145,39 +101,89 @@ reportgenerator -reports:"src/BLEUnlockWin.Tests/TestResults/*.coverage" `
 start coverage-report\index.html
 ```
 
-### Option 2: IDE Coverage Tools
+### Option 2: PowerShell Script (Quick Check)
 
-Visual Studio / Rider may have built-in coverage viewers for the binary format.
+```powershell
+# Quick line coverage summary from XML
+Get-Content TestResults\*.cobertura.xml | Select-String "line-rate"
+```
+
+Note that Cobertura lists compiler-generated classes (lambdas, async state machines) separately, so one source file can appear on several `<class>` rows. Combine them per file to get per-file coverage.
+
+---
+
+## Coverage Limitations ⚠️ WPF Architecture Constraint
+
+### Why Overall Coverage is ~77% (Not 90%)
+
+#### 1. **WPF STA Thread Model Blocks UI Testing** 🔴
+
+- **Problem:** WPF requires Single-Threaded Apartment (STA) threading model
+- **Test Runner:** xUnit MTP runs tests on Multi-Threaded Apartment (MTA) threads
+- **Result:** Constructing a WPF `Window` in a test throws `InvalidOperationException`
+
+**Impact on Coverage:**
+| Component | Testable? | Line coverage |
+|-----------|-----------|---------------|
+| `MainWindow.xaml.cs` | ❌ No (STA) | 0% |
+| `App.xaml.cs` | ❌ No (needs a running `Application`) | 0% |
+
+To keep this gap small, both files contain almost no logic: `App` only builds the DI container and shows `MainWindow`, and `MainWindow` only sets its `DataContext` and triggers the first scan. All behavior is in the view models and services. `DependencyInjectionTests.MainWindow_IsRegistered` checks that `MainWindow` is registered without constructing it.
+
+#### 2. **Non-UI Code**
+
+| Component | Line coverage | Notes |
+|-----------|---------------|-------|
+| DependencyInjection.cs | 100% | |
+| NotificationService.cs | 92% | Stub implementation |
+| SettingsService.cs | 88% | |
+| DeviceViewModel.cs | 88% | |
+| SettingsViewModel.cs | 77% | Mostly the untested fire-and-forget wrappers (`Save()`, `ResetToDefaults()`, `SaveSettings()`) |
+| BleService.cs | 76% | |
+| Device.cs | 72% | |
+| EventManager.cs | 69% | |
+| Settings.cs | 50% | `Validate()` untested |
+
+---
+
+## Coverage Target Reality Check
+
+| Metric | Target | Actual (2026-12-12) | Notes |
+|--------|--------|---------------------|-------|
+| Overall Line Coverage | 90% | 76.9% | WPF UI files are 0% |
+| Overall Branch Coverage | 90% | 67.1% | |
+| Non-UI code | 90% | 50–100% per file | See the table above |
+
+### Options for the Target
+
+**Option A: Lower the overall target to ~75%**
+- Accepts the WPF STA limitation
+- Focus on non-UI code quality
+
+**Option B: Split Targets**
+- Non-UI code: 90% line
+- WPF UI code: no target (kept thin instead)
+
+**Option C: Create WPF Test Host** (4-6 hours effort)
+- Significant work to create STA-compliant test environment
+- Not recommended unless strict coverage mandates exist
 
 ---
 
 ## Artifact Management
 
-### Why This Works
-
-The `Microsoft.Testing.Extensions.CodeCoverage v18.12.0` package requires:
-- **global.json** with `test.runner: Microsoft.Testing.Platform` to select the MTP runner (required for xUnit v3)
-- ✅ No additional csproj configuration needed when global.json is properly configured
-- ✅ Simple `--coverage` flag activation
-- ✅ Generates compact binary format (~50KB vs hundreds of KB for XML)
-- ✅ Fast collection, minimal overhead
-
-**Prerequisites:**
-1. Ensure `global.json` exists at repository root with correct test runner setting (`test.runner: Microsoft.Testing.Platform`)
-2. .NET SDK 10.x or later is installed (sdk.version section optional - not required for MTP)
-
 ### Workflow: Run → View → Clean
 
 1. **Run tests with coverage:**
    ```bash
-   dotnet test src/BLEUnlockWin.Tests.csproj -- --coverage
+   dotnet test --coverage
    ```
 
-2. **Check coverage** (via ReportGenerator or IDE tools) - see [Viewing Coverage](#viewing-coverage) section
+2. **Check coverage** (via ReportGenerator or PowerShell)
 
 3. **Clean up artifacts** once results are saved/viewed:
-   ```bash
-   # Delete all TestResults files and folders at root level
+   ```powershell
+   # Delete all TestResults files at root level
    Remove-Item TestResults\* -Recurse -Force
    
    # Also clean test project subfolder if it exists
@@ -185,63 +191,138 @@ The `Microsoft.Testing.Extensions.CodeCoverage v18.12.0` package requires:
    ```
 
 **Note:** 
-- `TestResults/` is in `.gitignore`, so it won't be committed to git
+- `TestResults/` should be in `.gitignore` (not committed to git)
 - Binary format persists after test run (manual cleanup recommended)
-- Keeping folders long-term can accumulate multiple coverage files over time
 
-### Cleanup by Pattern
+---
 
-To clean specific file types:
+## Expected Test Results
 
-```bash
-# Remove only binary coverage files
-Remove-Item **/TestResults/*.coverage -ErrorAction SilentlyContinue
+### All 118 Tests Pass ✅
 
-# Remove only XML coverage files
-Remove-Item **/TestResults/*.cobertura.xml -ErrorAction SilentlyContinue
+| Test file | Covers |
+|-----------|--------|
+| `DependencyInjectionTests.cs` | Container registrations, shared singletons, settings path, `MainWindow` registration |
+| `Model/DeviceTests.cs` | Device identity and MAC handling |
+| `Model/Services/BleServiceTests.cs` | Monitored set, MAC→UUID map, simulated scan (stable IDs, monitored flags, scan never clears monitoring) |
+| `Model/Services/SettingsServiceTests.cs` | Load/save round-trips, corrupt files, monitored-device persistence, shared vs. owned `BleService`, default path |
+| `Model/Services/NotificationServiceTests.cs` | Stub behavior |
+| `ViewModel/DeviceViewModelTests.cs`, `DeviceViewModelIntegrationTests.cs` | Commands, selection, status text |
+| `ViewModel/DeviceViewModelMonitoringTests.cs` | Scan → select → monitor flow, change notifications, persistence via `SettingsService` |
+| `ViewModel/SettingsViewModelTests.cs` | Loading saved values, saving without clobbering other settings, reset, disposal |
+| `EventManagerTests.cs` | Pub/sub behavior |
 
-# Remove all artifacts from TestResults folders (root and subfolders)
-Get-ChildItem -Path . -Recurse -Directory -Filter "TestResults" | ForEach-Object {
-    Remove-Item $_.FullName -Recurse -Force
+### Test Isolation
+
+Tests that touch settings files use a unique folder under `%TEMP%\BLEUnlockWinTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\BLEUnlockWin\settings.json`. Tests that scan use `new BleService(TimeSpan.Zero)` to skip the simulated scan delay.
+
+---
+
+## Stub Method Status
+
+| Search Pattern | Results |
+|----------------|---------|
+| `throw new NotImplementedException()` | 0 matches |
+| Placeholder bodies | `SettingsViewModel.OpenDeviceView()`, `NotificationService.RemoveNotification()`, `NotificationService.Dispose()` |
+
+### ⚠️ Simulated vs Real Operations
+
+| Method | Current Behavior | Replaced in |
+|--------|-----------------|-------------|
+| `BleService.ScanForDevices()` | Configurable delay (default 1.5 s), three fixed devices | Phase 5 |
+| `BleService.Unlock(Guid)` | Logs, `Thread.Sleep(500)`, returns true | Phase 6 |
+| `BleService.Lock(Guid)` | Logs, `Thread.Sleep(300)`, returns true | Phase 6 |
+| `NotificationService.ShowAsync()` | Waits 10 ms, shows nothing | Not yet scheduled |
+
+---
+
+## Test Coverage Summary (2026-12-12)
+
+```
+===================================
+BLEUnlockWin Code Coverage Report
+===================================
+
+OVERALL METRICS:
+  Line Coverage:    76.9%  (Target: 90%)
+  Branch Coverage:  67.1%  (Target: 90%)
+
+NON-UI CODE (line coverage):
+  DependencyInjection.cs:    100%
+  NotificationService.cs:     92%
+  SettingsService.cs:         88%
+  DeviceViewModel.cs:         88%
+  SettingsViewModel.cs:       77%
+  BleService.cs:              76%
+  Device.cs:                  72%
+  EventManager.cs:            69%
+  Settings.cs:                50%
+
+WPF UI CODE (not unit-testable):
+  App.xaml.cs, MainWindow.xaml.cs: 0%
+
+TOTAL TESTS: 118
+PASSING:     118 ✅
+FAILING:       0
+```
+
+---
+
+## Testing Best Practices
+
+### For Non-UI Code
+
+Write tests that:
+- Test business logic, not UI behavior
+- Use a unique temp settings path per test, never the default path
+- Verify state changes and side effects
+
+**Example:**
+```csharp
+// Good: tests view model logic with real, isolated services
+var ble = new BleService(TimeSpan.Zero);
+var viewModel = new DeviceViewModel(ble);
+await viewModel.ScanAsync();
+viewModel.Device = viewModel.Devices[0];
+viewModel.ToggleMonitoringCommand.Execute(null);
+Assert.True(ble.IsMonitoring(viewModel.Devices[0].Uuid));
+
+// Bad: constructs a WPF window (fails on MTA test threads)
+var mainWindow = new MainWindow(viewModel);
+```
+
+### For Simulated Operations
+
+Test the simulation's contract (what callers rely on), not its timing:
+
+```csharp
+[Fact]
+public async Task ScanForDevices_ReturnsStableIdsAcrossScans()
+{
+    var ble = new BleService(TimeSpan.Zero);
+
+    var first = await ble.ScanForDevices();
+    var second = await ble.ScanForDevices();
+
+    Assert.Equal(first.Select(d => d.Uuid), second.Select(d => d.Uuid));
 }
 ```
 
 ---
 
-## Package Versions Tested
+## Next Steps After Testing
 
-| Version | Works | Notes |
-|---------|-------|-------|
-| coverlet.collector 6.0.2 | ❌ No | Requires VSTest runner, incompatible with MTP |
-| Microsoft.Testing.Extensions.CodeCoverage 17.x | ⚠️ Experimental | Had registration issues |
-| **Microsoft.Testing.Extensions.CodeCoverage 18.12.0** | ✅ **Yes** | Clean integration, just add and run |
+### Phase 5: Hardware Integration Tests
+Once real BLE hardware is available:
+1. Add tests for real discovery and RSSI paths behind an injectable abstraction
+2. Test timeout scenarios (connection timeouts, device busy)
+3. Verify error handling maps to appropriate exceptions
 
----
-
-## Coverage Target
-
-- **Target:** 90% line coverage
-- **Current Setup:** Binary format collection with optional ReportGenerator conversion
-- **Documentation Date:** 2026-10-17
+### Phase 6: Automation Engine
+The proximity engine is pure logic over an RSSI sample stream (PLAN §4 "TDD note"), so it can be developed test-first now against simulated samples.
 
 ---
 
-## Status Summary
-
-| Item | Value |
-|------|-------|
-| **Status** | ✅ Working - package reference + `--coverage` flag |
-| **Artifact Location** | `TestResults/` folder (in `.gitignore`) |
-| **Default Format** | Binary `.coverage` |
-| **XML Alternative** | Cobertura XML via `--coverage-output-format cobertura` or ReportGenerator |
-| **Cleanup Command** | `Remove-Item TestResults\* -Recurse -Force` |
-
----
-
-## Additional Notes
-
-- Tests run without errors and coverage is collected in parallel
-- No external tools required for basic binary format usage
-- Binary format persists after test run (manual cleanup recommended)
-- Coverage output supports full xUnit v3 MTP integration on .NET 10
-- Follow the **Run → View → Clean** workflow to keep workspace tidy
+**Last updated:** 2026-12-12  
+**Phase Status:** Phases 1–4 complete — simulation mode  
+**Coverage Target Note:** Actual figures measured with `--coverage-output-format cobertura`

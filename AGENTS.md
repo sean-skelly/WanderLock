@@ -36,7 +36,7 @@ For detailed technical guidance, consult specific files in `docs/`:
 
 These technology and architecture decisions are locked-in and should never be altered:
 
-- **Platform**: `.NET 10`, Windows (`net10.0-windows`)
+- **Platform**: `.NET 11`, Windows (`net11.0-windows`)
 - **UI Framework**: WPF (Windows Presentation Foundation) for the UI component
 - **Architecture Pattern**: MVVM (Model-View-ViewModel) design pattern
 - **Test Framework**: xUnit v3 MTP with Microsoft Testing Platform
@@ -221,7 +221,7 @@ edit({"path": "file.md", "oldString": "<exact string from read output>", "newStr
 If an agent encounters uncertainty about whether to make a change:
 
 1. **Stop and confirm**: "I'm considering changing X - should I proceed?"
-2. **Reference immutable rules**: "This decision aligns with our .NET 10 MTP platform decision"
+2. **Reference immutable rules**: "This decision aligns with our .NET 11 MTP platform decision"
 3. **Ask for clarification**: "Do you want me to edit this file, or would you prefer to handle it?"
 
 ---

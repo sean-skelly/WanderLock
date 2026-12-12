@@ -1,8 +1,8 @@
 ﻿# Architecture Document - BLEUnlock Windows Port
 
-This document outlines the architecture for the Windows port of macOS BLEUnlock, built using .NET 10, WPF, and MVVM pattern.
+This document outlines the architecture for the Windows port of macOS BLEUnlock, built using .NET 11, WPF, and MVVM pattern.
 
-**Platform:** Windows (.NET 10, WPF, WinForms integration)  
+**Platform:** Windows (.NET 11, WPF, WinForms integration)  
 **Pattern:** MVVM (Model-View-ViewModel)  
 **Test Framework:** xUnit v3 MTP with Microsoft Testing Platform  
 
@@ -11,6 +11,8 @@ This document outlines the architecture for the Windows port of macOS BLEUnlock,
 ## Overview
 
 The application is a system tray app that monitors Bluetooth Low Energy (BLE) devices and triggers unlock/lock actions based on proximity detection. It follows a layered architecture with clear separation of concerns.
+
+> **Current vs. target.** This document describes the target architecture. Today the app is a WPF window with simulated BLE. The tray icon, toast notifications, real Bluetooth APIs, EventManager-driven flows and the unlock trigger flow below are **not built yet** (see [`PLAN.md`](./PLAN.md) §5 for phases and [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) for current status). Sections marked **(current)** describe the code as it is.
 
 ### Original macOS BLEUnlock Reference
 - **Source:** `..\BLEUnlockMac\BLEUnlock`
@@ -30,8 +32,8 @@ Pure data classes with no dependencies or business logic.
 
 | Class | File | Purpose |
 |-------|------|---------|
-| `Device` | `Models/Device.cs` | BLE device model (UUID, name, MAC address, RSSI) |
-| `Settings` | `Models/Settings.cs` | Application configuration |
+| `Device` | `Model/Device.cs` | BLE device model (UUID, name, MAC address, RSSI) |
+| `Settings` | `Model/Settings.cs` | Application configuration |
 
 **Key Features:**
 - Immutable where possible
@@ -52,8 +54,8 @@ macOS Original Flow:
 Windows Port Flow:
 1. Device.Id (Guid) ↔ macOS uuid: UUID ✅
 2. Device.Address (string) ↔ macAddr: String ✅
-3. Settings.DeviceMacMappings ↔ deviceMACs dictionary ✅
-4. IBleService.GetUuidFromMac() ↔ remapMonitoredUUID logic ⚠️ Partial
+3. BleService._macToUuidMap ↔ deviceMACs dictionary ⚠️ In memory only (not in Settings, not persisted)
+4. IDeviceService.GetUuidFromMac() ↔ remapMonitoredUUID logic ⚠️ Lookup only; no remapping yet
 ```
 
 ---
@@ -62,19 +64,25 @@ Windows Port Flow:
 
 Business logic wrapped in interfaces for testability and dependency injection.
 
-#### Service Interfaces
+#### Services (current)
 
-| Interface | File | Responsibilities |
-|-----------|------|------------------|
-| `IBleService` | `Services/Interfaces/IBleService.cs` | Bluetooth scanning, device monitoring, unlock/lock commands |
-| `ITrayIconService` | `Services/Interfaces/ITrayIconService.cs` | System tray icon display and context menu management |
-| `INotificationService` | `Services/Interfaces/INotificationService.cs` | Toast/notification delivery |
-| `SettingsService` | `Services/SettingsService.cs` | Configuration persistence (singleton pattern) |
+| Type | File | Responsibilities |
+|------|------|------------------|
+| `IDeviceService` / `BleService` | `Model/Services/IDeviceService.cs`, `BleService.cs` | Scanning (simulated), the monitored-device set, MAC→UUID map; unlock/lock stubs |
+| `INotificationService` / `NotificationService` | `Model/Services/INotificationService.cs`, `NotificationService.cs` | Toast/notification delivery (stub) |
+| `SettingsService` | `Model/Services/SettingsService.cs` | Settings persistence; keeps saved monitored devices in sync with `BleService` |
+
+#### Planned services
+
+| Interface | Phase | Responsibilities |
+|-----------|-------|------------------|
+| Proximity automation engine | 6 | Lock/unlock decisions from an RSSI sample stream |
+| `ITrayIconService` | 7 | System tray icon display and context menu management |
 
 **Key Features:**
-- All interfaces follow dependency inversion principle
-- Concrete implementations in `Services/` folder
-- Thread-safe operations for BLE scanning and notifications
+- Wired together by the DI container in `DependencyInjection.cs` (one shared instance of each service)
+- The view models currently depend on the concrete `BleService`, because several members they use are not on `IDeviceService`
+- `BleService`'s monitored set is lock-protected and is the single source of truth for "monitored"
 
 ---
 
@@ -151,7 +159,7 @@ XAML-based WPF user interface components.
 
 | View | File | Content |
 |------|------|---------|
-| `MainWindow` | `MainWindow.xaml`/`.cs` | Device picker, status display, control buttons, tray menu |
+| `MainWindow` | `MainWindow.xaml`/`.cs` | Device list, status display, Start/Stop Monitoring and Scan buttons. Bindings only; the code-behind sets `DataContext` and starts the first scan. Tray menu is Phase 7 |
 
 ---
 
@@ -293,7 +301,7 @@ void Publish(object? data)
 
 ### Data Flow Examples
 
-#### Unlock Trigger Flow
+#### Unlock Trigger Flow (target design — Phase 6; will follow PLAN §4 Risk 1)
 
 ```
 1. BLE Service detects RSSI > unlock threshold
@@ -315,27 +323,29 @@ void Publish(object? data)
 9. Displays toast notification "Device Unlocked"
 ```
 
-#### Device Monitoring Flow
+#### Device Monitoring Flow (current)
 
 ```
-1. User selects device in MainWindow
+1. MainWindow opens → ScanForDevicesCommand runs
    │
-2. DeviceViewModel adds UUID to monitoring list
+2. BleService.ScanForDevices() returns devices (simulated),
+   recording each MAC→UUID pair in BleService
    │
-3. Publishes event to EventManager
+3. DeviceViewModel.Devices is replaced; the selection is kept by UUID
+   │
+4. User selects a device (ListBox ↔ DeviceViewModel.Device);
+   selecting does not start monitoring
+   │
+5. User clicks Start Monitoring → ToggleMonitoringCommand
    ▼
-4. IBleService subscribes and adds to monitored set
+6. BleService.AddMonitoredDevice(uuid) and
+   SettingsService.AddMonitoredUuid(uuid) + SaveSettings()
    │
-5. BLE Service starts scanning for this device
-   │
-6. On device discovery:
-   - Updates MAC→UUID mapping (SettingsService)
-   - Shows in DeviceViewModel
-   │
-7. Displays device in UI with current RSSI
+7. On next startup SettingsService loads MonitoringUuids
+   and registers them with BleService
 ```
 
-#### UUID Rotation Handling Flow
+#### UUID Rotation Handling Flow (target design — not implemented)
 
 ```
 1. Device UUID changes (from A to B)
@@ -359,25 +369,26 @@ void Publish(object? data)
 
 ### Lifecycle Management
 
-#### Application Startup
+#### Application Startup (current)
 
 ```
-1. Main app initializes
+1. App.OnStartup calls DependencyInjection.ConfigureServices()
+   (App.xaml has no StartupUri; MainWindow needs constructor injection)
    │
-2. Creates SettingsService (singleton)
+2. Resolves MainWindow, which pulls in DeviceViewModel
+   → BleService + SettingsService (singletons)
    │
-3. Loads saved settings from file
+3. SettingsService loads %APPDATA%\BLEUnlockWin\settings.json
+   and registers saved monitored devices with BleService
    │
-4. Initializes EventManager
-   │
-5. Instantiates ViewModels (injected Services)
-   │
-6. Shows MainWindow
-   │
-7. Registers TrayIcon click handler → opens MainWindow
+4. Shows MainWindow; on Loaded it starts the first scan
 ```
+
+Planned additions: TrayIcon setup (Phase 7) and starting the automation engine (Phase 6).
 
 #### Application Shutdown
+
+Current: `App.OnExit` disposes the DI container, which disposes the singletons. Settings are already saved whenever monitoring changes. Target sequence:
 
 ```
 1. User closes app / Exit selected
@@ -447,18 +458,22 @@ public class DeviceViewModel : IDisposable
 
 | Setting | Property/Field | Type | Default |
 |---------|----------------|------|---------|
-| Unlock RSSI Threshold | `Settings.UnlockRSSIThreshold` | int | -60 dBm |
-| Lock RSSI Threshold | `Settings.LockRSSIThreshold` | int | -80 dBm |
-| Signal Timeout | `Settings.SignalTimeout` | double | 3.0 seconds |
-| Proximity Timeout | `Settings.ProximityTimeout` | double | 5.0 seconds |
-| Auto-check Updates | `SettingsViewModel.AutoCheckUpdates` | bool | true |
-| Legacy Protocol | `SettingsViewModel.UseLegacyProtocol` | bool | false |
+| Unlock RSSI Threshold | `Settings.UnlockRssiThreshold` | int | -60 dBm |
+| Lock RSSI Threshold | `Settings.LockRssiThreshold` | int | -70 dBm |
+| Signal Timeout | `Settings.SignalTimeout` | int | 5000 ms |
+| Monitored devices | `Settings.MonitoringUuids` | HashSet&lt;Guid&gt; | empty |
+| Auto-check Updates | `Settings.AutoCheckUpdates` | bool | true |
+| Legacy Protocol | `Settings.UseLegacyProtocol` | bool | false |
+| Selected Mode | `Settings.SelectedMode` | string | "Default" |
+| Auto-connect | `Settings.AutoConnectEnabled` | bool | true |
 
-### Persistence Location
+The Phase 8 options (Delay to Lock, No-Signal Timeout, unlock strategy toggle, etc.) are not in `Settings` yet.
 
-- **File:** `%APPDATA%\BLEUnlockWin\settings.json`
-- **Format:** JSON via Newtonsoft.Json
-- **Structure:** Preserves macOS compatibility where possible
+### Persistence Location (current)
+
+- **File:** `%APPDATA%\BLEUnlockWin\settings.json` (folder created on first save)
+- **Format:** the whole `Settings` object as JSON via `System.Text.Json` (`Newtonsoft.Json` is referenced but unused)
+- **Robustness:** missing properties keep their defaults; an unreadable file falls back to defaults
 
 ---
 
@@ -472,9 +487,7 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for complet
 - Service interface implementations (mocked with Moq)
 - Configuration parsing and validation
 
-**Test Files:**
-- `src/BLEUnlockWin.Tests/DeviceTests.cs`
-- `src/BLEUnlockWin.Tests/SettingsServiceTests.cs`
+**Test Files:** `src/BLEUnlockWin.Tests/` — `DependencyInjectionTests.cs`, `EventManagerTests.cs`, `Model/`, `Model/Services/`, `ViewModel/` (see TESTING_INSTRUCTIONS for what each covers)
 
 ### Integration Tests
 
@@ -482,7 +495,7 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for complet
 - Notification delivery (toast creation)
 - Settings persistence (load/save cycles)
 
-### Test Framework Configuration (xUnit v3 MTP on .NET 10)
+### Test Framework Configuration (xUnit v3 MTP on .NET 11)
 
 **Key Features:**
 - xUnit v3 v4.0.2 with Microsoft Testing Platform runner
@@ -491,15 +504,15 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for complet
 
 **Test Execution:**
 ```bash
-# Run all tests (MTP runner on .NET 10)
+# Run all tests (MTP runner on .NET 11)
 dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 
 # Run with code coverage
 dotnet test --coverage --coverage-output-format cobertura
 ```
 
-**Test Count:** 72 tests total  
-**Code Coverage Target:** 90% line coverage
+**Test Count:** 118 tests, all passing (2026-12-12)  
+**Code Coverage Target:** 90% line coverage (actual: 76.9% overall; the WPF UI files are not unit-testable)
 
 ### What We Skip
 
@@ -537,4 +550,4 @@ dotnet test --coverage --coverage-output-format cobertura
 
 ---
 
-Last updated: 2026-10-17
+Last updated: 2026-12-12

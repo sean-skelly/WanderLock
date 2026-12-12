@@ -7,43 +7,83 @@ using System.Threading.Tasks;
 namespace BLEUnlockWin.Model.Services;
 
 /// <summary>
+/// One RSSI reading for a device, as received from an advertisement.
+/// </summary>
+public readonly record struct RssiSample(Guid Device, int Rssi);
+
+/// <summary>
 /// Service for handling Bluetooth Low Energy operations
 /// </summary>
 public class BleService : IDeviceService
 {
     private readonly object _lock = new();
-    private HashSet<Guid> _monitoredDevices = new();
-    private Dictionary<string, Guid> _macToUuidMap = new();
+    private readonly HashSet<Guid> _monitoredDevices = new();
+    private readonly Dictionary<string, Guid> _macToUuidMap = new();
+    private readonly TimeSpan _simulatedScanDuration;
+
+    /// <summary>
+    /// Devices returned by the simulated scan (SIMULATION MODE — replaced by real
+    /// WinRT discovery in Phase 5). Address is a static MAC; RSSI is a fixed sample.
+    /// </summary>
+    private static readonly (string Mac, string Name, int Rssi)[] SimulatedDevices =
+    {
+        ("00:11:22:33:44:55", "Simulated Phone", -52),
+        ("AA:BB:CC:DD:EE:FF", "Simulated Watch", -67),
+        ("12:34:56:78:9A:BC", "Simulated Tag", -81)
+    };
+
+    /// <summary>
+    /// Create a BLE service with the default simulated scan duration (1.5 s)
+    /// </summary>
+    public BleService() : this(TimeSpan.FromMilliseconds(1500)) { }
+
+    /// <summary>
+    /// Create a BLE service with a custom simulated scan duration (use TimeSpan.Zero in tests)
+    /// </summary>
+    public BleService(TimeSpan simulatedScanDuration)
+    {
+        _simulatedScanDuration = simulatedScanDuration;
+    }
 
     /// <summary>
     /// Start BLE scanning (simulated for non-hardware builds)
     /// </summary>
     public async Task StartScanningAsync()
     {
-        try
-        {
-            await Task.Delay(100); // Simulate scanning time
-        }
-        catch { }
+        await ScanForDevices();
     }
 
     /// <summary>
-    /// Stop BLE scanning
+    /// Stop BLE scanning. The simulated scan is a one-shot operation, so there is nothing
+    /// to stop yet. This must never touch the monitored-device set.
     /// </summary>
     public void StopScanning()
     {
-        _monitoredDevices.Clear();
     }
+
+    /// <summary>
+    /// Raised for every RSSI reading of a device. In simulation mode only by <see cref="EmitSimulatedSamples"/>;
+    /// in Phase 5 by the advertisement watcher.
+    /// </summary>
+    public event EventHandler<RssiSample>? RssiSampleReceived;
+
+    /// <summary>
+    /// Raised after the monitored set changes (raised outside the internal lock).
+    /// </summary>
+    public event EventHandler? MonitoredDevicesChanged;
 
     /// <summary>
     /// Add a device to the monitoring list
     /// </summary>
     public void AddMonitoredDevice(Guid deviceId)
     {
+        bool changed;
         lock (_lock)
         {
-            _monitoredDevices.Add(deviceId);
+            changed = _monitoredDevices.Add(deviceId);
         }
+        if (changed)
+            MonitoredDevicesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -51,21 +91,51 @@ public class BleService : IDeviceService
     /// </summary>
     public void RemoveMonitoredDevice(Guid deviceId)
     {
+        bool changed;
         lock (_lock)
         {
-            _monitoredDevices.Remove(deviceId);
+            changed = _monitoredDevices.Remove(deviceId);
+        }
+        if (changed)
+            MonitoredDevicesChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// SIMULATION MODE: send one reading, at its fixed RSSI, for each monitored simulated device.
+    /// The automation host calls this once a second until real advertisements arrive in Phase 5.
+    /// </summary>
+    public void EmitSimulatedSamples()
+    {
+        var monitored = GetMonitoredUuids();
+        foreach (var (mac, _, rssi) in SimulatedDevices)
+        {
+            var id = CreateDeviceGuid(mac);
+            if (monitored.Contains(id))
+                RssiSampleReceived?.Invoke(this, new RssiSample(id, rssi));
         }
     }
 
     /// <summary>
     /// Check if a device is being monitored
     /// </summary>
-    public bool IsMonitoring(Guid deviceId) => _monitoredDevices.Contains(deviceId);
+    public bool IsMonitoring(Guid deviceId)
+    {
+        lock (_lock)
+        {
+            return _monitoredDevices.Contains(deviceId);
+        }
+    }
 
     /// <summary>
     /// Get all monitored device GUIDs
     /// </summary>
-    public HashSet<Guid> GetMonitoredUuids() => new(_monitoredDevices);
+    public HashSet<Guid> GetMonitoredUuids()
+    {
+        lock (_lock)
+        {
+            return new HashSet<Guid>(_monitoredDevices);
+        }
+    }
 
     /// <summary>
     /// Create a Guid from MAC address using SHA256 hash
@@ -120,22 +190,6 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// Unlock a device (simulate BLE operation)
-    /// </summary>
-    public void Unlock(Guid deviceId)
-    {
-        // Simulated unlock - in real app would send unlock command via BLE
-    }
-
-    /// <summary>
-    /// Lock a device (simulate BLE operation)
-    /// </summary>
-    public void Lock(Guid deviceId)
-    {
-        // Simulated lock - in real app would send lock command via BLE
-    }
-
-    /// <summary>
     /// Toggle monitoring status for a device
     /// </summary>
     public void ToggleMonitoring(Guid deviceId)
@@ -151,11 +205,32 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// Start scanning for devices
+    /// Start scanning for devices and return discovered devices
     /// </summary>
-    public async Task ScanForDevices()
+    /// <returns>List of discovered BLE devices</returns>
+    public async Task<List<Device>> ScanForDevices()
     {
-        await StartScanningAsync();
+        Console.WriteLine("[BLE] Starting device scan (simulated)...");
+
+        if (_simulatedScanDuration > TimeSpan.Zero)
+            await Task.Delay(_simulatedScanDuration);
+
+        var discovered = new List<Device>();
+        foreach (var (mac, name, rssi) in SimulatedDevices)
+        {
+            var uuid = CreateDeviceGuid(mac);
+            UpdateMacToUuidMapping(mac, uuid);
+
+            discovered.Add(new Device(uuid, mac)
+            {
+                Name = name,
+                Rssi = rssi,
+                IsMonitored = IsMonitoring(uuid)
+            });
+        }
+
+        Console.WriteLine($"[BLE] Scan complete. Discovered {discovered.Count} device(s).");
+        return discovered;
     }
 
     public void Dispose()

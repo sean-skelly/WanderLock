@@ -20,15 +20,15 @@ This document maps macOS BLEUnlock APIs to their Windows .NET/WPF equivalents. F
 ### Device Class Structure
 
 ```csharp
-public class Device : IEquatable<Device>
+public class Device : IEqualityComparer<object>   // Equals/GetHashCode compare by Uuid
 {
     // Core Identity
     public Guid Id { get; set; }
-    public string? Name { get; set; }
-    public string Address { get; set; } = null!;  // MAC address
+    public string Name { get; set; } = "";
+    public string Address { get; set; } = "";
     
     // Signal Quality
-    public int? Rssi { get; set; }
+    public int Rssi { get; set; }
     
     // Monitoring State
     public bool IsMonitored { get; set; }
@@ -36,32 +36,31 @@ public class Device : IEquatable<Device>
     
     // Historical Tracking (UUID rotation handling)
     public List<Guid> HistoricalUuids { get; } = new();
+    
+    // Properties
+    public Guid Uuid => Id;
 }
-
-// Equality implementation for device matching by MAC
-public bool Equals(Device? other) => Address == other?.Address;
 ```
 
 ### Device Identification Strategy
 
-The app uses MAC address correlation when UUIDs rotate:
+The planned approach uses MAC address correlation when UUIDs rotate:
 
-1. **Cache MAC addresses** for monitored devices in `SettingsService.DeviceMacMappings`
-2. **On new device discovery**, check if MAC matches any cached monitored device
-3. **If match found**, update the monitored UUID to current UUID (UUID may change)
-4. **Persist mappings** via Settings persistence
+1. **Cache MAC addresses** in `BleService._macToUuidMap` ✅ (the simulated scan records every device it returns)
+2. **On new device discovery**, check if MAC matches any cached monitored device ❌ not yet
+3. **If match found**, update the monitored UUID to current UUID (UUID may change) ❌ not yet
+4. **Persist mappings** ❌ the map is in memory only today (PLAN §4 Risk 4)
+
+Device IDs are currently derived from the MAC with `BleService.CreateDeviceGuid(mac)` (SHA-256), so a given MAC always maps to the same `Guid`.
 
 ### Device Factory Methods
 
 ```csharp
 // Create from BLE advertisement data
-Device CreateDeviceFromAdvertisement(AdvertisementData data);
+Device(Guid uuid, string? additionalInfo);
 
-// Create from scanning result
-Device CreateDeviceFromScanResult(BluetoothLEConnectionStatus status, ScanResult result);
-
-// Update existing device with new RSSI
-void UpdateRssi(Guid deviceId, int newRssi);
+// Generate MAC-like address from UUID for devices without real MAC
+string GenerateAddressFromUuid(Guid uuid);
 ```
 
 ---
@@ -72,384 +71,280 @@ void UpdateRssi(Guid deviceId, int newRssi);
 
 | macOS Key | Swift Type | Windows Property/Value | Type | Description |
 |----------|------------|----------------------|------|-------------|
-| `unlockRSSI` | Int | `Settings.UnlockRSSIThreshold` | int | RSSI threshold for unlock trigger (e.g., -60) |
-| `lockRSSI` | Int | `Settings.LockRSSIThreshold` | int | RSSI threshold for lock trigger (e.g., -80) |
-| `device` | UUID? | `Settings.MonitoringUUIDs` | HashSet<Guid> | Legacy: single device → Multiple devices |
-| `devices` | [UUID] | `Settings.MonitoringUUIDs` | HashSet<Guid> | Array/set of monitored UUIDs |
-| `signalTimeout` | Double | `Settings.SignalTimeout` | double | Seconds before unlock trigger after threshold |
-| `proximityTimeout` | Double | `Settings.ProximityTimeout` | double | Seconds before lock trigger on re-entry |
-| `deviceMACs` | [String: UUID] | `Settings.DeviceMacMappings` | Dictionary<string, Guid> | MAC address → UUID mapping for tracking |
+| `unlockRSSI` | Int | `Settings.UnlockRssiThreshold` | int | RSSI threshold for unlock trigger (e.g., -60) |
+| `lockRSSI` | Int | `Settings.LockRssiThreshold` | int | RSSI threshold for lock trigger (e.g., -70) |
+| `devices` | [UUID] | `Settings.MonitoringUuids` | HashSet<Guid> | Array/set of monitored UUIDs |
+| `signalTimeout` | Int | `Settings.SignalTimeout` | int | Timeout in milliseconds before unlock trigger |
+| `autoCheckUpdates` | Bool | `Settings.AutoCheckUpdates` | bool | Whether to auto-check for updates |
+| `useLegacyProtocol` | Bool | `Settings.UseLegacyProtocol` | bool | Legacy protocol mode flag |
 
 ### Settings Class Structure
 
 ```csharp
-public class Settings : IEquatable<Settings>
+public class Settings
 {
     // Thresholds
-    public int UnlockRSSIThreshold { get; set; } = -60;
-    public int LockRSSIThreshold { get; set; } = -80;
+    public int UnlockRssiThreshold { get; set; } = -60;
+    public int LockRssiThreshold { get; set; } = -70;
     
-    // Timeouts (in seconds)
-    public double SignalTimeout { get; set; } = 3.0;
-    public double ProximityTimeout { get; set; } = 5.0;
+    // Timeouts (in milliseconds)
+    public int SignalTimeout { get; set; } = 5000;
     
     // Monitoring
-    public HashSet<Guid> MonitoringUUIDs { get; set; } = new();
-    public Dictionary<string, Guid> DeviceMacMappings { get; set; } = new();
+    public HashSet<Guid> MonitoringUuids { get; set; } = new();
+    
+    // Flags
+    public bool AutoCheckUpdates { get; set; } = true;
+    public bool UseLegacyProtocol { get; set; } = false;
+    public string SelectedMode { get; set; } = "Default";
+    public bool AutoConnectEnabled { get; set; } = true;
 }
 
-// JSON Serialization
-public static class SettingsSerialization
-{
-    JsonSerializerSettings CreateSettings();
-    string Serialize(Settings settings);
-    Settings Deserialize(string json);
-}
+// Validation
+public void Validate(); // Throws if settings out of range
 ```
-
-### Persistence Location
-
-- **File:** `%APPDATA%\BLEUnlockWin\settings.json`
-- **Format:** JSON via Newtonsoft.Json
-- **Auto-save:** On property changes in SettingsViewModel
 
 ---
 
-## IBleService Interface
+## IDeviceService Interface ⚠️ Primary BLE Service
 
-Bluetooth Low Energy operations interface.
+Bluetooth Low Energy operations interface (renamed from `IBleService` in the implementation). `BleService` is its only implementation. In the DI container one `BleService` singleton is registered both as `BleService` and as `IDeviceService`. The app's classes currently depend on `BleService` directly, because several members they use exist only on the class.
 
 ```csharp
-public interface IBleService : IDisposable
+public interface IDeviceService : IDisposable
 {
-    // Device Management
+    // Legacy static instance; the app uses the DI-registered singleton instead
+    static readonly IDeviceService Instance = new BleService();
     
-    // Add device to monitoring list (triggers scanning)
-    void AddMonitoredDevice(Guid deviceId);
-    
-    // Remove from monitoring (stops tracking)
-    void RemoveMonitoredDevice(Guid deviceId);
-    
-    // Check if device is currently being monitored
-    bool IsMonitoring(Guid deviceId);
-    
-    // Get all currently monitored UUIDs
-    HashSet<Guid> GetMonitoredUuids();
-    
-    // Scanning Operations
-    
-    // Start BLE scanning for devices
+    // Scanning
     Task StartScanningAsync();
-    
-    // Stop active scanning
     void StopScanning();
     
-    // Manual scan for nearby devices
-    Task ScanForDevices();
-    
-    // Device Control Commands
-    
-    // Send unlock command to device via GATT characteristic
-    void Unlock(Guid deviceId);
-    
-    // Send lock command to device
-    void Lock(Guid deviceId);
-    
-    // Toggle monitoring state (add/remove based on current state)
-    void ToggleMonitoring(Guid deviceId);
+    // Device Management
+    void AddMonitoredDevice(Guid deviceId);
+    void RemoveMonitoredDevice(Guid deviceId);
+    bool IsMonitoring(Guid deviceId);
+    HashSet<Guid> GetMonitoredUuids();         // Returns a copy
     
     // Device Identification
+    Guid CreateDeviceGuid(string macAddress);  // SHA-256-based, deterministic
+    void UpdateMacToUuidMapping(string mac, Guid guid);
+    Guid? GetUuidFromMac(string macAddress);   // Lookup in in-memory cache
+    bool UuidExistsInMacMappings(Guid guid);   // Check if GUID mapped to any MAC
+}
+
+// Additional members on BleService only
+public class BleService : IDeviceService
+{
+    public BleService();                                 // 1.5 s simulated scan
+    public BleService(TimeSpan simulatedScanDuration);   // TimeSpan.Zero in tests
     
-    // Create GUID from MAC address
-    Guid CreateDeviceGuid(string macAddress);
-    
-    // Update cached MAC→UUID mapping
-    void UpdateMacToUuidMapping(string macAddress, Guid guid);
-    
-    // Retrieve UUID by MAC address
-    Guid? GetUuidFromMac(string macAddress);
+    Task<List<Device>> ScanForDevices();  // Simulated: three fixed devices; IsMonitored set from the monitored set
+    void ToggleMonitoring(Guid deviceId);
+    bool Unlock(Guid deviceId);           // Stub: logs, Thread.Sleep(500), returns true if monitored
+    bool Lock(Guid deviceId);             // Stub: logs, Thread.Sleep(300), returns true if monitored
 }
 ```
 
-### IBleService Implementation Details
+The monitored-device set in `BleService` is the single source of truth for "is this device monitored". `StopScanning()` must never clear it.
 
-**Concrete Class:** `Services/BleService.cs`
+### ⚠️ SIMULATION MODE NOTICE
 
-**Key Methods:**
-- `StartScanningAsync()`: Uses `BluetoothLEDevice.FindAllAsync()`
-- `Unlock(deviceId)`: Writes to device-specific GATT characteristic
-- `Lock(deviceId)`: Writes unlock character with "lock" value
+All BLE operations are currently **simulated**. In later phases:
+
+- **Phase 5:** `ScanForDevices()`/`StartScanningAsync()` use WinRT discovery (`BluetoothLEAdvertisementWatcher` or `DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelector())`) and provide a live RSSI source.
+- **Phase 6:** `Unlock()`/`Lock()` are replaced by the proximity automation engine. Locking is `LockWorkStation()` on the PC, not a command sent to the BLE device (PLAN §4 Risk 1).
 
 ---
 
-## INotificationService Interface
+## INotificationService Interface ⚠️ Notification Handling
 
-Toast/notification delivery interface.
+Toast/notification delivery interface with different API than documented in feature parity docs.
 
 ```csharp
 public interface INotificationService : IDisposable
 {
-    // Immediate Toast Notifications
+    // Async toast notification with type enum
+    Task ShowAsync(string title, string message, NotificationType type);
     
-    // Generic toast notification
-    void ShowToast(string title, string message);
-    
-    // Context-specific unlock notification
-    void ShowUnlockToast(string deviceName);
-    
-    // Context-specific lock notification
-    void ShowLockToast(string deviceName);
-    
-    // Scheduled/Delayed notifications
-    Task ScheduleToastAsync(string title, string message, TimeSpan delay);
-    
-    // Notification Management
-    
-    // Remove specific notification by ID (for scheduled notifications)
-    void RemoveNotificationById(string notificationId);
+    void RemoveNotification(string id);
+}
+
+public enum NotificationType
+{
+    Info,    Success, Warning, Error
 }
 ```
 
-### INotificationService Implementation Details
-
-**Concrete Class:** `Services/NotificationService.cs`
-
-**Toast Content:**
-- **Unlock:** "Device Unlocked: {deviceName}" with green icon
-- **Lock:** "Device Locked: {deviceName}" with red icon
-- **Error:** Red notification for connection failures
+### Current Implementation Status: ⚠️ Stub
+- `NotificationService.ShowAsync()` waits 10 ms and shows nothing; `RemoveNotification()` is empty
+- Registered in DI as a singleton under both `NotificationService` and `INotificationService`
+- Real toast notifications are not implemented yet
 
 ---
 
-## ITrayIconService Interface
+## SettingsService (DI Singleton)
 
-System tray management interface.
+Settings persistence. Registered in DI as a singleton that shares the app's `BleService`.
 
 ```csharp
-public interface ITrayIconService : IDisposable
+public class SettingsService : IDisposable
 {
-    // Lifecycle Management
+    // %APPDATA%\BLEUnlockWin\settings.json
+    public static string DefaultFilePath { get; }
     
-    // Show app in system tray (called at startup)
-    void Show();
+    // Lazily created instance with the default path, for callers outside DI (the app doesn't use it)
+    public static SettingsService Instance { get; }
     
-    // Hide from system tray
-    void Hide();
+    // filePath defaults to DefaultFilePath. If bleService is given it is shared (not disposed by
+    // this service); otherwise a private BleService is created and owned. Saved monitored devices
+    // are registered with the BleService on load.
+    public SettingsService(string? filePath = null, BleService? bleService = null);
     
-    // Click Actions
-    event EventHandler? Clicked;
+    // Monitored devices: update both Settings.MonitoringUuids and the BleService
+    void AddMonitoredUuid(Guid uuid);
+    void RemoveMonitoredUuid(Guid uuid);
     
-    // Menu Management
+    // Persistence
+    void SaveSettings();                   // Serializes the full Settings object; creates the folder if needed
+    Settings LoadSettings();               // Same object as the Settings property
+    void LoadFromFile();                   // Reloads from file (defaults if missing/unreadable), discarding unsaved changes
     
-    // Create context menu with actions
-    ContextMenuStrip CreateMenu();
+    // Reset & Update
+    void ResetToDefaults();                // Restores defaults and saves; keeps monitored devices
+    void UpdateSettings(Settings newSettings); // Copies every field except MonitoringUuids
+    
+    // Getters
+    Settings Settings { get; }             // Live current settings (loaded values + unsaved changes)
+    BleService GetBleService();
 }
 ```
 
-### ITrayIconService Implementation Details
-
-**Concrete Class:** `Services/TrayIconService.cs`
-
-**Context Menu Structure:**
-```
-BLEUnlock Win
-├── Unlock Device      → Calls IBleService.Unlock()
-├── Lock Device        → Calls IBleService.Lock()
-├── Settings           → Opens SettingsViewModel
-├── Exit               → Closes application
-```
-
-**Left-click Behavior:** Opens MainWindow (if not already visible)
+### File Format:
+- **Default location:** `%APPDATA%\BLEUnlockWin\settings.json`; custom path via the constructor or `DependencyInjection.ConfigureServices(settingsFilePath)`
+- **Format:** the `Settings` object serialized with `System.Text.Json`. Property names are matched case-insensitively and missing properties keep their defaults. An unreadable or corrupt file falls back to defaults.
 
 ---
 
-## EventManager API (Pub/Sub Pattern)
+## EventManager (Pub/Sub Pattern)
 
 Event system for decoupled communication.
-
-### Interface
 
 ```csharp
 public class EventManager : IDisposable
 {
-    // Subscribe to typed events with direct action
+    // Subscribe to typed events
     void Subscribe<T>(Action<T> handler);
     
-    // Subscribe to generic object events
+    // Subscribe to generic events
     void Subscribe(Action<object?> handler);
     
-    // Unsubscribe specific handlers by type
+    // Publish to every subscriber (typed handlers whose type doesn't match are skipped)
+    void Publish(object? data);
+    
+    // NOTE: currently removes ALL handlers, regardless of T
     void Unsubscribe<T>();
-    
-    // Generic unsubscribe (all subscriptions)
-    void UnsubscribeAll();
 }
 ```
 
-### Event Usage Patterns
+`EventManager` is implemented and tested but not yet used by the app.
 
-#### Service Publishing RSSI Events
-
+### Usage Pattern:
 ```csharp
-// In BleService - publish RSSI updates
-public event EventHandler<int>? RssiChanged;
+// Publish event
+_eventMgr.Publish(rssiValue);
 
-void OnRssiChanged(Guid deviceId, int rssi)
+// Subscribe to typed RSSI events
+_eventMgr.Subscribe<int>(rssi => 
 {
-    _eventMgr.Publish(rssi);
-}
-
-// Trigger from scan result
-scanResult.Rssi.HasValue = 
-    RssiChanged?.Invoke(this, scanResult.Rssi.Value);
-```
-
-#### ViewModel Subscribing to Events
-
-```csharp
-// In DeviceViewModel - subscribe to RSSI events
-private readonly EventManager _deviceEventMgr;
-
-public void SubscribeToEvents(EventManager eventMgr)
-{
-    // Type-safe subscription for RSSI updates
-    _eventMgr.Subscribe<int>(rssi => 
-    {
-        Rssi = rssi;
-        OnPropertyChanged(nameof(Rssi));
-        CheckUnlockThreshold(rssi);
-    });
-}
-```
-
-#### Typed vs Generic Subscriptions
-
-**Typed Subscription (Recommended for known types):**
-```csharp
-_eventMgr.Subscribe<int>(data => 
-{
-    var rssi = data;
-    UpdateStatusText($"RSSI: {rssi}");
-});
-```
-
-**Generic Subscription (For unknown event objects):**
-```csharp
-_eventMgr.Subscribe<object?>(@event => 
-{
-    if (@event is int rssiValue)
-        Console.WriteLine($"Received RSSI: {rssiValue}");
-    
-    // Handle other event types if needed
+    Rssi = rssi;
+    OnPropertyChanged(nameof(Rssi));
 });
 ```
 
 ---
 
-## DeviceViewModel API
+## ViewModel Commands
 
-UI state management for device view.
+### DeviceViewModel
 
-### Properties
+Constructor: `DeviceViewModel(BleService bleService, SettingsService? settingsService = null)`. When a settings service is given (as it is under DI), monitoring changes are saved through it.
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `StatusText` | string | Current status message ("Waiting for device...") |
-| `Device` | Device? | Currently selected device |
-| `Rssi` | int? | Signal strength (-90 to -30) |
-| `IsMonitored` | bool | Whether device is in monitoring list |
+| Member | Behavior |
+|--------|----------|
+| `Devices` | `ObservableCollection<Device>` from the latest scan |
+| `Device` | Selected device (two-way bound to the list). Selecting does **not** start monitoring |
+| `IsMonitored` | `true` if the selected device is in `BleService`'s monitored set |
+| `Rssi`, `StatusText`, `MonitoringStatusText`, `ToggleMonitoringText`, `IsScanning` | Bindable display state |
+| `ScanAsync()` | Scans, replaces `Devices`, keeps the selection (matched by UUID), reports the device count |
 
-### Commands (ICommand)
+| Command | Implementation | Notes |
+|---------|----------------|-------|
+| `ScanForDevicesCommand` | `AsyncRelayCommand` → `ScanAsync()` | Scan errors are shown in `StatusText` |
+| `ToggleMonitoringCommand` | Adds/removes the selected device from the monitored set and saves | With no selection it prompts in `StatusText` |
+| `UnlockCommand` | Calls `BleService.Unlock()` | Stub |
+| `LockCommand` | Calls `BleService.Lock()` | Stub |
 
-| Command | Action |
-|---------|--------|
-| `UnlockCommand` | Send unlock command via IBleService |
-| `LockCommand` | Send lock command via IBleService |
-| `ToggleMonitoringCommand` | Add/remove from monitored UUIDs |
-| `ScanForDevicesCommand` | Trigger BLE scanning operation |
+### SettingsViewModel
 
-### ViewModel Methods
+Constructor: `SettingsViewModel(SettingsService settingsService)` (required). The view model does not dispose the shared service. It exposes `CurrentUnlockRssiThreshold`, `AutoCheckUpdates` and `UseLegacyProtocol`; there is no view for it yet (Phase 8).
 
-```csharp
-public partial class DeviceViewModel : INotifyPropertyChanged, IDisposable
-{
-    // Device Selection
-    public List<string> DeviceOptions { get; }  // Available device names
-    public int SelectedDeviceOptionIndex { get; set; }
-    
-    // Helper Methods
-    void SetDevice(Device? device);  // Bind device to UI
-    HashSet<Guid> GetMonitoredUuids();  // Get current monitoring list
-    
-    // Lifecycle Management
-    public void SubscribeToEvents(EventManager eventMgr);
-    public void Dispose();
-}
-```
-
----
-
-## SettingsViewModel API
-
-Configuration management UI.
-
-### Properties
-
-| Property | Type | Default | Description |
-|----------|------|---------|-------------|
-| `CurrentUnlockRssiThreshold` | int | -60 | Unlock trigger RSSI value |
-| `CurrentLockRssiTimeout` | double | 3.0 | Time before unlock after threshold |
-| `AutoCheckUpdates` | bool | true | Auto-check for updates on startup |
-| `UseLegacyProtocol` | bool | false | Use old BLE protocol (compatibility) |
-
-### Commands
-
-| Command | Action |
-|---------|--------|
-| `SaveCommand` | Save settings to file |
-| `ResetToDefaultsCommand` | Restore factory defaults |
-| `OpenDeviceViewCommand` | Navigate to device view window |
-
-### Settings Persistence Methods
-
-```csharp
-public class SettingsViewModel : IDisposable
-{
-    // Load saved settings from disk
-    void LoadSettings(Settings settings);
-    
-    // Save current settings to file
-    void SaveSettings();
-}
-```
+| Command | Implementation | Notes |
+|---------|----------------|-------|
+| `SaveCommand` | `SaveAsync()`: writes the exposed values into the live settings and saves | Other settings and monitored devices are left untouched |
+| `ResetToDefaultsCommand` | `ResetToDefaultsAsync()`: resets values and saves | Monitored devices are kept |
+| `OpenDeviceViewCommand` | Placeholder (no-op) | ⚠️ Navigation not implemented |
 
 ---
 
 ## Platform-Specific API Mappings
 
-### macOS CoreBluetooth → Windows Bluetooth APIs
+### Core Bluetooth LE APIs
 
-| macOS API | Swift | Windows Equivalent | .NET Namespace | Notes |
-|-----------|-------|-------------------|----------------|-------|
-| Find BLE devices | `CBCentralManager.ScanForPeripherals()` | `BluetoothLEDevice.FindAllAsync()` | `Windows.Devices.Bluetooth` | ✅ 100% equivalent |
-| Read RSSI | `CBPeripheral.readRSSI()` | N/A (advertisement data only) | Computed from adv data | ⚠️ Partial - no per-device RSSI in Windows |
-| Get device UUID | `CBPeripheral.identifier` | `BluetoothLEDevice.Guid` | ✅ 100% equivalent |
-| Read service | `GattService.read()` | `GattDeviceServices.GetGattsAsync()` | ✅ Full support |
-| Write characteristic | `GattCharacteristic.writeValue()` | `GattCharacteristic.WriteGattValue()` | ✅ 100% equivalent |
+| macOS API | Swift | Windows Equivalent | .NET Namespace | Status |
+|-----------|-------|-------------------|----------------|--------|
+| Find BLE devices | `CBCentralManager.scanForPeripherals()` | `BluetoothLEAdvertisementWatcher` / `DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelector())` | `Windows.Devices.Bluetooth` | ⚠️ Simulated (Phase 5) |
+| Device identifier | `CBPeripheral.identifier` | `BluetoothLEDevice.DeviceId` / `BluetoothAddress` | `Windows.Devices.Bluetooth` | ❌ Not used yet (today: `Guid` derived from the MAC) |
+| GATT Services | `CBPeripheral.discoverServices()` | `BluetoothLEDevice.GetGattServicesAsync()` | `Windows.Devices.Bluetooth.GenericAttributeProfile` | ❌ Not used yet |
 
-### macOS IOBluetooth → Windows Bluetooth APIs
+### Notification APIs
 
-| macOS API | Swift | Windows Equivalent | Notes |
-|-----------|-------|-------------------|-------|
-| Get device MAC | `IOBluetoothDevice.addressString` | `BluetoothDeviceInfo.DeviceAddress` | ⚠️ Limited - not all devices advertise MAC |
-| Paired devices list | `IOBluetoothDevice.pairedDevices()` | N/A (Windows has no exposed pairing list) | ❌ Not available on Windows |
+| macOS API | Swift | Windows Equivalent | Status |
+|-----------|-------|-------------------|--------|
+| Add notification | `UNUserNotificationCenter.addRequest()` | Windows toast notifications via `INotificationService` | ❌ Not implemented (stub) |
 
-### macOS Notifications → Windows Toast Notifications
+---
 
-| macOS API | Swift | Windows Equivalent | Notes |
-|-----------|-------|-------------------|-------|
-| Add notification | `UNUserNotificationCenter.addRequest()` | `ToastNotificationManager.CreateToastNotification()` | ✅ 90% equivalent |
-| Remove delivered | `center.removeDeliveredNotifications()` | N/A (Windows doesn't expose history) | ⚠️ Partial - cannot view past toasts |
+## Current Implementation Limitations ⚠️
+
+### 1. **BLE Operations are Simulated**
+
+All BLE command operations use delays and return hardcoded success:
+
+```csharp
+// BleService.Unlock() - SIMULATED
+public bool Unlock(Guid deviceId)
+{
+    Console.WriteLine($"[BLE] Sending UNLOCK command to device: {deviceId}");
+    Thread.Sleep(500); // Simulate operation time
+    return true; // Always succeeds (no real hardware)
+}
+```
+
+### 2. **Device Discovery Returns Fixed Simulated Devices**
+
+```csharp
+// BleService.ScanForDevices() - SIMULATED
+// Waits for the simulated scan duration (default 1.5 s), then returns
+// "Simulated Phone" (00:11:22:33:44:55, -52 dBm), "Simulated Watch" (AA:BB:CC:DD:EE:FF, -67 dBm)
+// and "Simulated Tag" (12:34:56:78:9A:BC, -81 dBm). IDs come from CreateDeviceGuid(mac).
+```
+
+RSSI values are fixed; there is no live RSSI stream until Phase 5.
+
+### 3. **MAC Address Resolution is Hash-Based**
+
+Windows doesn't have direct access to macOS Bluetooth database, so SHA256 hash is used for UUID generation from MAC addresses.
 
 ---
 
@@ -458,9 +353,10 @@ public class SettingsViewModel : IDisposable
 | Document | Focus |
 |----------|-------|
 | [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Layer structure, data flow, platform interop details |
-| [`TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Testing setup and execution |
+| [`TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Testing setup and execution with coverage |
 | [`FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity |
 
 ---
 
-Last updated: 2026-10-17
+**Last updated:** 2026-12-12  
+**Status:** Phases 1–4 complete — simulation mode

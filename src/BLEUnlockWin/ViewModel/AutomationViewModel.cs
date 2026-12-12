@@ -1,0 +1,107 @@
+using BLEUnlockWin.Model;
+using BLEUnlockWin.Model.Proximity;
+using BLEUnlockWin.Platform;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace BLEUnlockWin.ViewModel;
+
+/// <summary>
+/// Automation status for the main window: whether locking is real or a dry run,
+/// the current presence state, and the last action the engine took.
+/// </summary>
+public sealed class AutomationViewModel : ObservableObject, IDisposable
+{
+    private readonly ProximityMonitor _monitor;
+    private readonly ProximityAutomationEngine _engine;
+    private readonly DeviceViewModel _devices;
+    private UnlockStrategy? _lastStrategy;
+    private string _presenceText = "";
+    private string _lastActionText = "";
+
+    public AutomationViewModel(ProximityMonitor monitor, ProximityAutomationEngine engine, IWorkstation workstation, DeviceViewModel devices)
+    {
+        _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
+        _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+        ArgumentNullException.ThrowIfNull(workstation);
+        _devices = devices ?? throw new ArgumentNullException(nameof(devices));
+
+        IsDryRun = workstation is DryRunWorkstation;
+        _monitor.PresenceUpdated += OnPresenceUpdated;
+        _engine.AutomaticallyLocked += OnAutomaticallyLocked;
+        _engine.UserReturned += OnUserReturned;
+        Refresh();
+    }
+
+    /// <summary>True while Bluetooth is simulated: actions are reported, not performed.</summary>
+    public bool IsDryRun { get; }
+
+    public string ModeText => IsDryRun
+        ? "Dry run: Bluetooth is simulated, so the PC is never actually locked"
+        : "Active";
+
+    public string PresenceText
+    {
+        get => _presenceText;
+        private set => SetProperty(ref _presenceText, value);
+    }
+
+    public string LastActionText
+    {
+        get => _lastActionText;
+        private set => SetProperty(ref _lastActionText, value);
+    }
+
+    /// <summary>
+    /// Re-read the presence state. Changes to the monitored set don't always raise a presence update,
+    /// so the app calls this on each tick.
+    /// </summary>
+    public void Refresh()
+    {
+        PresenceText = _monitor.MonitoredDevices.Count == 0 ? "No devices monitored"
+            : _monitor.IsSuspended ? "Paused (system asleep)"
+            : _monitor.ShouldLock ? "Away"
+            : _monitor.Presence ? "Present"
+            : "Not all devices present";
+    }
+
+    public void Dispose()
+    {
+        _monitor.PresenceUpdated -= OnPresenceUpdated;
+        _engine.AutomaticallyLocked -= OnAutomaticallyLocked;
+        _engine.UserReturned -= OnUserReturned;
+    }
+
+    private void OnPresenceUpdated(object? sender, PresenceUpdate update) => Refresh();
+
+    private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
+    {
+        _lastStrategy = e.Strategy;
+        var action = (e.Strategy, IsDryRun) switch
+        {
+            (UnlockStrategy.BlankScreen, true) => "Would turn the display off",
+            (UnlockStrategy.BlankScreen, false) => "Turned the display off",
+            (_, true) => "Would lock the PC",
+            _ => "Locked the PC",
+        };
+        var rssi = e.Rssi is { } value ? $", {value} dBm" : "";
+        LastActionText = $"{action} ({ReasonText(e.Reason)}: {DeviceName(e.Device)}{rssi})";
+        Refresh();
+    }
+
+    private void OnUserReturned(object? sender, PresenceUpdate update)
+    {
+        var device = DeviceName(update.Device);
+        LastActionText = _lastStrategy == UnlockStrategy.BlankScreen
+            ? $"{(IsDryRun ? "Would wake" : "Woke")} the display (returned: {device})"
+            : $"Returned: {device}";
+        _lastStrategy = null;
+    }
+
+    private static string ReasonText(ProximityLockReason reason) =>
+        reason == ProximityLockReason.Away ? "away" : "lost";
+
+    private string DeviceName(Guid? id) =>
+        id is { } uuid && _devices.Devices.FirstOrDefault(d => d.Uuid == uuid) is { } device
+            ? device.ToString()
+            : "unknown device";
+}

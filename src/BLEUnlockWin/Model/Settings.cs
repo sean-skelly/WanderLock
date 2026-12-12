@@ -1,19 +1,91 @@
+using System.Text.Json.Serialization;
+
 namespace BLEUnlockWin.Model;
 
 /// <summary>
-/// Application settings model for persistence
+/// Which monitored devices must be close before the PC counts as attended (macOS "Unlock" device logic).
+/// </summary>
+public enum UnlockDeviceLogic
+{
+    /// <summary>Any one monitored device close is enough.</summary>
+    AnyClose = 0,
+    /// <summary>Every monitored device must be close.</summary>
+    AllClose = 1,
+}
+
+/// <summary>
+/// Which monitored devices must be away before the PC locks (macOS "Lock" device logic).
+/// </summary>
+public enum LockDeviceLogic
+{
+    /// <summary>Lock only when every monitored device is away or lost.</summary>
+    AllAway = 0,
+    /// <summary>Lock when any one monitored device is away or lost.</summary>
+    AnyAway = 1,
+}
+
+/// <summary>
+/// What happens when the user walks away (PLAN §4 Risk 1). Windows cannot type a password
+/// on the secure desktop, so "unlock" means undoing whichever action was taken.
+/// </summary>
+public enum UnlockStrategy
+{
+    /// <summary>Option A (default): lock the workstation; the user signs in as usual on return.</summary>
+    LockWorkstation = 0,
+    /// <summary>Option B: turn the display off without locking, and back on when the user returns. Weaker security.</summary>
+    BlankScreen = 1,
+}
+
+/// <summary>
+/// Application settings model for persistence. Defaults follow the macOS app.
+/// Durations are stored in milliseconds.
 /// </summary>
 public class Settings
 {
     /// <summary>
-    /// RSSI threshold for device unlock - signals stronger than this will trigger unlock
+    /// RSSI (dBm) at or above which a device counts as close
     /// </summary>
     public int UnlockRssiThreshold { get; set; } = -60;
 
     /// <summary>
-    /// RSSI threshold for lock requirement (more negative than unlock)
+    /// RSSI (dBm) below which a device counts as away; must not be stronger than the unlock threshold
     /// </summary>
-    public int LockRssiThreshold { get; set; } = -70;
+    public int LockRssiThreshold { get; set; } = -80;
+
+    /// <summary>
+    /// Delay to Lock: how long a device must measure weaker than the lock threshold before it counts as away (ms)
+    /// </summary>
+    public int DelayToLock { get; set; } = 5000;
+
+    /// <summary>
+    /// No-Signal Timeout: how long without a valid reading before a device counts as lost (ms)
+    /// </summary>
+    public int SignalTimeout { get; set; } = 60000;
+
+    /// <summary>
+    /// Whether a lost signal may lock the PC. Off is the macOS "Do Not Lock" option, for phones that stop advertising while asleep.
+    /// </summary>
+    public bool LockOnSignalLoss { get; set; } = true;
+
+    /// <summary>
+    /// Prevent locking while the PC is in use: require keyboard/mouse idle before an automatic lock
+    /// </summary>
+    public bool PreventLockWhileActive { get; set; } = false;
+
+    /// <summary>
+    /// Which monitored devices must be close to count as present
+    /// </summary>
+    public UnlockDeviceLogic UnlockDeviceLogic { get; set; } = UnlockDeviceLogic.AnyClose;
+
+    /// <summary>
+    /// Which monitored devices must be away to lock
+    /// </summary>
+    public LockDeviceLogic LockDeviceLogic { get; set; } = LockDeviceLogic.AllAway;
+
+    /// <summary>
+    /// Lock the workstation (default) or only blank the screen when the user walks away
+    /// </summary>
+    public UnlockStrategy UnlockStrategy { get; set; } = UnlockStrategy.LockWorkstation;
 
     /// <summary>
     /// Whether to automatically check for updates
@@ -36,14 +108,17 @@ public class Settings
     public bool AutoConnectEnabled { get; set; } = true;
 
     /// <summary>
-    /// Signal timeout in milliseconds
-    /// </summary>
-    public int SignalTimeout { get; set; } = 5000;
-
-    /// <summary>
     /// Set of monitored UUIDs for the device
     /// </summary>
     public HashSet<Guid> MonitoringUuids { get; set; } = new();
+
+    /// <summary><see cref="DelayToLock"/> as a <see cref="TimeSpan"/></summary>
+    [JsonIgnore]
+    public TimeSpan DelayToLockDuration => TimeSpan.FromMilliseconds(DelayToLock);
+
+    /// <summary><see cref="SignalTimeout"/> as a <see cref="TimeSpan"/></summary>
+    [JsonIgnore]
+    public TimeSpan SignalTimeoutDuration => TimeSpan.FromMilliseconds(SignalTimeout);
 
     /// <summary>
     /// Validate settings are within acceptable ranges
@@ -52,10 +127,13 @@ public class Settings
     {
         if (UnlockRssiThreshold >= 0)
             throw new ArgumentOutOfRangeException(nameof(UnlockRssiThreshold), "RSSI threshold must be negative");
-        
+
         if (LockRssiThreshold > UnlockRssiThreshold)
             throw new ArgumentOutOfRangeException(nameof(LockRssiThreshold), "Lock RSSI threshold must be worse than unlock threshold");
-        
+
+        if (DelayToLock < 0)
+            throw new ArgumentOutOfRangeException(nameof(DelayToLock), "Delay to lock must not be negative");
+
         if (SignalTimeout <= 0)
             throw new ArgumentOutOfRangeException(nameof(SignalTimeout), "Signal timeout must be positive");
     }

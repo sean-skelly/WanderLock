@@ -11,7 +11,8 @@ public class BleServiceTests
 
     public BleServiceTests()
     {
-        _bleService = new BleService();
+        // Zero scan duration keeps the simulated scan fast in tests
+        _bleService = new BleService(TimeSpan.Zero);
     }
 
     [Fact]
@@ -183,5 +184,77 @@ public class BleServiceTests
         }
         
         // Should not throw on multiple calls (idempotent)
+    }
+
+    [Fact]
+    public void StopScanning_DoesNotClearMonitoredDevices()
+    {
+        var deviceId = Guid.NewGuid();
+        _bleService.AddMonitoredDevice(deviceId);
+
+        _bleService.StopScanning();
+
+        Assert.True(_bleService.IsMonitoring(deviceId));
+    }
+
+    [Fact]
+    public async Task StartScanningAsync_DoesNotClearMonitoredDevices()
+    {
+        var deviceId = Guid.NewGuid();
+        _bleService.AddMonitoredDevice(deviceId);
+
+        await _bleService.StartScanningAsync();
+
+        Assert.True(_bleService.IsMonitoring(deviceId));
+    }
+
+    [Fact]
+    public async Task ScanForDevices_ReturnsSimulatedDevicesWithMacAddresses()
+    {
+        var devices = await _bleService.ScanForDevices();
+
+        Assert.NotEmpty(devices);
+        Assert.All(devices, d =>
+        {
+            Assert.Equal(17, d.Address.Length);
+            Assert.Equal(_bleService.CreateDeviceGuid(d.Address), d.Uuid);
+        });
+    }
+
+    [Fact]
+    public async Task ScanForDevices_ReturnsStableIdsAcrossScans()
+    {
+        var first = await _bleService.ScanForDevices();
+        var second = await _bleService.ScanForDevices();
+
+        Assert.Equal(first.Select(d => d.Uuid), second.Select(d => d.Uuid));
+    }
+
+    [Fact]
+    public async Task ScanForDevices_RecordsMacToUuidMapping()
+    {
+        var devices = await _bleService.ScanForDevices();
+
+        Assert.All(devices, d => Assert.Equal(d.Uuid, _bleService.GetUuidFromMac(d.Address)));
+    }
+
+    [Fact]
+    public async Task ScanForDevices_MarksMonitoredDevices()
+    {
+        var devices = await _bleService.ScanForDevices();
+        var monitored = devices[0];
+        _bleService.AddMonitoredDevice(monitored.Uuid);
+
+        var rescanned = await _bleService.ScanForDevices();
+
+        Assert.True(rescanned.Single(d => d.Uuid == monitored.Uuid).IsMonitored);
+        Assert.All(rescanned.Where(d => d.Uuid != monitored.Uuid), d => Assert.False(d.IsMonitored));
+    }
+
+    [Fact]
+    public void CreateDeviceGuid_IsDeterministic()
+    {
+        Assert.Equal(_bleService.CreateDeviceGuid("00:11:22:33:44:55"), _bleService.CreateDeviceGuid("00:11:22:33:44:55"));
+        Assert.NotEqual(_bleService.CreateDeviceGuid("00:11:22:33:44:55"), _bleService.CreateDeviceGuid("AA:BB:CC:DD:EE:FF"));
     }
 }

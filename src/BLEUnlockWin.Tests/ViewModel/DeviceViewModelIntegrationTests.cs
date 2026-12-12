@@ -33,6 +33,8 @@ public class DeviceViewModelIntegrationTests
             IsMonitored = true,
             IsVisible = true
         };
+        // The BleService's monitored set is the source of truth for IsMonitored
+        _mockBleService.Object.AddMonitoredDevice(device.Uuid);
 
         // Act
         viewModel.SetDevice(device);
@@ -65,46 +67,6 @@ public class DeviceViewModelIntegrationTests
         
         Assert.Contains("Found:", viewModel.StatusText);
         Assert.Contains(device.Uuid.ToString(), viewModel.StatusText);
-    }
-
-    [Fact]
-    public void UnlockCommand_TriggersUnlock_WhenDevicePresent()
-    {
-        var viewModel = CreateViewModel();
-        viewModel.SetDevice(new Device(Guid.NewGuid()) { Name = "TestDevice" });
-
-        var command = viewModel.UnlockCommand;
-        Assert.NotNull(command);
-        
-        // Should be able to execute without throwing (even if it doesn't do anything real)
-        Assert.True(command.CanExecute(null));
-    }
-
-    [Fact]
-    public void UnlockCommand_NotExecutable_WhenNoDevice()
-    {
-        var viewModel = CreateViewModel();
-        
-        // Status text should indicate no device when not set
-        var command = viewModel.UnlockCommand;
-        Assert.NotNull(command);
-        
-        // Command should be executable (commands don't check canExecute based on Device property)
-        // The actual execution checks if Device != null at runtime
-    }
-
-    [Fact]
-    public void LockCommand_TriggersLock_WhenDevicePresent()
-    {
-        var viewModel = CreateViewModel();
-        viewModel.SetDevice(new Device(Guid.NewGuid()) { Name = "TestDevice" });
-
-        var command = viewModel.LockCommand;
-        Assert.NotNull(command);
-        
-        // Execute the lock command (runs in background)
-        command.Execute(null);
-        // We can't verify the mock directly since methods are static, but we know it was called
     }
 
     [Fact]

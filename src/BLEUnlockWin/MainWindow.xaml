@@ -4,22 +4,29 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:BLEUnlockWin"
+        xmlns:vm="clr-namespace:BLEUnlockWin.ViewModel"
         mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance Type=vm:DeviceViewModel}"
         Title="BLE Unlock Win" Height="500" Width="700" WindowStartupLocation="CenterScreen">
     <Grid Margin="20">
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-            <TextBlock Text="Device:" FontWeight="SemiBold" FontSize="16" Foreground="#333333" Margin="0,0,0,10"/>
-            
-            <!-- ListBox for device selection -->
-            <ListBox x:Name="DevicePicker" 
-                     ItemsSource="{Binding DeviceOptions}" 
-                     SelectedIndex="{Binding SelectedDeviceOptionIndex}"
-                     BorderBrush="#CCCCCC" 
-                     BorderThickness="1" 
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MinWidth="360">
+            <TextBlock Text="Devices:" FontWeight="SemiBold" FontSize="16" Foreground="#333333" Margin="0,0,0,10"/>
+
+            <!-- Device list from the latest scan; selection is two-way bound to DeviceViewModel.Device -->
+            <ListBox x:Name="DevicePicker"
+                     ItemsSource="{Binding Devices}"
+                     SelectedItem="{Binding Device, Mode=TwoWay}"
+                     BorderBrush="#CCCCCC"
+                     BorderThickness="1"
+                     MinHeight="80"
                      Margin="0,0,0,10">
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <TextBlock Text="{Binding}" Foreground="#666666"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Address}" Foreground="#666666" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Rssi, StringFormat={}{0} dBm}" Foreground="#999999"/>
+                        </StackPanel>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
@@ -27,19 +34,54 @@
             <!-- Status Panel -->
             <Border x:Name="StatusPanel" BorderBrush="#CCCCCC" BorderThickness="1">
                 <StackPanel Background="WhiteSmoke" Margin="15,15,15,15">
-                    <TextBlock Text="Monitoring:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
-                    <TextBlock x:Name="StatusText" Text="{Binding StatusText}" Foreground="#999999"/>
-                    
-                    <TextBlock Text="Connection:" FontWeight="SemiBold" Foreground="#333333" Margin="0,10,0,5"/>
-                    <TextBlock x:Name="ConnectionText" Text="Not connected" Foreground="#FF6B6B"/>
+                    <TextBlock Text="Status:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
+                    <TextBlock x:Name="StatusText" Text="{Binding StatusText}" Foreground="#666666" TextWrapping="Wrap"/>
 
-                    <Button x:Name="ConnectButton" Content="Connect" HorizontalAlignment="Stretch" Margin="0,10,0,0"
-                            Click="ConnectButton_Click"/>
-                    
-                    <Button x:Name="ScanButton" Content="Scan for Devices" HorizontalAlignment="Stretch" Margin="0,5,0,0"
-                            Click="ScanButton_Click"/>
+                    <TextBlock Text="Monitoring:" FontWeight="SemiBold" Foreground="#333333" Margin="0,10,0,5"/>
+                    <TextBlock x:Name="MonitoringText" Text="{Binding MonitoringStatusText}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#FF6B6B"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMonitored}" Value="True">
+                                        <Setter Property="Foreground" Value="#2E8B57"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
 
-                    <TextBlock x:Name="DeviceCountText" Text="" Foreground="#666666" FontSize="12"/>
+                    <Button x:Name="ToggleMonitoringButton" Content="{Binding ToggleMonitoringText}"
+                            Command="{Binding ToggleMonitoringCommand}"
+                            HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
+
+                    <Button x:Name="ScanButton" Content="Scan for Devices"
+                            Command="{Binding ScanForDevicesCommand}"
+                            HorizontalAlignment="Stretch" Margin="0,5,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Automation status; DataContext is AutomationViewModel (set in code-behind) -->
+            <Border x:Name="AutomationPanel" BorderBrush="#CCCCCC" BorderThickness="1" Margin="0,10,0,0"
+                    d:DataContext="{d:DesignInstance Type=vm:AutomationViewModel}">
+                <StackPanel Background="WhiteSmoke" Margin="15">
+                    <TextBlock Text="Automation:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
+                    <TextBlock x:Name="AutomationModeText" Text="{Binding ModeText}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#2E8B57"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDryRun}" Value="True">
+                                        <Setter Property="Foreground" Value="#B8860B"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock x:Name="PresenceText" Text="{Binding PresenceText, StringFormat=Presence: {0}}"
+                               Foreground="#666666" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="LastActionText" Text="{Binding LastActionText}"
+                               Foreground="#666666" TextWrapping="Wrap" Margin="0,5,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>

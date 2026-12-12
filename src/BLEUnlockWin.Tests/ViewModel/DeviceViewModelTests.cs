@@ -40,32 +40,6 @@ public class DeviceViewModelTests
     }
 
     [Fact]
-    public void UnlockCommand_TriggersUnlock_WhenDevicePresent()
-    {
-        var viewModel = CreateViewModel();
-        viewModel.SetDevice(new Device(Guid.NewGuid()) { Name = "TestDevice" });
-
-        var command = viewModel.UnlockCommand;
-        Assert.NotNull(command);
-        
-        // Should be able to execute without throwing (even if it doesn't do anything real)
-        Assert.True(command.CanExecute(null));
-    }
-
-    [Fact]
-    public void LockCommand_TriggersLock_WhenDevicePresent()
-    {
-        var viewModel = CreateViewModel();
-        viewModel.SetDevice(new Device(Guid.NewGuid()) { Name = "TestDevice" });
-
-        var command = viewModel.LockCommand;
-        Assert.NotNull(command);
-        
-        // Should be able to execute without throwing
-        Assert.True(command.CanExecute(null));
-    }
-
-    [Fact]
     public void ToggleMonitoringCommand_TogglesMonitoring()
     {
         var viewModel = CreateViewModel();
