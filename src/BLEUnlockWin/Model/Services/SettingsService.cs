@@ -21,6 +21,7 @@ public class SettingsService : IDisposable
     private readonly BleService _bleService;
     private readonly bool _ownsBleService;
     private readonly string _filePath;
+    private readonly ISecretProtector _protector;
     private Settings _currentSettings;
 
     /// <summary>
@@ -32,16 +33,19 @@ public class SettingsService : IDisposable
     /// <summary>
     /// Create settings service with optional file path for persistence and optional shared BLE service.
     /// When <paramref name="bleService"/> is supplied it is shared, not owned, and is not disposed by this service.
-    /// Monitored devices stored in the file are registered with the BLE service on load.
+    /// Monitored and paired devices stored in the file are registered with the BLE service on load.
     /// </summary>
-    public SettingsService(string? filePath = null, BleService? bleService = null)
+    /// <param name="protector">Encrypts paired-device keys; defaults to DPAPI for the current user.</param>
+    public SettingsService(string? filePath = null, BleService? bleService = null, ISecretProtector? protector = null)
     {
         _filePath = filePath ?? DefaultFilePath;
         _ownsBleService = bleService is null;
         _bleService = bleService ?? new BleService();
+        _protector = protector ?? new Platform.DpapiSecretProtector();
 
         _currentSettings = File.Exists(_filePath) ? LoadSettingsFromFile() : GetDefaultSettings();
         RegisterMonitoredDevicesWithBleService();
+        RegisterPairedDevicesWithBleService();
     }
 
     /// <summary>
@@ -79,6 +83,60 @@ public class SettingsService : IDisposable
     }
 
     /// <summary>
+    /// Save a paired device (replacing one with the same identity address), its key encrypted, and start
+    /// resolving its addresses. Saved immediately.
+    /// </summary>
+    /// <param name="identityAddress">"AA:BB:CC:DD:EE:FF"</param>
+    /// <param name="irk">Its 16-byte Identity Resolving Key, most significant byte first.</param>
+    public void AddPairedDevice(string identityAddress, string name, byte[] irk)
+    {
+        ArgumentNullException.ThrowIfNull(irk);
+        if (!IsAddress(identityAddress))
+            throw new ArgumentException("Expected an address like AA:BB:CC:DD:EE:FF.", nameof(identityAddress));
+        if (irk.Length != Bluetooth.ResolvablePrivateAddress.IrkLength)
+            throw new ArgumentException("An Identity Resolving Key is 16 bytes.", nameof(irk));
+
+        var address = identityAddress.ToUpperInvariant();
+        _currentSettings.PairedDevices.RemoveAll(p => p.IdentityAddress.Equals(address, StringComparison.OrdinalIgnoreCase));
+        _currentSettings.PairedDevices.Add(new PairedDevice(address, name, Convert.ToBase64String(_protector.Protect(irk))));
+        RegisterPairedDevicesWithBleService();
+        SaveSettings();
+    }
+
+    /// <summary>Forget a paired device and stop resolving its addresses. Saved immediately.</summary>
+    public void RemovePairedDevice(string identityAddress)
+    {
+        _currentSettings.PairedDevices.RemoveAll(p => p.IdentityAddress.Equals(identityAddress, StringComparison.OrdinalIgnoreCase));
+        RegisterPairedDevicesWithBleService();
+        SaveSettings();
+    }
+
+    private static bool IsAddress(string value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value ?? "", "^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$");
+
+    /// <summary>
+    /// Hand the paired devices to the BLE service. A key that can't be decrypted (for example, a settings file
+    /// copied from another account) is skipped but kept in the file.
+    /// </summary>
+    private void RegisterPairedDevicesWithBleService()
+    {
+        var identities = new List<Bluetooth.PairedIdentity>();
+        foreach (var device in _currentSettings.PairedDevices)
+        {
+            try
+            {
+                var irk = _protector.Unprotect(Convert.FromBase64String(device.ProtectedIrk));
+                identities.Add(new Bluetooth.PairedIdentity(device.IdentityAddress, device.Name, irk));
+            }
+            catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Settings] Skipping paired device {device.IdentityAddress}: {ex.Message}");
+            }
+        }
+        _bleService.SetPairedDevices(identities);
+    }
+
+    /// <summary>
     /// Read and deserialize the settings file, falling back to defaults if it is unreadable
     /// </summary>
     private Settings LoadSettingsFromFile()
@@ -92,6 +150,7 @@ public class SettingsService : IDisposable
             }
             var settings = JsonSerializer.Deserialize<Settings>(json, ReadOptions) ?? GetDefaultSettings();
             settings.MonitoringUuids ??= new HashSet<Guid>();
+            settings.PairedDevices ??= new List<PairedDevice>();
             settings.SelectedMode ??= "Default";
             return settings;
         }
@@ -171,6 +230,11 @@ public class SettingsService : IDisposable
         _currentSettings.UnlockStrategy = newSettings.UnlockStrategy;
         _currentSettings.LockEnabled = newSettings.LockEnabled;
         _currentSettings.UnlockEnabled = newSettings.UnlockEnabled;
+        _currentSettings.MinimumRssi = newSettings.MinimumRssi;
+        _currentSettings.TurnOffScreenOnLock = newSettings.TurnOffScreenOnLock;
+        _currentSettings.UseScreensaverToLock = newSettings.UseScreensaverToLock;
+        _currentSettings.PauseMediaWhileLocked = newSettings.PauseMediaWhileLocked;
+        _currentSettings.NotifyOnLock = newSettings.NotifyOnLock;
     }
 
     /// <summary>

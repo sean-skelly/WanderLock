@@ -14,6 +14,7 @@ namespace BLEUnlockWin.Tests.ViewModel;
 public class AutomationViewModelTests
 {
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
+    private DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
     private readonly BleService _ble = new(TimeSpan.Zero);
     private readonly DeviceViewModel _devices;
     private readonly ProximityMonitor _monitor;
@@ -33,6 +34,7 @@ public class AutomationViewModelTests
     {
         public bool IsLocked => false;
         public void Lock() { }
+        public void StartScreensaver() { }
         public void TurnOffDisplay() { }
         public void WakeDisplay() { }
     }
@@ -42,7 +44,7 @@ public class AutomationViewModelTests
         var engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), workstation, settings ?? new Settings());
         if (settings != null)
             _monitor.Configure(settings);
-        return (new AutomationViewModel(_monitor, engine, workstation, _devices), engine);
+        return (new AutomationViewModel(_monitor, engine, workstation, _devices, () => _wallClock), engine);
     }
 
     /// <summary>Feed the device one sample per second for the given number of seconds.</summary>
@@ -185,6 +187,53 @@ public class AutomationViewModelTests
         var (vm, _) = Create(new DryRunWorkstation());
 
         Assert.Equal("", vm.LastActionText);
+        Assert.Equal("", vm.LastLockText);
+    }
+
+    // ----- Last lock: why the PC was last locked, kept after the user returns -----
+
+    [Fact]
+    public void LastLockText_HasTheTimeAndReason_AndSurvivesTheReturn()
+    {
+        var (vm, _) = Create(new RealLookingWorkstation());
+        var id = Guid.NewGuid();
+        _monitor.SetMonitoredDevices([id]);
+
+        Samples(id, -90, 6);
+        var expected = $"Last lock: {_wallClock:t}, away (unknown device, -90 dBm)";
+        Assert.Equal(expected, vm.LastLockText);
+
+        _wallClock = _wallClock.AddMinutes(5);
+        Samples(id, -55, 5);
+        Assert.Equal("Returned: unknown device", vm.LastActionText);
+        Assert.Equal(expected, vm.LastLockText);
+    }
+
+    [Fact]
+    public void LastLockText_SaysDryRun_AndDisplayOff()
+    {
+        var (vm, _) = Create(new DryRunWorkstation(), new Settings { UnlockStrategy = UnlockStrategy.BlankScreen });
+        _monitor.SetMonitoredDevices([Guid.NewGuid()]);
+
+        _now += TimeSpan.FromSeconds(60);
+        _monitor.Tick();
+
+        Assert.Equal($"Display last turned off (dry run): {_wallClock:t}, lost (unknown device)", vm.LastLockText);
+    }
+
+    [Fact]
+    public void LastLockText_FromAnEarlierDay_IncludesTheDate()
+    {
+        var (vm, _) = Create(new RealLookingWorkstation());
+        _monitor.SetMonitoredDevices([Guid.NewGuid()]);
+        var lockedAt = _wallClock;
+
+        _now += TimeSpan.FromSeconds(60);
+        _monitor.Tick();
+        _wallClock = _wallClock.AddDays(1);
+        vm.Refresh();
+
+        Assert.Equal($"Last lock: {lockedAt:g}, lost (unknown device)", vm.LastLockText);
     }
 
     [Fact]

@@ -57,6 +57,7 @@ public class TraySupportTests
         public readonly List<string> Actions = new();
         public bool IsLocked => false;
         public void Lock() => Actions.Add("lock");
+        public void StartScreensaver() => Actions.Add("screensaver");
         public void TurnOffDisplay() => Actions.Add("off");
         public void WakeDisplay() => Actions.Add("wake");
     }

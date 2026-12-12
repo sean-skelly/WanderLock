@@ -64,6 +64,12 @@ public class Device : IEqualityComparer<object>, System.ComponentModel.INotifyPr
     public bool IsVisible { get; set; }
 
     /// <summary>
+    /// False while the device advertises from rotating random addresses that aren't recognised (listed in grey,
+    /// as macOS lists devices without a known address); true for fixed addresses and recognised paired devices.
+    /// </summary>
+    public bool HasStableAddress { get; set; } = true;
+
+    /// <summary>
     /// Gets the Uuid property (alias for Id)
     /// </summary>
     public Guid Uuid => Id;

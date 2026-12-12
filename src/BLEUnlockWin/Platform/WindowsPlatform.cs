@@ -90,6 +90,47 @@ public sealed class WindowsPowerEvents : ISystemPowerEvents, IDisposable
 }
 
 /// <summary>
+/// Session unlock notifications from <see cref="SystemEvents.SessionSwitch"/>, posted to the given context
+/// (the UI thread in the app) like <see cref="WindowsPowerEvents"/>.
+/// </summary>
+public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
+{
+    private readonly SynchronizationContext? _context;
+    private bool _disposed;
+
+    /// <param name="context">Where to raise the events; null raises them on the calling thread.</param>
+    public WindowsSessionEvents(SynchronizationContext? context)
+    {
+        _context = context;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+    }
+
+    public event EventHandler? Unlocked;
+
+    /// <summary>Raise <see cref="Unlocked"/> for a session unlock.</summary>
+    public void HandleSessionSwitch(SessionSwitchReason reason)
+    {
+        if (reason != SessionSwitchReason.SessionUnlock || Unlocked is not { } handler)
+            return;
+
+        if (_context is null)
+            handler(this, EventArgs.Empty);
+        else
+            _context.Post(_ => Unlocked?.Invoke(this, EventArgs.Empty), null);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+    }
+
+    private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => HandleSessionSwitch(e.Reason);
+}
+
+/// <summary>
 /// Locks the workstation and controls the display through Win32, and tracks whether the session is
 /// locked from <see cref="SystemEvents.SessionSwitch"/>.
 /// </summary>
@@ -113,6 +154,12 @@ public sealed class WindowsWorkstation : IWorkstation, IDisposable
             _isLocked = true;
         else
             Debug.WriteLine($"[Workstation] LockWorkStation failed ({Marshal.GetLastPInvokeError()})");
+    }
+
+    public void StartScreensaver()
+    {
+        // The default window procedure starts the configured screensaver; nothing happens if none is set.
+        PostMessageW(GetDesktopWindow(), WM_SYSCOMMAND, SC_SCREENSAVE, 0);
     }
 
     public void TurnOffDisplay()
@@ -166,6 +213,7 @@ public sealed class WindowsWorkstation : IWorkstation, IDisposable
     private static readonly nint HWND_BROADCAST = 0xFFFF;
     private const uint WM_SYSCOMMAND = 0x0112;
     private const nint SC_MONITORPOWER = 0xF170;
+    private const nint SC_SCREENSAVE = 0xF140;
     private const nint MONITOR_OFF = 2;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
     private const uint INPUT_MOUSE = 0;
@@ -200,6 +248,9 @@ public sealed class WindowsWorkstation : IWorkstation, IDisposable
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetDesktopWindow();
 
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);

@@ -98,6 +98,33 @@ public class Settings
     public bool UnlockEnabled { get; set; } = true;
 
     /// <summary>
+    /// Devices weaker than this (dBm) are left out of the device list unless monitored; null lists every device
+    /// (macOS "Set Minimum RSSI", default -70)
+    /// </summary>
+    public int? MinimumRssi { get; set; } = -70;
+
+    /// <summary>
+    /// Turn the display off right after locking (macOS "Turn Off Screen on Lock")
+    /// </summary>
+    public bool TurnOffScreenOnLock { get; set; } = false;
+
+    /// <summary>
+    /// Start the screensaver instead of locking (macOS "Use Screensaver to Lock"); only secure when Windows
+    /// shows the sign-in screen on resume
+    /// </summary>
+    public bool UseScreensaverToLock { get; set; } = false;
+
+    /// <summary>
+    /// Pause playing media when the PC is locked and resume it afterwards (macOS "Pause Now Playing while Locked")
+    /// </summary>
+    public bool PauseMediaWhileLocked { get; set; } = false;
+
+    /// <summary>
+    /// Show a notification after each automatic lock, removed when the device returns (the macOS app always does)
+    /// </summary>
+    public bool NotifyOnLock { get; set; } = true;
+
+    /// <summary>
     /// Whether to automatically check for updates
     /// </summary>
     public bool AutoCheckUpdates { get; set; } = true;
@@ -122,6 +149,11 @@ public class Settings
     /// </summary>
     public HashSet<Guid> MonitoringUuids { get; set; } = new();
 
+    /// <summary>
+    /// Paired devices whose rotating addresses are resolved (PLAN §4 Risk 4); their keys are stored encrypted
+    /// </summary>
+    public List<PairedDevice> PairedDevices { get; set; } = new();
+
     /// <summary><see cref="DelayToLock"/> as a <see cref="TimeSpan"/></summary>
     [JsonIgnore]
     public TimeSpan DelayToLockDuration => TimeSpan.FromMilliseconds(DelayToLock);
@@ -137,6 +169,7 @@ public class Settings
     {
         var copy = (Settings)MemberwiseClone();
         copy.MonitoringUuids = new HashSet<Guid>(MonitoringUuids);
+        copy.PairedDevices = PairedDevices.Select(p => p with { }).ToList();
         return copy;
     }
 
@@ -156,5 +189,15 @@ public class Settings
 
         if (SignalTimeout <= 0)
             throw new ArgumentOutOfRangeException(nameof(SignalTimeout), "Signal timeout must be positive");
+
+        if (MinimumRssi >= 0)
+            throw new ArgumentOutOfRangeException(nameof(MinimumRssi), "Minimum RSSI must be negative");
     }
 }
+
+/// <summary>
+/// A paired device as saved in the settings file.
+/// </summary>
+/// <param name="IdentityAddress">The device's fixed address, "AA:BB:CC:DD:EE:FF".</param>
+/// <param name="ProtectedIrk">Its Identity Resolving Key, encrypted for the current user (Base64).</param>
+public sealed record PairedDevice(string IdentityAddress, string Name, string ProtectedIrk);

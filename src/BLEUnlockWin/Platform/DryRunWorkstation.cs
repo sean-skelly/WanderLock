@@ -16,6 +16,8 @@ public sealed class DryRunWorkstation : IWorkstation
 
     public void Lock() => ActionSimulated?.Invoke(this, "Lock workstation");
 
+    public void StartScreensaver() => ActionSimulated?.Invoke(this, "Start screensaver");
+
     public void TurnOffDisplay() => ActionSimulated?.Invoke(this, "Turn display off");
 
     public void WakeDisplay() => ActionSimulated?.Invoke(this, "Wake display");

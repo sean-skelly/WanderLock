@@ -12,8 +12,9 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 - **App (Phase 7):** a tray app, run from its notification-area icon like the Mac's menu bar item. The menu shows the monitored device's signal and presence, lists nearby devices (click to monitor), and holds every setting (thresholds, any/all devices, Delay to Lock, No-Signal Timeout, prevent locking while in use, lock vs. display off, Launch at Login). An optional **Status Window…** shows the device list and the automation panel. Single instance; only **Quit** ends it
 - **Proximity automation (Phase 6):** a port of the macOS lock logic (median-smoothed RSSI, Delay to Lock, No-Signal Timeout, any/all device rules, idle check, lock or blank-screen strategy, suspend during system sleep or while Bluetooth is off). It runs as a **dry run**: it reports "Would lock the PC" instead of locking, until real readings have been checked
 - **BLE (Phase 5):** real. The WinRT advertisement watcher scans continuously; the device list shows devices heard in the last 30 s with live RSSI. Run with `--simulate` for the three fixed simulated devices
-- **Not built yet:** Phase 9 options (scripts, pause media, turn off screen on lock), update checks, packaging
-- **Tests:** 323 tests, all passing
+- **Around a lock (Phase 9):** a Windows notification after each automatic lock ("Device is away" / "Signal is lost"), withdrawn when the device returns (**Notify on Lock**, on by default), a "Last lock" line in the menu with the time and reason, and a one-time warning when Bluetooth is off; Turn Off Screen on Lock; Use Screensaver to Lock; Pause Media While Locked (System Media Transport Controls, resumed after unlock); a PowerShell event script at `%APPDATA%\BLEUnlockWin\event.ps1` run on `away` and `lost`; a Minimum RSSI filter for the device list. In dry run, notifications say what would have happened, and media and the script are left alone
+- **Not built yet:** device identification for rotating addresses (Phase 10), real unlock (Phase 11), update checks and packaging (Phase 12)
+- **Tests:** 444 tests, all passing
 
 ## 🏗️ Architecture
 
@@ -48,9 +49,9 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 |-------|-------|---------|
 | **Composition root** | `App.xaml.cs`, `DependencyInjection.cs` | Single-instance check, builds the DI container, creates the tray icon and starts the 1 Hz automation tick; no window at startup (no `StartupUri`) |
 | **Models** | `Model/Device.cs`, `Model/Settings.cs`, `Model/RssiSignal.cs` | Plain data classes |
-| **Services** | `Model/Services/BleService.cs`, `SettingsService.cs`, `NotificationService.cs`, `ProximityAutomationHost.cs` | BLE (simulated), settings persistence, notifications (stub), feeding RSSI samples to the proximity engine |
+| **Services** | `Model/Services/BleService.cs`, `SettingsService.cs`, `ProximityAutomationHost.cs`, `LockNotifier.cs` (Windows toasts), `MediaPauser.cs`, `EventScript.cs`, `NotificationService.cs` | BLE (real or simulated), settings persistence, feeding RSSI samples to the proximity engine; around a lock: notifications, pausing media, the event script (`NotificationService` is an unused stub) |
 | **Proximity** | `Model/Proximity/ProximityEvidence.cs`, `AutomaticLockSafety.cs`, `ProximityMonitor.cs`, `ProximityAutomationEngine.cs`, `IWorkstation.cs` | Lock decision logic ported from macOS; pure and clock-injected, so fully unit-tested |
-| **Platform** | `Platform/WindowsPlatform.cs`, `Platform/WinRtAdvertisementSource.cs`, `Platform/DryRunWorkstation.cs`, `Platform/LaunchAtLogin.cs` | Win32: idle time, `LockWorkStation()`, display off/wake, session lock and sleep/wake events; WinRT BLE advertisement watcher; dry-run stand-in; HKCU Run key |
+| **Platform** | `Platform/WindowsPlatform.cs`, `Platform/WinRtAdvertisementSource.cs`, `Platform/SmtcMediaSessions.cs`, `Platform/WindowsToastNotifier.cs`, `Platform/DryRunWorkstation.cs`, `Platform/LaunchAtLogin.cs` | Win32: idle time, `LockWorkStation()`, screensaver, display off/wake, session lock/unlock and sleep/wake events; WinRT BLE advertisement watcher; media sessions (SMTC) and the script launcher; Windows toasts (app ID registered under `HKCU\Software\Classes\AppUserModelId`); dry-run stand-in; HKCU Run key |
 | **ViewModels** | `ViewModel/TrayMenuViewModel.cs`, `DeviceViewModel.cs`, `AutomationViewModel.cs`, `SettingsViewModel.cs` | UI state and commands. `TrayMenuViewModel` builds the whole tray menu, tooltip and icon state, framework-neutral and fully tested |
 | **Views** | `TrayIcon.cs`, `AppTrayHost.cs`, `MainWindow.xaml` | WinForms `NotifyIcon` rendering the tray menu (built fresh when it opens, then updated in place every second while open, like the Mac menu); shell actions (status window, Lock Screen Now, About, Quit); the optional status window, which hides instead of closing |
 
@@ -80,7 +81,7 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 dotnet test --coverage --coverage-output-format cobertura
 ```
 
-**Expected result:** 323 tests, all passing. If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
+**Expected result:** 444 tests, all passing. If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
 
 > **Smart App Control:** If Windows Smart App Control is on, it can occasionally block a freshly built, unsigned `BLEUnlockWin.dll` from loading (Code Integrity event 3033/3077). Re-running usually succeeds once Defender has checked the new file.
 
@@ -96,7 +97,11 @@ The app opens no window: its icon appears in the notification area (Windows 11 f
 dotnet run --project src/BLEUnlockWin -- --simulate
 ```
 
-With `--simulate`, monitoring **Simulated Tag** (−81 dBm) shows "Would lock the PC" after about 5 seconds.
+With `--simulate`, monitoring **Simulated Tag** (−81 dBm) shows "Would lock the PC" after about 5 seconds. The tag is weaker than the default Minimum RSSI (−70 dBm), so first choose **Minimum RSSI › No Minimum** to list it.
+
+### Event Script
+
+If `%APPDATA%\BLEUnlockWin\event.ps1` exists, it runs (hidden, without waiting) after each automatic lock, with the macOS app's arguments: `$args[0]` the event (`away` or `lost`; `unlocked` and `intruded` come with real unlock in Phase 11), `$args[1]` the strongest smoothed RSSI among monitored devices, `$args[2]` the device name, `$args[3]` its address, `$args[4]` its RSSI. Missing values are empty strings. The script doesn't run in dry run.
 
 ### Settings File
 
@@ -186,7 +191,7 @@ BLEUnlockWin/
 │   │   │   └── Services/             # BleService, SettingsService, NotificationService, ProximityAutomationHost
 │   │   ├── Platform/                 # Win32 idle/lock/display/power, BLE watcher, Launch at Login, DryRunWorkstation
 │   │   └── ViewModel/                # TrayMenuViewModel, DeviceViewModel, AutomationViewModel, SettingsViewModel
-│   └── BLEUnlockWin.Tests/           # Test project (323 tests)
+│   └── BLEUnlockWin.Tests/           # Test project (444 tests)
 │       ├── DependencyInjectionTests.cs
 │       ├── EventManagerTests.cs
 │       ├── Model/                    # Model tests
@@ -202,10 +207,10 @@ BLEUnlockWin/
 
 ## 🐛 Known Limitations
 
-1. **Rotating addresses.** Most phones advertise with random addresses that change over time; a monitored device then looks new. Only fixed-address devices can be monitored reliably until Risk 4 is solved.
+1. **Rotating addresses.** Most phones advertise with random addresses that change over time. A paired device's addresses can be recognised once its key is known, but importing the key after pairing isn't built yet (Phase 10), so until then only fixed-address devices can be monitored reliably. Devices with rotating addresses are listed in grey; hold Shift while the menu is open to see addresses and IDs.
 2. **Automation is a dry run** until real readings have been checked.
 3. **The tray icon starts hidden.** Windows 11 puts new notification-area icons behind the **^** overflow arrow until the user pins them.
-4. **Notifications are a stub.** `NotificationService.ShowAsync()` does nothing visible. `SettingsViewModel` is unused: settings are edited in the tray menu.
+4. **Unused code.** `NotificationService` (notifications are Windows toasts, see `LockNotifier`) and `SettingsViewModel` (settings are edited in the tray menu) are unused.
 5. **The MAC→UUID map is in memory only** (not persisted); see `docs/PLAN.md` §4 Risk 4.
 6. **`Newtonsoft.Json` is referenced but unused**: persistence uses `System.Text.Json`.
 
@@ -218,9 +223,11 @@ The roadmap in [`docs/PLAN.md`](./docs/PLAN.md) §5 replaces the earlier phase l
 | 5 ✅ | Real BLE hardware integration (live device list and RSSI source) |
 | 6 ✅ | Proximity automation engine (thresholds, Delay to Lock, No-Signal Timeout, idle check, `LockWorkStation()`) — dry run |
 | 7 ✅ | System tray experience parity (tray-first app) |
-| 8 (mostly ✅) | Settings & options — in the tray menu; Minimum RSSI filter still open |
-| 9 | Advanced/optional features (scripts, pause media, screen off, wake) |
-| 10 | Polish & release |
+| 8 ✅ | Settings & options — in the tray menu |
+| 9 ✅ | Lock-side options: notifications, screen off / screensaver on lock, pause media, event script, Minimum RSSI |
+| 10 | Device identification (rotating addresses) |
+| 11 | Real unlock (credential provider) |
+| 12 | Polish & release |
 
 ## 📄 License
 

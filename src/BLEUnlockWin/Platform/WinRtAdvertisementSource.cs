@@ -1,6 +1,7 @@
 using BLEUnlockWin.Model.Services;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
+using System.Runtime.InteropServices.WindowsRuntime; // IBuffer.ToArray
 
 namespace BLEUnlockWin.Platform;
 
@@ -56,7 +57,21 @@ public sealed class WinRtAdvertisementSource : IAdvertisementSource, IDisposable
 
     private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
     {
-        var advertisement = new BleAdvertisement(args.BluetoothAddress, args.Advertisement.LocalName, args.RawSignalStrengthInDBm);
+        // Several sections with the same company ID are rare; the first one is kept.
+        var manufacturerData = new Dictionary<ushort, byte[]>();
+        foreach (var section in args.Advertisement.ManufacturerData)
+        {
+            if (!manufacturerData.ContainsKey(section.CompanyId))
+                manufacturerData[section.CompanyId] = section.Data.ToArray();
+        }
+        var addressType = args.BluetoothAddressType switch
+        {
+            BluetoothAddressType.Public => BleAddressType.Public,
+            BluetoothAddressType.Random => BleAddressType.Random,
+            _ => BleAddressType.Unspecified,
+        };
+        var advertisement = new BleAdvertisement(args.BluetoothAddress, args.Advertisement.LocalName,
+            args.RawSignalStrengthInDBm, args.Advertisement.ServiceUuids.ToList(), manufacturerData, addressType);
         Raise(() => Received?.Invoke(this, advertisement));
     }
 

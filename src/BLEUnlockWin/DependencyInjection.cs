@@ -63,6 +63,34 @@ public static class DependencyInjection
         services.AddSingleton<WindowsWorkstation>();
         services.AddSingleton<ILaunchAtLogin>(_ => new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()));
 
+        // What happens around a lock (Phase 9): notifications, pausing media, the user's event script.
+        // Resolved on the UI thread at startup, so session events are posted there.
+        services.AddSingleton<ISessionEvents>(_ => new WindowsSessionEvents(SynchronizationContext.Current));
+        services.AddSingleton<IMediaSessions, SmtcMediaSessions>();
+        services.AddSingleton<IProcessLauncher, ProcessLauncher>();
+        services.AddSingleton(sp => new MediaPauser(
+            sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<ISessionEvents>(),
+            sp.GetRequiredService<IMediaSessions>(),
+            () => sp.GetRequiredService<SettingsService>().Settings,
+            IsDryRun(sp)));
+        services.AddSingleton(sp => new EventScript(
+            sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<ProximityMonitor>(),
+            sp.GetRequiredService<BleService>(),
+            sp.GetRequiredService<IProcessLauncher>(),
+            EventScript.DefaultPath,
+            IsDryRun(sp)));
+        // Toasts, with the tray balloon as the fallback (the tray icon is only resolved if a toast fails).
+        services.AddSingleton<IToastNotifier>(sp =>
+            new WindowsToastNotifier((title, text) => sp.GetRequiredService<TrayIcon>().Notify(title, text)));
+        services.AddSingleton(sp => new LockNotifier(
+            sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<BleService>(),
+            sp.GetRequiredService<IToastNotifier>(),
+            () => sp.GetRequiredService<SettingsService>().Settings,
+            IsDryRun(sp)));
+
         // View models
         services.AddSingleton<DeviceViewModel>();
         services.AddSingleton<SettingsViewModel>();
@@ -76,6 +104,9 @@ public static class DependencyInjection
 
         return services.BuildServiceProvider();
     }
+
+    /// <summary>Automatic locks are simulated: nothing real may happen around them either.</summary>
+    private static bool IsDryRun(IServiceProvider sp) => sp.GetRequiredService<IWorkstation>() is DryRunWorkstation;
 
     /// <summary>
     /// The saved settings, reset to the defaults (keeping the monitored devices) if they are invalid,

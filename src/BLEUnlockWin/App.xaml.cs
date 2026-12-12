@@ -63,6 +63,10 @@ public partial class App : Application
     {
         var host = services.GetRequiredService<ProximityAutomationHost>();
         var status = services.GetRequiredService<AutomationViewModel>();
+        // Created before scanning starts, so a Bluetooth problem at startup is reported.
+        services.GetRequiredService<LockNotifier>();
+        services.GetRequiredService<MediaPauser>();
+        services.GetRequiredService<EventScript>();
         host.Start();
 
         _automationTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };

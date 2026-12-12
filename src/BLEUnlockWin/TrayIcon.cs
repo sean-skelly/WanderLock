@@ -18,6 +18,8 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
     private readonly Dictionary<TrayIconState, Icon> _icons;
+    // Polls Shift while the menu is open: a menu gets no key events for a modifier key alone.
+    private readonly System.Windows.Forms.Timer _shiftTimer = new() { Interval = 100 };
     private TrayIconState? _shownState;
     private bool _disposed;
 
@@ -26,12 +28,23 @@ public sealed class TrayIcon : IDisposable
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
         _icons = Enum.GetValues<TrayIconState>().ToDictionary(state => state, CreateIcon);
 
-        _menu = new ContextMenuStrip();
+        _menu = new ContextMenuStrip { ShowItemToolTips = true };
         _menu.Items.Add("…"); // an empty menu never raises Opening
         _menu.Opening += (_, e) =>
         {
+            _viewModel.ShowDeviceDetails = IsShiftDown;
             Rebuild();
             e.Cancel = false;
+        };
+        _menu.Opened += (_, _) => _shiftTimer.Start();
+        _menu.Closed += (_, _) => _shiftTimer.Stop();
+        _shiftTimer.Tick += (_, _) =>
+        {
+            // As holding the option key does on macOS: show device addresses and IDs while Shift is down.
+            if (_viewModel.ShowDeviceDetails == IsShiftDown)
+                return;
+            _viewModel.ShowDeviceDetails = IsShiftDown;
+            Reconcile(_menu.Items, _viewModel.BuildMenu());
         };
 
         _notifyIcon = new NotifyIcon { ContextMenuStrip = _menu };
@@ -68,11 +81,19 @@ public sealed class TrayIcon : IDisposable
     public void ShowHint(string title, string text) =>
         _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
 
+    /// <summary>A balloon tip: the fallback when Windows toasts fail (a balloon can't be withdrawn).</summary>
+    public void Notify(string title, string text)
+    {
+        if (!_disposed)
+            _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
+    }
+
     public void Dispose()
     {
         if (_disposed)
             return;
         _disposed = true;
+        _shiftTimer.Dispose();
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();
@@ -90,6 +111,8 @@ public sealed class TrayIcon : IDisposable
                 ?.Invoke(_notifyIcon, null);
         }
     }
+
+    private static bool IsShiftDown => (Control.ModifierKeys & Keys.Shift) != 0;
 
     /// <summary>Build the menu afresh, in the view model's order. Called as the menu opens.</summary>
     private void Rebuild()
@@ -159,6 +182,12 @@ public sealed class TrayIcon : IDisposable
             menuItem.Enabled = item.IsEnabled;
         if (menuItem.Checked != item.IsChecked)
             menuItem.Checked = item.IsChecked;
+        if (menuItem.ToolTipText != item.ToolTip)
+            menuItem.ToolTipText = item.ToolTip;
+        // Disabled entries are drawn grey by the menu itself; dimmed ones are grey but still selectable.
+        var color = item.IsDimmed ? SystemColors.GrayText : SystemColors.MenuText;
+        if (menuItem.ForeColor != color)
+            menuItem.ForeColor = color;
 
         if (item.Children.Count > 0)
         {

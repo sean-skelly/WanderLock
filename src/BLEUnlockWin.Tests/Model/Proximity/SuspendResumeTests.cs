@@ -42,6 +42,7 @@ public class SuspendResumeTests
         public int LockCount;
         public bool IsLocked => false;
         public void Lock() => LockCount++;
+        public void StartScreensaver() { }
         public void TurnOffDisplay() { }
         public void WakeDisplay() { }
     }

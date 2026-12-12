@@ -44,8 +44,9 @@ public class BleServiceAdvertisementTests : IDisposable
 
         public void Stop() => StopCount++;
 
-        public void Advertise(ulong address, int rssi, string? name = null) =>
-            Received?.Invoke(this, new BleAdvertisement(address, name, rssi));
+        public void Advertise(ulong address, int rssi, string? name = null, IReadOnlyList<Guid>? services = null,
+            IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified) =>
+            Received?.Invoke(this, new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType));
 
         public void Fail(string error) => Failed?.Invoke(this, error);
 

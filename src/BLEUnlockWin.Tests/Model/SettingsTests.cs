@@ -27,6 +27,64 @@ public class SettingsTests
     }
 
     [Fact]
+    public void Phase9Defaults_MatchMacApp()
+    {
+        var settings = new Settings();
+
+        Assert.Equal(-70, settings.MinimumRssi);        // BLE.swift thresholdRSSI
+        Assert.False(settings.TurnOffScreenOnLock);     // "sleepDisplay"
+        Assert.False(settings.UseScreensaverToLock);    // "screensaver"
+        Assert.False(settings.PauseMediaWhileLocked);   // "pauseItunes"
+        Assert.True(settings.NotifyOnLock);             // the macOS app always notifies
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(5)]
+    public void Validate_RejectsANonNegativeMinimumRssi(int minimum)
+    {
+        var ex = Assert.Throws<ArgumentOutOfRangeException>(new Settings { MinimumRssi = minimum }.Validate);
+        Assert.Equal(nameof(Settings.MinimumRssi), ex.ParamName);
+    }
+
+    [Fact]
+    public void Validate_AllowsNoMinimumRssi()
+    {
+        new Settings { MinimumRssi = null }.Validate();
+    }
+
+    [Fact]
+    public void UpdateSettings_CopiesPhase9Settings()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
+        using var service = new SettingsService(path, new BleService(TimeSpan.Zero));
+
+        service.UpdateSettings(new Settings
+        {
+            MinimumRssi = null,
+            TurnOffScreenOnLock = true,
+            UseScreensaverToLock = true,
+            PauseMediaWhileLocked = true,
+            NotifyOnLock = false,
+        });
+
+        var s = service.Settings;
+        Assert.Null(s.MinimumRssi);
+        Assert.True(s.TurnOffScreenOnLock);
+        Assert.True(s.UseScreensaverToLock);
+        Assert.True(s.PauseMediaWhileLocked);
+        Assert.False(s.NotifyOnLock);
+    }
+
+    [Fact]
+    public void NoMinimumRssi_RoundTripsThroughJson()
+    {
+        var loaded = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { MinimumRssi = null }))!;
+
+        Assert.Null(loaded.MinimumRssi);
+    }
+
+    [Fact]
     public void GetDefaultSettings_MatchesNewSettings()
     {
         var defaults = SettingsService.GetDefaultSettings();

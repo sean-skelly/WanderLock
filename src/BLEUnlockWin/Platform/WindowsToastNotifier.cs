@@ -1,0 +1,77 @@
+using System.Diagnostics;
+using BLEUnlockWin.Model.Services;
+using Microsoft.Win32;
+using Windows.Data.Xml.Dom;
+using Windows.UI.Notifications;
+
+namespace BLEUnlockWin.Platform;
+
+/// <summary>
+/// Windows toasts that can be withdrawn, for an unpackaged app. Windows needs an app ID for that: it is
+/// registered once under <c>HKCU\Software\Classes\AppUserModelId</c> (the app's name for the toast header),
+/// and every toast carries a tag and group so <see cref="Remove"/> can find it, on screen or in Notification
+/// Center. If toasts fail, the tray balloon is the fallback (it can't be withdrawn).
+/// </summary>
+public sealed class WindowsToastNotifier : IToastNotifier
+{
+    public const string AppId = "BLEUnlockWin";
+    public const string AppIdKeyPath = @"Software\Classes\AppUserModelId\" + AppId;
+    private const string DisplayName = "BLE Unlock Win";
+    private const string Group = "BLEUnlockWin";
+
+    private readonly Action<string, string>? _fallback;
+    private ToastNotifier? _notifier;
+
+    /// <param name="fallback">Shows a title and text another way (the tray balloon) if toasts fail.</param>
+    public WindowsToastNotifier(Action<string, string>? fallback = null) => _fallback = fallback;
+
+    /// <summary>Register the app ID with its display name (and icon, if any) under HKCU.</summary>
+    public static void RegisterAppId(string keyPath, string displayName, string? iconPath)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(keyPath);
+        key.SetValue("DisplayName", displayName);
+        if (iconPath != null)
+            key.SetValue("IconUri", iconPath);
+    }
+
+    /// <summary>A toast with a title line and a text line.</summary>
+    public static string BuildToastXml(string title, string text) =>
+        "<toast><visual><binding template=\"ToastGeneric\">" +
+        $"<text>{Escape(title)}</text><text>{Escape(text)}</text>" +
+        "</binding></visual></toast>";
+
+    public void Show(string tag, string title, string text)
+    {
+        try
+        {
+            if (_notifier is null)
+            {
+                RegisterAppId(AppIdKeyPath, DisplayName, iconPath: null);
+                _notifier = ToastNotificationManager.CreateToastNotifier(AppId);
+            }
+            var xml = new XmlDocument();
+            xml.LoadXml(BuildToastXml(title, text));
+            _notifier.Show(new ToastNotification(xml) { Tag = tag, Group = Group });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Toast] Falling back to the tray balloon: {ex.Message}");
+            _fallback?.Invoke(title, text);
+        }
+    }
+
+    public void Remove(string tag)
+    {
+        try
+        {
+            ToastNotificationManager.History.Remove(tag, Group, AppId);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Toast] Could not remove '{tag}': {ex.Message}");
+        }
+    }
+
+    private static string Escape(string value) =>
+        value.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+}

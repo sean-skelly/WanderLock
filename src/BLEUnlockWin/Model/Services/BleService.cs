@@ -1,4 +1,5 @@
 using BLEUnlockWin.Model;
+using BLEUnlockWin.Model.Bluetooth;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Security.Cryptography;
@@ -42,7 +43,14 @@ public class BleService : IDeviceService
     private TimeSpan _lastStartAttempt;
     private bool _available = true;
 
-    private sealed record SeenDevice(string Mac, string Name, int Rssi, TimeSpan LastSeen);
+    private sealed record SeenDevice(string Mac, string Name, int Rssi, TimeSpan LastSeen,
+        bool HasStableAddress = true, bool IsNameWeak = false);
+
+    /// <summary>The 16-bit service FD6F (Exposure Notification) as a full UUID.</summary>
+    private static readonly Guid ExposureNotificationService = Guid.Parse("0000fd6f-0000-1000-8000-00805f9b34fb");
+
+    private List<PairedIdentity> _paired = new();
+    private readonly Dictionary<ulong, PairedIdentity?> _resolved = new();
 
     /// <summary>
     /// Devices returned by the simulated scan (SIMULATION MODE, used when there is no advertisement source).
@@ -350,9 +358,50 @@ public class BleService : IDeviceService
             {
                 Name = d.Seen.Name,
                 Rssi = d.Seen.Rssi,
-                IsMonitored = IsMonitoring(d.Id)
+                IsMonitored = IsMonitoring(d.Id),
+                HasStableAddress = d.Seen.HasStableAddress,
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// The paired devices whose rotating addresses are resolved (PLAN §4 Risk 4); replaces any set before.
+    /// </summary>
+    public void SetPairedDevices(IEnumerable<PairedIdentity> devices)
+    {
+        ArgumentNullException.ThrowIfNull(devices);
+        lock (_lock)
+        {
+            _paired = devices.Select(d => d with { IdentityAddress = d.IdentityAddress.ToUpperInvariant() }).ToList();
+            _resolved.Clear();
+        }
+    }
+
+    // Call with _lock held.
+    private PairedIdentity? PairedWithId(Guid id) => _paired.FirstOrDefault(p => CreateDeviceGuid(p.IdentityAddress) == id);
+
+    /// <summary>True for a paired device, identified by its identity address.</summary>
+    public bool IsPaired(Guid id)
+    {
+        lock (_lock)
+        {
+            return PairedWithId(id) != null;
+        }
+    }
+
+    /// <summary>
+    /// The Bluetooth address of a device heard at any time this session (or a simulated one); null if never heard.
+    /// For a paired device, its identity address.
+    /// </summary>
+    public string? GetDeviceAddress(Guid id)
+    {
+        if (IsSimulated)
+            return SimulatedDevices.Select(d => d.Mac).FirstOrDefault(mac => CreateDeviceGuid(mac) == id);
+
+        lock (_lock)
+        {
+            return _seenDevices.TryGetValue(id, out var seen) ? seen.Mac : PairedWithId(id)?.IdentityAddress;
+        }
     }
 
     /// <summary>
@@ -372,9 +421,9 @@ public class BleService : IDeviceService
 
         lock (_lock)
         {
-            return _seenDevices.TryGetValue(id, out var seen)
-                ? (string.IsNullOrWhiteSpace(seen.Name) ? seen.Mac : seen.Name)
-                : null;
+            if (_seenDevices.TryGetValue(id, out var seen))
+                return string.IsNullOrWhiteSpace(seen.Name) ? seen.Mac : seen.Name;
+            return PairedWithId(id)?.Name;
         }
     }
 
@@ -405,20 +454,81 @@ public class BleService : IDeviceService
 
     private void OnAdvertisementReceived(object? sender, BleAdvertisement advertisement)
     {
-        var mac = FormatAddress(advertisement.Address);
+        // Exposure Notification beacons rotate constantly and are never a device to monitor (as on macOS).
+        if (advertisement.ServiceUuids?.Contains(ExposureNotificationService) == true)
+            return;
+
+        // A paired device is known by its identity address, whichever address it advertises from.
+        var paired = Resolve(advertisement.Address);
+        var mac = paired?.IdentityAddress ?? FormatAddress(advertisement.Address);
         var id = CreateDeviceGuid(mac);
         var now = _clock();
+
+        // Random addresses rotate unless they are static (top bits 11); a recognised paired device is stable anyway.
+        var stable = paired != null
+            || advertisement.AddressType != BleAddressType.Random
+            || (advertisement.Address >> 46) == 0b11;
 
         lock (_lock)
         {
             _macToUuidMap[mac] = id;
-            var name = !string.IsNullOrWhiteSpace(advertisement.LocalName) ? advertisement.LocalName
-                : _seenDevices.TryGetValue(id, out var previous) ? previous.Name
-                : "";
-            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now);
+            _seenDevices.TryGetValue(id, out var previous);
+            var (name, isWeak) = ChooseName(advertisement, previous, paired);
+            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now, stable, isWeak);
         }
 
         RssiSampleReceived?.Invoke(this, new RssiSample(id, advertisement.Rssi));
+    }
+
+    /// <summary>
+    /// The name to list a device under, following macOS: a real advertised name; else the name already known
+    /// (names often come in a separate scan response); else the paired name; else a temporary-looking advertised
+    /// name or the iBeacon label, which are "weak": any real name replaces them later.
+    /// </summary>
+    private static (string Name, bool IsWeak) ChooseName(BleAdvertisement advertisement, SeenDevice? previous,
+        PairedIdentity? paired)
+    {
+        var advertised = advertisement.LocalName?.Trim();
+        if (string.IsNullOrEmpty(advertised))
+            advertised = null;
+
+        if (advertised != null && !DeviceNaming.LooksLikeTemporaryName(advertised))
+            return (advertised, false);
+        if (previous is { IsNameWeak: false, Name: not "" })
+            return (previous.Name, false);
+        if (paired != null)
+            return (paired.Name, false);
+        if (advertised != null)
+            return (advertised, true);
+        if (advertisement.ManufacturerData?.GetValueOrDefault(DeviceNaming.AppleCompanyId) is { } apple
+            && DeviceNaming.IBeaconLabel(apple, advertisement.Rssi) is { } beacon)
+            return (beacon, true);
+        return (previous?.Name ?? "", true);
+    }
+
+    /// <summary>
+    /// The paired device this address belongs to: its identity address, or a resolvable private address made
+    /// with its key. Results are cached per address, since a phone keeps one address for many minutes.
+    /// </summary>
+    private PairedIdentity? Resolve(ulong address)
+    {
+        lock (_lock)
+        {
+            if (_paired.Count == 0)
+                return null;
+            if (_resolved.TryGetValue(address, out var cached))
+                return cached;
+
+            var mac = FormatAddress(address);
+            var match = _paired.FirstOrDefault(p => p.IdentityAddress == mac)
+                ?? (ResolvablePrivateAddress.IsResolvable(address)
+                    ? _paired.FirstOrDefault(p => ResolvablePrivateAddress.Resolves(p.Irk, address))
+                    : null);
+            if (_resolved.Count >= 4096) // bound the cache: strangers' addresses rotate too
+                _resolved.Clear();
+            _resolved[address] = match;
+            return match;
+        }
     }
 
     private void OnSourceFailed(object? sender, string error)

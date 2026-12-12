@@ -41,6 +41,7 @@ public class ProximityAutomationEngineTests
         public int LockCount, DisplayOffCount, DisplayOnCount;
         public bool IsLocked { get; set; }
         public void Lock() { LockCount++; IsLocked = true; }
+        public void StartScreensaver() { }
         public void TurnOffDisplay() => DisplayOffCount++;
         public void WakeDisplay() => DisplayOnCount++;
     }

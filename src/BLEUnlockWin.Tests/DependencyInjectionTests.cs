@@ -150,6 +150,24 @@ public class DependencyInjectionTests : IDisposable
     }
 
     [Fact]
+    public void LockSideServices_UseTheWindowsImplementations()
+    {
+        Assert.IsType<WindowsSessionEvents>(_provider.GetRequiredService<ISessionEvents>());
+        Assert.IsType<SmtcMediaSessions>(_provider.GetRequiredService<IMediaSessions>());
+        Assert.IsType<ProcessLauncher>(_provider.GetRequiredService<IProcessLauncher>());
+        Assert.NotNull(_provider.GetRequiredService<MediaPauser>());
+        Assert.NotNull(_provider.GetRequiredService<EventScript>());
+    }
+
+    [Fact]
+    public void LockNotifier_UsesWindowsToasts()
+    {
+        // The tray icon (the toasts' fallback) is only created if a toast fails, so this resolves without it.
+        Assert.IsType<WindowsToastNotifier>(_provider.GetRequiredService<IToastNotifier>());
+        Assert.NotNull(_provider.GetRequiredService<LockNotifier>());
+    }
+
+    [Fact]
     public void MainWindow_IsRegistered()
     {
         // MainWindow needs an STA thread to construct, so only check the registration exists.

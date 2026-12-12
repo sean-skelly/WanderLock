@@ -29,6 +29,7 @@ public sealed class ProximityAutomationEngine : IDisposable
     private Guid? _pendingLockDevice;
     private int? _pendingLockRssi;
     private UnlockStrategy? _actedWith;
+    private Settings _lockOptions = new();
     private bool _disposed;
 
     public ProximityAutomationEngine(ProximityMonitor monitor, IIdleTimeSource idle, IWorkstation workstation, Settings settings)
@@ -94,6 +95,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         _preventLockWhileActive = settings.PreventLockWhileActive;
         _lockEnabled = settings.LockEnabled;
         _unlockEnabled = settings.UnlockEnabled;
+        _lockOptions = settings.Clone(); // a snapshot: later edits to the caller's object don't leak in
         if (!_lockEnabled)
             CancelLockChecks();
     }
@@ -155,7 +157,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         if (_strategy == UnlockStrategy.BlankScreen)
             _workstation.TurnOffDisplay();
         else
-            _workstation.Lock();
+            LockScreen.Perform(_workstation, _lockOptions);
 
         _actedWith = _strategy;
         AutomaticallyLocked?.Invoke(this, new AutomaticLockEventArgs(reason, _strategy, device, rssi));

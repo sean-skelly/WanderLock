@@ -20,6 +20,9 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     private string _statusText = "Waiting for device...";
     private bool _isScanning;
 
+    /// <summary>The name Bluetooth has heard for a device this session (else its address); null if never heard.</summary>
+    public string? GetDeviceName(Guid id) => _bleService.GetDeviceName(id);
+
     /// <summary>
     /// Create the view model. When a settings service is supplied, monitoring changes are persisted through it.
     /// </summary>

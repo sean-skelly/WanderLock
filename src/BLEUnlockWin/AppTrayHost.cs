@@ -1,3 +1,5 @@
+using BLEUnlockWin.Model.Proximity;
+using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,9 +31,15 @@ public sealed class AppTrayHost : ITrayHost
     }
 
     /// <summary>
-    /// An explicit request, so it always really locks, even while automation is a dry run.
+    /// An explicit request, so it always really locks, even while automation is a dry run. Uses the same
+    /// options as automatic locks (screensaver, screen off), as macOS does.
     /// </summary>
-    public void LockScreenNow() => _services.GetRequiredService<WindowsWorkstation>().Lock();
+    public void LockScreenNow()
+    {
+        LockScreen.Perform(_services.GetRequiredService<WindowsWorkstation>(),
+            _services.GetRequiredService<SettingsService>().Settings);
+        _services.GetRequiredService<MediaPauser>().PauseForLock();
+    }
 
     public void ShowAbout()
     {
@@ -41,6 +49,10 @@ public sealed class AppTrayHost : ITrayHost
             "A Windows port of BLEUnlock for macOS by Takeshi Sone.",
             "About BLE Unlock Win", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    public void OpenBluetoothSettings() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true })
+            ?.Dispose();
 
     public void Quit()
     {
