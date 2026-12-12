@@ -5,9 +5,13 @@ namespace BLEUnlockWin.Model;
 /// <summary>
 /// Represents a BLE device discovered during scanning
 /// </summary>
-public class Device : IEqualityComparer<object>
+public class Device : IEqualityComparer<object>, System.ComponentModel.INotifyPropertyChanged
 {
     private readonly string _statusText;
+    private int _rssi;
+
+    /// <summary>Raised when <see cref="Rssi"/> changes, so the device list shows live readings.</summary>
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
 
     public Device() : this(Guid.NewGuid()) { }
 
@@ -45,7 +49,17 @@ public class Device : IEqualityComparer<object>
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
     public string Address { get; set; } = "";
-    public int Rssi { get; set; }
+    public int Rssi
+    {
+        get => _rssi;
+        set
+        {
+            if (_rssi == value)
+                return;
+            _rssi = value;
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Rssi)));
+        }
+    }
     public bool IsMonitored { get; set; }
     public bool IsVisible { get; set; }
 

@@ -30,6 +30,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
 
         ToggleMonitoringCommand = new RelayCommand(ToggleMonitoring);
         ScanForDevicesCommand = new AsyncRelayCommand(ScanAsync);
+        _bleService.RssiSampleReceived += OnRssiSample;
     }
 
     /// <summary>
@@ -142,34 +143,45 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var startMonitoring = !_bleService.IsMonitoring(device.Uuid);
+        SetMonitoring(device.Uuid, !_bleService.IsMonitoring(device.Uuid));
+    }
 
-        if (startMonitoring)
+    /// <summary>
+    /// Start or stop monitoring a device and save the change. The single path used by the status window
+    /// and the tray menu. Returns the save error, or null.
+    /// </summary>
+    public string? SetMonitoring(Guid id, bool monitor)
+    {
+        if (monitor)
         {
-            _bleService.AddMonitoredDevice(device.Uuid);
-            _settingsService?.AddMonitoredUuid(device.Uuid);
+            _bleService.AddMonitoredDevice(id);
+            _settingsService?.AddMonitoredUuid(id);
         }
         else
         {
-            _bleService.RemoveMonitoredDevice(device.Uuid);
-            _settingsService?.RemoveMonitoredUuid(device.Uuid);
+            _bleService.RemoveMonitoredDevice(id);
+            _settingsService?.RemoveMonitoredUuid(id);
         }
 
-        device.IsMonitored = startMonitoring;
-        StatusText = startMonitoring
-            ? $"Monitoring {DisplayNameOf(device)}"
-            : $"Stopped monitoring {DisplayNameOf(device)}";
+        var listed = Devices.FirstOrDefault(d => d.Uuid == id);
+        if (listed != null)
+            listed.IsMonitored = monitor;
+        var name = listed != null ? DisplayNameOf(listed) : id.ToString();
+        StatusText = monitor ? $"Monitoring {name}" : $"Stopped monitoring {name}";
 
+        string? error = null;
         try
         {
             _settingsService?.SaveSettings();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            error = ex.Message;
             StatusText = $"{StatusText} (could not save settings: {ex.Message})";
         }
 
         OnMonitoringStateChanged();
+        return error;
     }
 
     private void OnMonitoringStateChanged()
@@ -182,8 +194,23 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     private static string DisplayNameOf(Device device) =>
         string.IsNullOrWhiteSpace(device.Name) ? device.Uuid.ToString() : device.Name;
 
+    /// <summary>
+    /// Show live readings: update the listed device's RSSI (raised on the UI thread by the advertisement source).
+    /// </summary>
+    private void OnRssiSample(object? sender, RssiSample sample)
+    {
+        var device = Devices.FirstOrDefault(d => d.Uuid == sample.Device);
+        if (device is null)
+            return;
+
+        device.Rssi = sample.Rssi;
+        if (ReferenceEquals(device, Device))
+            OnPropertyChanged(nameof(Rssi));
+    }
+
     public void Dispose()
     {
+        _bleService.RssiSampleReceived -= OnRssiSample;
         GC.SuppressFinalize(this);
     }
 }

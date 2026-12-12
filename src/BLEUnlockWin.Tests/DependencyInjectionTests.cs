@@ -107,6 +107,30 @@ public class DependencyInjectionTests : IDisposable
     }
 
     [Fact]
+    public void Bluetooth_IsReal_ByDefault()
+    {
+        Assert.IsType<WinRtAdvertisementSource>(_provider.GetRequiredService<IAdvertisementSource>());
+        Assert.False(_provider.GetRequiredService<BleService>().IsSimulated);
+    }
+
+    [Fact]
+    public void Bluetooth_IsSimulated_WhenRequested()
+    {
+        using var provider = DependencyInjection.ConfigureServices(SettingsPath, simulateBluetooth: true);
+
+        Assert.True(provider.GetRequiredService<BleService>().IsSimulated);
+        Assert.IsType<DryRunWorkstation>(provider.GetRequiredService<IWorkstation>());
+    }
+
+    [Fact]
+    public void TrayMenu_Resolves_WithRegistryLaunchAtLogin()
+    {
+        Assert.NotNull(_provider.GetRequiredService<TrayMenuViewModel>());
+        Assert.IsType<RegistryLaunchAtLogin>(_provider.GetRequiredService<ILaunchAtLogin>());
+        Assert.NotNull(_provider.GetRequiredService<ITrayHost>());
+    }
+
+    [Fact]
     public void PowerEvents_AreWindowsImplementation()
     {
         Assert.IsType<WindowsPowerEvents>(_provider.GetRequiredService<ISystemPowerEvents>());

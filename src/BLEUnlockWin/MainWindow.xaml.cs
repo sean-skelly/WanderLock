@@ -24,6 +24,19 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// The status window only hides when closed; the app keeps running in the tray until Quit.
+    /// </summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!App.IsQuitting)
+        {
+            e.Cancel = true;
+            Hide();
+        }
+        base.OnClosing(e);
+    }
+
+    /// <summary>
     /// Populate the device list as soon as the window opens
     /// </summary>
     private void OnLoaded(object sender, RoutedEventArgs e)

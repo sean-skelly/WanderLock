@@ -88,6 +88,16 @@ public class Settings
     public UnlockStrategy UnlockStrategy { get; set; } = UnlockStrategy.LockWorkstation;
 
     /// <summary>
+    /// Whether the PC may be locked automatically (off is the macOS Lock Settings "Disabled" option)
+    /// </summary>
+    public bool LockEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Whether returning undoes an automatic action, i.e. wakes a blanked display (off is the macOS Unlock Settings "Disabled" option)
+    /// </summary>
+    public bool UnlockEnabled { get; set; } = true;
+
+    /// <summary>
     /// Whether to automatically check for updates
     /// </summary>
     public bool AutoCheckUpdates { get; set; } = true;
@@ -119,6 +129,16 @@ public class Settings
     /// <summary><see cref="SignalTimeout"/> as a <see cref="TimeSpan"/></summary>
     [JsonIgnore]
     public TimeSpan SignalTimeoutDuration => TimeSpan.FromMilliseconds(SignalTimeout);
+
+    /// <summary>
+    /// An independent copy, including its own monitored-device set
+    /// </summary>
+    public Settings Clone()
+    {
+        var copy = (Settings)MemberwiseClone();
+        copy.MonitoringUuids = new HashSet<Guid>(MonitoringUuids);
+        return copy;
+    }
 
     /// <summary>
     /// Validate settings are within acceptable ranges

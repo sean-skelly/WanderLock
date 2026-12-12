@@ -18,12 +18,23 @@ public static class DependencyInjection
     /// Build a service provider with all required services registered.
     /// </summary>
     /// <param name="settingsFilePath">Settings file location; defaults to <see cref="SettingsService.DefaultFilePath"/>.</param>
-    public static ServiceProvider ConfigureServices(string? settingsFilePath = null)
+    /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>).</param>
+    public static ServiceProvider ConfigureServices(string? settingsFilePath = null, bool simulateBluetooth = false)
     {
         var services = new ServiceCollection();
 
         // Model / services — one shared instance of each for the app's lifetime
-        services.AddSingleton<BleService>();
+        if (simulateBluetooth)
+        {
+            services.AddSingleton(_ => new BleService());
+        }
+        else
+        {
+            // Resolved on the UI thread at startup, so advertisements are posted there.
+            services.AddSingleton<IAdvertisementSource>(_ => new WinRtAdvertisementSource(SynchronizationContext.Current));
+            services.AddSingleton(sp => new BleService(
+                TimeSpan.FromSeconds(4), sp.GetRequiredService<IAdvertisementSource>()));
+        }
         services.AddSingleton<IDeviceService>(sp => sp.GetRequiredService<BleService>());
 
         services.AddSingleton(sp => new SettingsService(
@@ -38,8 +49,8 @@ public static class DependencyInjection
         services.AddSingleton<IIdleTimeSource, WindowsIdleTimeSource>();
         // Resolved on the UI thread at startup, so sleep/wake events are posted there.
         services.AddSingleton<ISystemPowerEvents>(_ => new WindowsPowerEvents(SynchronizationContext.Current));
-        // SIMULATION MODE: simulated RSSI must never lock the real PC. Switch to WindowsWorkstation
-        // together with real Bluetooth in Phase 5.
+        // DRY RUN: lock actions are reported, not performed, until real readings have been checked on this PC.
+        // Switch to WindowsWorkstation (never while simulating: the simulated tag is below the lock threshold).
         services.AddSingleton<IWorkstation, DryRunWorkstation>();
         services.AddSingleton(sp => new ProximityMonitor(MonotonicClock.Now, AutomationSettings(sp)));
         services.AddSingleton(sp => new ProximityAutomationEngine(
@@ -48,32 +59,39 @@ public static class DependencyInjection
             sp.GetRequiredService<IWorkstation>(),
             AutomationSettings(sp)));
         services.AddSingleton<ProximityAutomationHost>();
+        // The real workstation, for the explicit Lock Screen Now command only (automation uses IWorkstation above).
+        services.AddSingleton<WindowsWorkstation>();
+        services.AddSingleton<ILaunchAtLogin>(_ => new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()));
 
         // View models
         services.AddSingleton<DeviceViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<AutomationViewModel>();
+        services.AddSingleton<ITrayHost>(sp => new AppTrayHost(sp));
+        services.AddSingleton<TrayMenuViewModel>();
 
-        // Views
+        // Views: the tray icon is the app's UI; MainWindow is the optional status window.
+        services.AddSingleton<TrayIcon>();
         services.AddSingleton<MainWindow>();
 
         return services.BuildServiceProvider();
     }
 
     /// <summary>
-    /// The saved settings if they are valid, otherwise the defaults, so a bad settings file can't stop the app.
+    /// The saved settings, reset to the defaults (keeping the monitored devices) if they are invalid,
+    /// so a bad settings file can't stop the app and the tray menu edits the settings actually in use.
     /// </summary>
     private static Settings AutomationSettings(IServiceProvider sp)
     {
-        var settings = sp.GetRequiredService<SettingsService>().Settings;
+        var service = sp.GetRequiredService<SettingsService>();
         try
         {
-            settings.Validate();
-            return settings;
+            service.Settings.Validate();
         }
         catch (ArgumentOutOfRangeException)
         {
-            return new Settings();
+            service.UpdateSettings(new Settings());
         }
+        return service.Settings;
     }
 }

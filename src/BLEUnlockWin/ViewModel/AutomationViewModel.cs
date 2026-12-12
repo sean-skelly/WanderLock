@@ -16,6 +16,7 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     private readonly DeviceViewModel _devices;
     private UnlockStrategy? _lastStrategy;
     private string _presenceText = "";
+    private string _signalText = "";
     private string _lastActionText = "";
 
     public AutomationViewModel(ProximityMonitor monitor, ProximityAutomationEngine engine, IWorkstation workstation, DeviceViewModel devices)
@@ -36,13 +37,20 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     public bool IsDryRun { get; }
 
     public string ModeText => IsDryRun
-        ? "Dry run: Bluetooth is simulated, so the PC is never actually locked"
+        ? "Dry run: lock actions are shown here; the PC is never actually locked"
         : "Active";
 
     public string PresenceText
     {
         get => _presenceText;
         private set => SetProperty(ref _presenceText, value);
+    }
+
+    /// <summary>The strongest smoothed reading among monitored devices: what the thresholds compare against.</summary>
+    public string SignalText
+    {
+        get => _signalText;
+        private set => SetProperty(ref _signalText, value);
     }
 
     public string LastActionText
@@ -58,10 +66,11 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     public void Refresh()
     {
         PresenceText = _monitor.MonitoredDevices.Count == 0 ? "No devices monitored"
-            : _monitor.IsSuspended ? "Paused (system asleep)"
+            : _monitor.IsSuspended ? "Paused (system asleep or Bluetooth off)"
             : _monitor.ShouldLock ? "Away"
             : _monitor.Presence ? "Present"
             : "Not all devices present";
+        SignalText = _monitor.BestRssi is { } rssi ? $"Signal: {rssi} dBm (smoothed)" : "Signal: none";
     }
 
     public void Dispose()

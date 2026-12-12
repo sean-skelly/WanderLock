@@ -110,7 +110,7 @@ public class AutomationViewModelTests
         engine.Suspend();
         vm.Refresh();
 
-        Assert.Equal("Paused (system asleep)", vm.PresenceText);
+        Assert.Equal("Paused (system asleep or Bluetooth off)", vm.PresenceText);
     }
 
     [Fact]

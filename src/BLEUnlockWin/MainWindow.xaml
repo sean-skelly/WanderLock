@@ -80,6 +80,8 @@
                     </TextBlock>
                     <TextBlock x:Name="PresenceText" Text="{Binding PresenceText, StringFormat=Presence: {0}}"
                                Foreground="#666666" Margin="0,5,0,0"/>
+                    <TextBlock x:Name="SignalText" Text="{Binding SignalText}"
+                               Foreground="#666666" Margin="0,5,0,0"/>
                     <TextBlock x:Name="LastActionText" Text="{Binding LastActionText}"
                                Foreground="#666666" TextWrapping="Wrap" Margin="0,5,0,0"/>
                 </StackPanel>

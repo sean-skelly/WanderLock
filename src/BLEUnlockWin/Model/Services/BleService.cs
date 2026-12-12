@@ -1,5 +1,6 @@
 using BLEUnlockWin.Model;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -12,18 +13,40 @@ namespace BLEUnlockWin.Model.Services;
 public readonly record struct RssiSample(Guid Device, int Rssi);
 
 /// <summary>
-/// Service for handling Bluetooth Low Energy operations
+/// Service for handling Bluetooth Low Energy operations: device discovery, the monitored set, and the RSSI
+/// sample stream. With an <see cref="IAdvertisementSource"/> it uses real Bluetooth; without one it simulates
+/// three fixed devices.
 /// </summary>
+/// <remarks>
+/// The advertisement source raises its events on the UI thread, and the automation host ticks there too,
+/// so <see cref="RssiSampleReceived"/> and <see cref="BluetoothAvailabilityChanged"/> are raised on that thread.
+/// </remarks>
 public class BleService : IDeviceService
 {
+    /// <summary>How long after its last advertisement a device still appears in scan results.</summary>
+    public static readonly TimeSpan DiscoveryWindow = TimeSpan.FromSeconds(30);
+
+    /// <summary>How often to try restarting scanning after Bluetooth became unavailable.</summary>
+    public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
+
     private readonly object _lock = new();
     private readonly HashSet<Guid> _monitoredDevices = new();
     private readonly Dictionary<string, Guid> _macToUuidMap = new();
-    private readonly TimeSpan _simulatedScanDuration;
+    private readonly Dictionary<Guid, SeenDevice> _seenDevices = new();
+    private readonly TimeSpan _scanDuration;
+    private readonly IAdvertisementSource? _source;
+    private readonly Func<TimeSpan> _clock;
+
+    private bool _wantWatching;
+    private bool _watching;
+    private TimeSpan _lastStartAttempt;
+    private bool _available = true;
+
+    private sealed record SeenDevice(string Mac, string Name, int Rssi, TimeSpan LastSeen);
 
     /// <summary>
-    /// Devices returned by the simulated scan (SIMULATION MODE — replaced by real
-    /// WinRT discovery in Phase 5). Address is a static MAC; RSSI is a fixed sample.
+    /// Devices returned by the simulated scan (SIMULATION MODE, used when there is no advertisement source).
+    /// Address is a static MAC; RSSI is a fixed sample.
     /// </summary>
     private static readonly (string Mac, string Name, int Rssi)[] SimulatedDevices =
     {
@@ -33,37 +56,41 @@ public class BleService : IDeviceService
     };
 
     /// <summary>
-    /// Create a BLE service with the default simulated scan duration (1.5 s)
+    /// Create a simulated BLE service with the default simulated scan duration (1.5 s)
     /// </summary>
     public BleService() : this(TimeSpan.FromMilliseconds(1500)) { }
 
     /// <summary>
-    /// Create a BLE service with a custom simulated scan duration (use TimeSpan.Zero in tests)
+    /// Create a BLE service.
     /// </summary>
-    public BleService(TimeSpan simulatedScanDuration)
+    /// <param name="scanDuration">How long <see cref="ScanForDevices"/> waits (use TimeSpan.Zero in tests).</param>
+    /// <param name="source">Real advertisements; null simulates Bluetooth.</param>
+    /// <param name="clock">Monotonic time; defaults to <see cref="Stopwatch"/>.</param>
+    public BleService(TimeSpan scanDuration, IAdvertisementSource? source = null, Func<TimeSpan>? clock = null)
     {
-        _simulatedScanDuration = simulatedScanDuration;
+        _scanDuration = scanDuration;
+        _source = source;
+        _clock = clock ?? (() => Stopwatch.GetElapsedTime(0));
+
+        if (_source != null)
+        {
+            _source.Received += OnAdvertisementReceived;
+            _source.Failed += OnSourceFailed;
+        }
     }
 
-    /// <summary>
-    /// Start BLE scanning (simulated for non-hardware builds)
-    /// </summary>
-    public async Task StartScanningAsync()
-    {
-        await ScanForDevices();
-    }
+    /// <summary>True when there is no real advertisement source.</summary>
+    public bool IsSimulated => _source is null;
+
+    /// <summary>Whether Bluetooth scanning works (always true when simulated).</summary>
+    public bool IsBluetoothAvailable => _available;
+
+    /// <summary>Why Bluetooth is unavailable, or null.</summary>
+    public string? LastBluetoothError { get; private set; }
 
     /// <summary>
-    /// Stop BLE scanning. The simulated scan is a one-shot operation, so there is nothing
-    /// to stop yet. This must never touch the monitored-device set.
-    /// </summary>
-    public void StopScanning()
-    {
-    }
-
-    /// <summary>
-    /// Raised for every RSSI reading of a device. In simulation mode only by <see cref="EmitSimulatedSamples"/>;
-    /// in Phase 5 by the advertisement watcher.
+    /// Raised for every RSSI reading of a device: from advertisements, or in simulation mode from
+    /// <see cref="EmitSimulatedSamples"/>.
     /// </summary>
     public event EventHandler<RssiSample>? RssiSampleReceived;
 
@@ -71,6 +98,62 @@ public class BleService : IDeviceService
     /// Raised after the monitored set changes (raised outside the internal lock).
     /// </summary>
     public event EventHandler? MonitoredDevicesChanged;
+
+    /// <summary>Raised when <see cref="IsBluetoothAvailable"/> changes.</summary>
+    public event EventHandler? BluetoothAvailabilityChanged;
+
+    /// <summary>
+    /// Start BLE scanning
+    /// </summary>
+    public async Task StartScanningAsync()
+    {
+        await ScanForDevices();
+    }
+
+    /// <summary>
+    /// Start continuous scanning (no-op when simulated or already scanning). Failures are recorded in
+    /// <see cref="IsBluetoothAvailable"/> and retried by <see cref="EnsureWatching"/>.
+    /// </summary>
+    public void StartWatching()
+    {
+        _wantWatching = true;
+        if (_source is null || _watching)
+            return;
+
+        _lastStartAttempt = _clock();
+        try
+        {
+            _source.Start();
+            _watching = true;
+            SetAvailability(true, null);
+        }
+        catch (Exception ex)
+        {
+            SetAvailability(false, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Called once a second: restart scanning after a failure, at most every <see cref="RetryInterval"/>.
+    /// </summary>
+    public void EnsureWatching()
+    {
+        if (_wantWatching && !_watching && _clock() - _lastStartAttempt >= RetryInterval)
+            StartWatching();
+    }
+
+    /// <summary>
+    /// Stop scanning. This must never touch the monitored-device set.
+    /// </summary>
+    public void StopScanning()
+    {
+        _wantWatching = false;
+        if (_source is null || !_watching)
+            return;
+
+        _watching = false;
+        _source.Stop();
+    }
 
     /// <summary>
     /// Add a device to the monitoring list
@@ -102,10 +185,13 @@ public class BleService : IDeviceService
 
     /// <summary>
     /// SIMULATION MODE: send one reading, at its fixed RSSI, for each monitored simulated device.
-    /// The automation host calls this once a second until real advertisements arrive in Phase 5.
+    /// The automation host calls this once a second. Does nothing with a real advertisement source.
     /// </summary>
     public void EmitSimulatedSamples()
     {
+        if (!IsSimulated)
+            return;
+
         var monitored = GetMonitoredUuids();
         foreach (var (mac, _, rssi) in SimulatedDevices)
         {
@@ -136,6 +222,12 @@ public class BleService : IDeviceService
             return new HashSet<Guid>(_monitoredDevices);
         }
     }
+
+    /// <summary>
+    /// Format a 48-bit Bluetooth address as AA:BB:CC:DD:EE:FF.
+    /// </summary>
+    public static string FormatAddress(ulong address) =>
+        string.Join(":", Enumerable.Range(0, 6).Select(i => ((address >> (40 - 8 * i)) & 0xFF).ToString("X2")));
 
     /// <summary>
     /// Create a Guid from MAC address using SHA256 hash
@@ -205,15 +297,93 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// Start scanning for devices and return discovered devices
+    /// Scan for devices and return those discovered. With real Bluetooth this starts continuous scanning if
+    /// needed, waits the scan duration, and returns devices heard within <see cref="DiscoveryWindow"/>,
+    /// strongest first.
     /// </summary>
-    /// <returns>List of discovered BLE devices</returns>
+    /// <exception cref="InvalidOperationException">Bluetooth is unavailable.</exception>
     public async Task<List<Device>> ScanForDevices()
+    {
+        if (IsSimulated)
+            return await SimulatedScan();
+
+        StartWatching();
+        if (!_watching)
+            throw new InvalidOperationException($"Bluetooth unavailable: {LastBluetoothError}");
+
+        if (_scanDuration > TimeSpan.Zero)
+            await Task.Delay(_scanDuration);
+
+        return GetNearbyDevices();
+    }
+
+    /// <summary>
+    /// The devices heard within <see cref="DiscoveryWindow"/>, strongest first, without waiting
+    /// (the three fixed devices when simulated). Used by the tray menu's device list.
+    /// </summary>
+    public List<Device> GetNearbyDevices()
+    {
+        if (IsSimulated)
+        {
+            return SimulatedDevices
+                .OrderByDescending(d => d.Rssi)
+                .Select(d =>
+                {
+                    var id = CreateDeviceGuid(d.Mac);
+                    return new Device(id, d.Mac) { Name = d.Name, Rssi = d.Rssi, IsMonitored = IsMonitoring(id) };
+                })
+                .ToList();
+        }
+
+        var since = _clock() - DiscoveryWindow;
+        List<(Guid Id, SeenDevice Seen)> recent;
+        lock (_lock)
+        {
+            recent = _seenDevices.Where(kv => kv.Value.LastSeen >= since)
+                .Select(kv => (kv.Key, kv.Value))
+                .ToList();
+        }
+
+        return recent
+            .OrderByDescending(d => d.Seen.Rssi)
+            .Select(d => new Device(d.Id, d.Seen.Mac)
+            {
+                Name = d.Seen.Name,
+                Rssi = d.Seen.Rssi,
+                IsMonitored = IsMonitoring(d.Id)
+            })
+            .ToList();
+    }
+
+    /// <summary>
+    /// The advertised name of a device heard at any time this session, else its address; null if never heard.
+    /// </summary>
+    public string? GetDeviceName(Guid id)
+    {
+        if (IsSimulated)
+        {
+            foreach (var (mac, name, _) in SimulatedDevices)
+            {
+                if (CreateDeviceGuid(mac) == id)
+                    return name;
+            }
+            return null;
+        }
+
+        lock (_lock)
+        {
+            return _seenDevices.TryGetValue(id, out var seen)
+                ? (string.IsNullOrWhiteSpace(seen.Name) ? seen.Mac : seen.Name)
+                : null;
+        }
+    }
+
+    private async Task<List<Device>> SimulatedScan()
     {
         Console.WriteLine("[BLE] Starting device scan (simulated)...");
 
-        if (_simulatedScanDuration > TimeSpan.Zero)
-            await Task.Delay(_simulatedScanDuration);
+        if (_scanDuration > TimeSpan.Zero)
+            await Task.Delay(_scanDuration);
 
         var discovered = new List<Device>();
         foreach (var (mac, name, rssi) in SimulatedDevices)
@@ -233,11 +403,54 @@ public class BleService : IDeviceService
         return discovered;
     }
 
+    private void OnAdvertisementReceived(object? sender, BleAdvertisement advertisement)
+    {
+        var mac = FormatAddress(advertisement.Address);
+        var id = CreateDeviceGuid(mac);
+        var now = _clock();
+
+        lock (_lock)
+        {
+            _macToUuidMap[mac] = id;
+            var name = !string.IsNullOrWhiteSpace(advertisement.LocalName) ? advertisement.LocalName
+                : _seenDevices.TryGetValue(id, out var previous) ? previous.Name
+                : "";
+            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now);
+        }
+
+        RssiSampleReceived?.Invoke(this, new RssiSample(id, advertisement.Rssi));
+    }
+
+    private void OnSourceFailed(object? sender, string error)
+    {
+        _watching = false;
+        _lastStartAttempt = _clock();
+        SetAvailability(false, error);
+    }
+
+    private void SetAvailability(bool available, string? error)
+    {
+        LastBluetoothError = error;
+        if (_available == available)
+            return;
+        _available = available;
+        BluetoothAvailabilityChanged?.Invoke(this, EventArgs.Empty);
+    }
+
     public void Dispose()
     {
         StopScanning();
-        _monitoredDevices.Clear();
-        _macToUuidMap.Clear();
+        if (_source != null)
+        {
+            _source.Received -= OnAdvertisementReceived;
+            _source.Failed -= OnSourceFailed;
+        }
+        lock (_lock)
+        {
+            _monitoredDevices.Clear();
+            _macToUuidMap.Clear();
+            _seenDevices.Clear();
+        }
         GC.SuppressFinalize(this);
     }
 }

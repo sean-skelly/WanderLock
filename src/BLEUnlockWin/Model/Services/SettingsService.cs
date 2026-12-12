@@ -169,6 +169,8 @@ public class SettingsService : IDisposable
         _currentSettings.UnlockDeviceLogic = newSettings.UnlockDeviceLogic;
         _currentSettings.LockDeviceLogic = newSettings.LockDeviceLogic;
         _currentSettings.UnlockStrategy = newSettings.UnlockStrategy;
+        _currentSettings.LockEnabled = newSettings.LockEnabled;
+        _currentSettings.UnlockEnabled = newSettings.UnlockEnabled;
     }
 
     /// <summary>

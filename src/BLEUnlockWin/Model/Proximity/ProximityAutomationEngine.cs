@@ -23,6 +23,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     private readonly IWorkstation _workstation;
     private UnlockStrategy _strategy;
     private bool _preventLockWhileActive;
+    private bool _lockEnabled;
+    private bool _unlockEnabled;
     private bool _lockChecksActive;
     private Guid? _pendingLockDevice;
     private int? _pendingLockRssi;
@@ -90,6 +92,10 @@ public sealed class ProximityAutomationEngine : IDisposable
         settings.Validate();
         _strategy = settings.UnlockStrategy;
         _preventLockWhileActive = settings.PreventLockWhileActive;
+        _lockEnabled = settings.LockEnabled;
+        _unlockEnabled = settings.UnlockEnabled;
+        if (!_lockEnabled)
+            CancelLockChecks();
     }
 
     private void OnPresenceUpdated(object? sender, PresenceUpdate update)
@@ -97,6 +103,8 @@ public sealed class ProximityAutomationEngine : IDisposable
         // Lock takes precedence when both rules hold (needed for "any away" with several devices).
         if (update.ShouldLock)
         {
+            if (!_lockEnabled)
+                return;
             _pendingLockDevice = update.Device;
             _pendingLockRssi = update.Rssi;
             if (!_lockChecksActive)
@@ -159,7 +167,7 @@ public sealed class ProximityAutomationEngine : IDisposable
             return;
 
         _actedWith = null;
-        if (acted == UnlockStrategy.BlankScreen)
+        if (acted == UnlockStrategy.BlankScreen && _unlockEnabled)
             _workstation.WakeDisplay();
         UserReturned?.Invoke(this, update);
     }
