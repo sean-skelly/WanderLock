@@ -1,5 +1,7 @@
 using BLEUnlockWin.Model.Proximity;
 
+using BLEUnlockWin.Localization;
+
 namespace BLEUnlockWin.Model.Services;
 
 /// <summary>
@@ -28,17 +30,19 @@ public sealed class LockNotifier : IDisposable
     private readonly IBleService _ble;
     private readonly IToastNotifier _toasts;
     private readonly Func<Settings> _settings;
+    private readonly IStrings _strings;
     private bool _warnedAboutBluetooth;
     private bool _disposed;
 
     /// <param name="settings">The current settings, read at each lock.</param>
     public LockNotifier(ProximityAutomationEngine engine, IBleService ble, IToastNotifier toasts,
-        Func<Settings> settings)
+        Func<Settings> settings, IStrings strings)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
         _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+        _strings = strings ?? throw new ArgumentNullException(nameof(strings));
 
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;
@@ -59,13 +63,13 @@ public sealed class LockNotifier : IDisposable
     {
         if (!_settings().NotifyOnLock)
             return;
-        var title = e.Reason == ProximityLockReason.Away ? "Device is away" : "Signal is lost";
+        var title = e.Reason == ProximityLockReason.Away ? _strings.T("notification_device_away") : _strings.T("notification_lost_signal");
         var text = (e.IsSimulated, e.Strategy) switch
         {
-            (true, UnlockStrategy.BlankScreen) => "Dry run: the display would have been turned off.",
-            (true, _) => "Dry run: this computer would have been locked.",
-            (false, UnlockStrategy.BlankScreen) => "The display has been turned off by BLE Unlock Win.",
-            _ => "This computer has been locked by BLE Unlock Win.",
+            (true, UnlockStrategy.BlankScreen) => _strings.T("dry_run_display_off"),
+            (true, _) => _strings.T("dry_run_locked"),
+            (false, UnlockStrategy.BlankScreen) => _strings.T("notification_display_off"),
+            _ => _strings.T("notification_locked"),
         };
         _toasts.Show(LockTag, title, text);
     }
@@ -83,6 +87,6 @@ public sealed class LockNotifier : IDisposable
         if (_warnedAboutBluetooth)
             return;
         _warnedAboutBluetooth = true;
-        _toasts.Show(BluetoothTag, "Bluetooth is off", "Bluetooth is turned off. For BLE Unlock Win to work, turn it on.");
+        _toasts.Show(BluetoothTag, _strings.T("bluetooth_off_title"), _strings.T("bluetooth_power_warn"));
     }
 }

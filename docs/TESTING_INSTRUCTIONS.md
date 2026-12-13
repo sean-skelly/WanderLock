@@ -44,9 +44,9 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 **Expected output:**
 ```
 Test run summary: Passed!
-  total: 414
+  total: 497
   failed: 0
-  succeeded: 414
+  succeeded: 497
   skipped: 0
 ```
 
@@ -117,7 +117,7 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 ---
 
-## Coverage (2026-12-12, 414 tests)
+## Coverage (2026-12-12, measured with 414 tests, before the update check and languages)
 
 **Overall: 81.2% line coverage.**
 
@@ -170,14 +170,17 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 | `Model/` | `Device`, `Settings` validation, tray support (Launch at Login, Lock Screen Now) |
 | `Platform/` | Dry-run workstation, Win32 idle time and clock, session events, toast XML and registration |
 | `ViewModel/` | Tray menu (content, actions, live updates), device list, Status Window texts |
+| `Localization/` | The string files against the code: keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
+| `Icons/` | The padlock drawings: tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes |
 | `DependencyInjectionTests.cs` | Container registrations and shared instances |
-| `TestDoubles.cs` | Shared hand-written fakes: `FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector` |
+| `TestDoubles.cs` | Shared hand-written fakes: `FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`; `TestStrings.English` |
 
 ### Test Isolation
 
 - Tests that touch settings files use a unique folder under `%TEMP%\BLEUnlockWinTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\BLEUnlockWin\settings.json`.
 - Registry tests use their own key under `HKCU\Software\BLEUnlockWin.Tests\<guid>` and delete only that key.
 - Time is injected (`Func<TimeSpan>`), so no test waits on a real clock.
+- UI text comes from `TestStrings.English`, so tests assert English on any Windows display language.
 
 ---
 

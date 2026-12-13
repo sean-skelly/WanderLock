@@ -42,7 +42,7 @@ public class LockNotifierTests
         _engine = new ProximityAutomationEngine(_monitor,
             Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
             Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings);
-        return new LockNotifier(_engine, _ble, _toasts, () => _settings);
+        return new LockNotifier(_engine, _ble, _toasts, () => _settings, TestStrings.English);
     }
 
     private void Samples(int rssi, int seconds)
@@ -68,7 +68,7 @@ public class LockNotifierTests
 
         Samples(-90, 10);
 
-        Assert.Equal(("Device is away", "This computer has been locked by BLE Unlock Win."),
+        Assert.Equal(("Device is away", "This computer has been locked by BLE Unlock Win"),
             Assert.Single(_toasts.Shown).Value);
         Assert.Equal(LockNotifier.LockTag, Assert.Single(_toasts.Shown).Key);
     }
@@ -80,7 +80,7 @@ public class LockNotifierTests
 
         LoseSignal();
 
-        Assert.Equal(("Signal is lost", "This computer has been locked by BLE Unlock Win."),
+        Assert.Equal(("Signal is lost", "This computer has been locked by BLE Unlock Win"),
             Assert.Single(_toasts.Shown).Value);
     }
 

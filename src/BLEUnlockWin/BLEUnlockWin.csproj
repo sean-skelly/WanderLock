@@ -8,6 +8,8 @@
     <UseWPF>true</UseWPF>
     <!-- WinForms only for the tray icon (NotifyIcon, PLAN Risk 2) -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- The .exe's icon; made by tools/MakeAppIcon.cs from the same drawing as the tray icon -->
+    <ApplicationIcon>Assets\BLEUnlockWin.ico</ApplicationIcon>
   </PropertyGroup>
 
   <!-- Keep WPF names unambiguous: WinForms and System.Drawing are imported explicitly where used -->

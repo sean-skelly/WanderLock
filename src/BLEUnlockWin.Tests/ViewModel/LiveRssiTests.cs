@@ -23,7 +23,7 @@ public class LiveRssiTests
     public LiveRssiTests()
     {
         _ble = new BleService(TimeSpan.Zero, _source);
-        _vm = new DeviceViewModel(_ble);
+        _vm = new DeviceViewModel(_ble, TestStrings.English);
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public class LiveRssiTests
         var monitor = new ProximityMonitor(() => now, new Settings());
         var workstation = new DryRunWorkstation();
         var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.Zero), workstation, new Settings());
-        var automation = new AutomationViewModel(monitor, engine, workstation, _vm);
+        var automation = new AutomationViewModel(monitor, engine, workstation, _vm, TestStrings.English);
         var phone = _ble.CreateDeviceGuid("00:11:22:33:44:55");
         Assert.Equal("Signal: none", automation.SignalText);
 

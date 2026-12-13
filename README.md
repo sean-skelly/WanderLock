@@ -6,7 +6,7 @@ A Windows port of the macOS menu bar app BLEUnlock (local source: `..\BLEUnlockM
 
 The plan for the port — feature parity matrix, design decisions and phased roadmap — is in [`docs/PLAN.md`](./docs/PLAN.md). This README describes what exists **today**.
 
-### Current Status: Phases 1–7 complete (and most of 8), real Bluetooth, automation in dry run
+### Current Status: Phases 1–9 complete, 10 and 12 under way; real Bluetooth, automation in dry run
 
 - **Architecture:** MVVM; all services, view models and the main window are wired through a DI container (`DependencyInjection.cs`)
 - **App (Phase 7):** a tray app, run from its notification-area icon like the Mac's menu bar item. The menu shows the monitored device's signal and presence, lists nearby devices (click to monitor), and holds every setting (thresholds, any/all devices, Delay to Lock, No-Signal Timeout, prevent locking while in use, lock vs. display off, Launch at Login). An optional **Status Window…** shows the device list and the automation panel. Single instance; only **Quit** ends it
@@ -14,8 +14,11 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 - **BLE (Phase 5):** real. The WinRT advertisement watcher scans continuously; the device list shows devices heard in the last 30 s with live RSSI. Run with `--simulate` for the three fixed simulated devices
 - **Around a lock (Phase 9):** a Windows notification after each automatic lock ("Device is away" / "Signal is lost"), withdrawn when the device returns (**Notify on Lock**, on by default), a "Last lock" line in the menu with the time and reason, and a one-time warning when Bluetooth is off; Turn Off Screen on Lock; Use Screensaver to Lock; Pause Media While Locked (System Media Transport Controls, resumed after unlock); a PowerShell event script at `%APPDATA%\BLEUnlockWin\event.ps1` run on `away` and `lost`; a Minimum RSSI filter for the device list. In dry run, notifications say what would have happened, and media and the script are left alone
 - **Device identification (Phase 10, partly):** a paired device's rotating addresses are recognised once its key is known; devices with rotating addresses are listed in grey, Shift shows addresses and IDs, and names follow the Mac's rules. Importing the key after pairing waits for a paired iPhone
-- **Not built yet:** the key import (Phase 10), real unlock (Phase 11), update checks and packaging (Phase 12)
-- **Tests:** 414 tests, all passing
+- **Updates (Phase 12):** the macOS update check (daily, at startup and after unlock; Updates submenu with Check for Updates…), built but switched off while the GitHub repository is private (`DependencyInjection.UpdateChecksEnabled`)
+- **Languages (Phase 12):** all UI text in `Localization/Strings.resx`, translations in `Strings.<language>.resx`; the app follows the Windows display language. The macOS translations (Danish, German, Japanese, Norwegian, Swedish, Turkish, Simplified Chinese) are imported where the English matches; the rest shows in English. Scripts in `tools/` export and import CSV files for translators (see [`docs/LOCALIZATION.md`](./docs/LOCALIZATION.md))
+- **About and icons (Phase 12):** an About window like the Mac's (version, credits with links to the macOS originals, the MIT licence, Visit Homepage / Release Notes); the Mac's padlock artwork for the tray icon (filled while the device is close, in the taskbar's colour) and the app icon (`Assets/BLEUnlockWin.ico`, made by `tools/MakeAppIcon.cs`)
+- **Not built yet:** the key import (Phase 10), real unlock (Phase 11), packaging (Phase 12)
+- **Tests:** 497 tests, all passing
 
 ## 🏗️ Architecture
 
@@ -51,10 +54,11 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 | **Composition root** | `App.xaml.cs`, `DependencyInjection.cs` | Single-instance check, builds the DI container, creates the tray icon and starts the 1 Hz automation tick; no window at startup (no `StartupUri`) |
 | **Models** | `Model/Device.cs`, `Model/Settings.cs` | Plain data classes |
 | **Bluetooth** | `Model/Bluetooth/DeviceIdentity.cs`, `ResolvablePrivateAddress.cs`, `DeviceNaming.cs`, `SimulatedAdvertisementSource.cs` | Addresses and stable device IDs, paired-address resolution, macOS naming rules, the `--simulate` devices |
-| **Services** | `Model/Services/BleService.cs`, `SettingsService.cs`, `SettingsBinding.cs`, `ProximityAutomationHost.cs`, `LockNotifier.cs` (Windows toasts), `MediaPauser.cs`, `EventScript.cs` | BLE scanning and the monitored set (`IBleService`), settings persistence (`ISettingsService`) and applying them, feeding RSSI samples to the proximity engine; around a lock: notifications, pausing media, the event script |
+| **Services** | `Model/Services/BleService.cs`, `SettingsService.cs`, `SettingsBinding.cs`, `ProximityAutomationHost.cs`, `LockNotifier.cs` (Windows toasts), `MediaPauser.cs`, `EventScript.cs`, `UpdateChecker.cs`, `AutomaticUpdateChecks.cs` | BLE scanning and the monitored set (`IBleService`), settings persistence (`ISettingsService`) and applying them, feeding RSSI samples to the proximity engine; around a lock: notifications, pausing media, the event script; update checks against GitHub releases |
+| **Localization** | `Localization/IStrings.cs`, `ResourceStrings.cs`, `TExtension.cs`, `Strings*.resx` | UI text by key, injected as `IStrings`; `{loc:T key}` in XAML |
 | **Proximity** | `Model/Proximity/ProximityEvidence.cs`, `AutomaticLockSafety.cs`, `ProximityMonitor.cs`, `ProximityAutomationEngine.cs`, `IWorkstation.cs` | Lock decision logic ported from macOS; pure and clock-injected, so fully unit-tested |
 | **Platform** | `Platform/WindowsPlatform.cs`, `Platform/WinRtAdvertisementSource.cs`, `Platform/SmtcMediaSessions.cs`, `Platform/WindowsToastNotifier.cs`, `Platform/DryRunWorkstation.cs`, `Platform/LaunchAtLogin.cs` | Win32: idle time, `LockWorkStation()`, screensaver, display off/wake, session lock/unlock and sleep/wake events; WinRT BLE advertisement watcher; media sessions (SMTC) and the script launcher; Windows toasts (app ID registered under `HKCU\Software\Classes\AppUserModelId`); dry-run stand-in; HKCU Run key |
-| **ViewModels** | `ViewModel/TrayMenuViewModel.cs`, `TrayMenuReconciler.cs`, `DeviceViewModel.cs`, `AutomationViewModel.cs` | UI state and commands. `TrayMenuViewModel` builds the whole tray menu, tooltip and icon state, framework-neutral and fully tested |
+| **ViewModels** | `ViewModel/TrayMenuViewModel.cs`, `TrayMenuReconciler.cs`, `DeviceViewModel.cs`, `AutomationViewModel.cs`, `AboutViewModel.cs` | UI state and commands. `TrayMenuViewModel` builds the whole tray menu, tooltip and icon state, framework-neutral and fully tested |
 | **Views** | `TrayIcon.cs`, `AppTrayHost.cs`, `MainWindow.xaml` | WinForms `NotifyIcon` rendering the tray menu (built fresh when it opens, then updated in place every second while open, like the Mac menu); shell actions (status window, Lock Screen Now, About, Quit); the optional status window, which hides instead of closing |
 
 `BleService` and `SettingsService` are single shared instances, used through `IBleService` and `ISettingsService`. The `BleService` monitored-device set is the single source of truth for whether a device is monitored; `SettingsService` persists that set, and every settings change goes through `ISettingsService.Change`. Model and ViewModel code never refers to `Platform`; see [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md), which also maps the macOS source to these classes. `App` ticks `ProximityAutomationHost` once a second on the UI thread, so the monitor and engine are single-threaded.
@@ -83,7 +87,7 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 dotnet test --coverage --coverage-output-format cobertura
 ```
 
-**Expected result:** 414 tests, all passing. If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
+**Expected result:** 497 tests, all passing. If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
 
 > **Smart App Control:** If Windows Smart App Control is on, it can occasionally block a freshly built, unsigned `BLEUnlockWin.dll` from loading (Code Integrity event 3033/3077). Re-running usually succeeds once Defender has checked the new file.
 
@@ -111,7 +115,7 @@ Settings are stored as JSON at `%APPDATA%\BLEUnlockWin\settings.json` (created o
 
 ## 📊 Test Coverage
 
-Measured 2026-12-12 (414 tests) with `dotnet test --coverage --coverage-output-format cobertura`: **81.2% line coverage** overall.
+Measured 2026-12-12 (414 tests, before the update check and languages) with `dotnet test --coverage --coverage-output-format cobertura`: **81.2% line coverage** overall.
 
 | Area | Line coverage |
 |------|---------------|
@@ -132,6 +136,7 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for coverag
 | [`docs/API-DESIGN.md`](./docs/API-DESIGN.md) | Interface definitions, service contracts, API mappings |
 | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity, implementation status |
 | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Testing setup, coverage, execution commands |
+| [`docs/LOCALIZATION.md`](./docs/LOCALIZATION.md) | Languages: how the text is organised, adding or updating a translation |
 
 ## 📡 Bluetooth and Simulation Mode
 
@@ -174,8 +179,12 @@ BLEUnlockWin/
 │   ├── BLEUnlockWin.slnx             # Solution file
 │   ├── BLEUnlockWin/                 # Main application
 │   │   ├── App.xaml(.cs)             # Startup: single instance, DI container, tray icon, 1 Hz tick
+│   │   ├── AboutWindow.xaml(.cs)     # About window (macOS AboutBox)
 │   │   ├── AppTrayHost.cs            # Tray menu shell actions (status window, lock, about, quit)
+│   │   ├── Assets/BLEUnlockWin.ico   # App icon (tools/MakeAppIcon.cs)
+│   │   ├── Icons/AppIcons.cs         # Tray and app icons drawn from the macOS SVG artwork
 │   │   ├── DependencyInjection.cs    # Service registrations (composition root)
+│   │   ├── Localization/             # IStrings, Strings.resx (English) and Strings.<language>.resx
 │   │   ├── MainWindow.xaml(.cs)      # Optional status window
 │   │   ├── TrayIcon.cs               # NotifyIcon + menu (the app's main UI)
 │   │   ├── Model/                    # Device, Settings
@@ -184,8 +193,9 @@ BLEUnlockWin/
 │   │   │   └── Services/             # BleService, SettingsService, SettingsBinding, ProximityAutomationHost, notifier, media, script
 │   │   ├── Platform/                 # Win32 idle/lock/display/power, BLE watcher, Launch at Login, DryRunWorkstation
 │   │   └── ViewModel/                # TrayMenuViewModel, TrayMenuReconciler, DeviceViewModel, AutomationViewModel
-│   └── BLEUnlockWin.Tests/           # Test project (414 tests)
+│   └── BLEUnlockWin.Tests/           # Test project (497 tests)
 │       ├── DependencyInjectionTests.cs
+│       ├── Localization/             # String files kept in step with the code
 │       ├── TestDoubles.cs            # Shared hand-written fakes (Moq for the rest)
 │       ├── Model/                    # Model tests
 │       │   ├── Bluetooth/            # Address, identity and simulated-source tests
@@ -194,6 +204,7 @@ BLEUnlockWin/
 │       ├── Platform/                 # Platform tests
 │       └── ViewModel/                # ViewModel tests
 ├── docs/                             # Plan and technical documentation
+├── tools/                            # Export-Strings.ps1 / Import-Strings.ps1 (translations as CSV); MakeAppIcon.cs (the .ico)
 ├── global.json                       # Selects the Microsoft Testing Platform runner
 ├── .gitignore
 └── README.md

@@ -1,0 +1,93 @@
+using System.IO;
+using BLEUnlockWin.Localization;
+using BLEUnlockWin.ViewModel;
+using Moq;
+using Xunit;
+
+namespace BLEUnlockWin.Tests.ViewModel;
+
+/// <summary>
+/// The About window (macOS AboutBox): name, version, credits for the macOS originals with links, the MIT
+/// licence notice, and Visit Homepage / Release Notes.
+/// </summary>
+public class AboutViewModelTests
+{
+    private readonly Mock<IUrlOpener> _opener = new();
+
+    private AboutViewModel Create(IStrings? strings = null) =>
+        new(strings ?? TestStrings.English, _opener.Object, "1.2.3");
+
+    [Fact]
+    public void ShowsTheNameAndVersion()
+    {
+        var about = Create();
+
+        Assert.Equal("About BLE Unlock Win", about.Title);
+        Assert.Equal("BLE Unlock Win", about.Name);
+        Assert.Equal("BLE Unlock Win version 1.2.3", about.VersionText);
+    }
+
+    [Fact]
+    public void CreditsTheMacOriginals()
+    {
+        var about = Create();
+
+        Assert.Equal("BLEUnlock by Takeshi Sone", about.OriginalText);
+        Assert.Equal("macOS fork by Skyearn", about.ForkText);
+    }
+
+    [Fact]
+    public void Links_OpenTheirPages()
+    {
+        var about = Create();
+
+        about.OpenOriginalCommand.Execute(null);
+        about.OpenForkCommand.Execute(null);
+        about.OpenHomepageCommand.Execute(null);
+        about.OpenReleaseNotesCommand.Execute(null);
+
+        _opener.Verify(o => o.Open("https://github.com/ts1/BLEUnlock"));
+        _opener.Verify(o => o.Open("https://github.com/Skyearn/BLEUnlock"));
+        _opener.Verify(o => o.Open("https://github.com/sean-skelly/BLEUnlockWin"));
+        _opener.Verify(o => o.Open("https://github.com/sean-skelly/BLEUnlockWin/releases"));
+        _opener.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void License_IsTheRepositorysLicenseFile()
+    {
+        var file = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, "LICENSE"));
+
+        Assert.Equal(Normalize(file), Normalize(Create().LicenseText));
+    }
+
+    [Fact]
+    public void ButtonsAndHeadings_AreText()
+    {
+        var about = Create();
+
+        Assert.Equal("Visit Homepage", about.HomepageText);
+        Assert.Equal("Release Notes", about.ReleaseNotesText);
+        Assert.Equal("License", about.LicenseHeading);
+        Assert.Equal("OK", about.CloseText);
+    }
+
+    [Fact]
+    public void UsesTheLanguageItIsGiven()
+    {
+        var about = Create(new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("de-DE")));
+
+        Assert.Equal("Über BLE Unlock Win", about.Title);
+        Assert.Equal("Versionshinweise", about.ReleaseNotesText);
+    }
+
+    [Fact]
+    public void Constructor_RequiresItsDependencies()
+    {
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(null!, _opener.Object, "1.0.0"));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, null!, "1.0.0"));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, null!));
+    }
+
+    private static string Normalize(string text) => text.TrimStart('﻿').ReplaceLineEndings("\n").Trim();
+}

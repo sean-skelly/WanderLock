@@ -1,6 +1,7 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using CommunityToolkit.Mvvm.ComponentModel;
+using BLEUnlockWin.Localization;
 
 namespace BLEUnlockWin.ViewModel;
 
@@ -13,6 +14,7 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
     private readonly DeviceViewModel _devices;
+    private readonly IStrings _strings;
     private UnlockStrategy? _lastStrategy;
     private string _presenceText = "";
     private string _signalText = "";
@@ -23,12 +25,13 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
 
     /// <param name="clock">Local wall-clock time, for the last lock's time (default <see cref="DateTime.Now"/>).</param>
     public AutomationViewModel(ProximityMonitor monitor, ProximityAutomationEngine engine, IWorkstation workstation,
-        DeviceViewModel devices, Func<DateTime>? clock = null)
+        DeviceViewModel devices, IStrings strings, Func<DateTime>? clock = null)
     {
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         ArgumentNullException.ThrowIfNull(workstation);
         _devices = devices ?? throw new ArgumentNullException(nameof(devices));
+        _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         _clock = clock ?? (() => DateTime.Now);
 
         IsDryRun = workstation.IsSimulated;
@@ -42,8 +45,8 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     public bool IsDryRun { get; }
 
     public string ModeText => IsDryRun
-        ? "Dry run: lock actions are shown here; the PC is never actually locked"
-        : "Active";
+        ? _strings.T("mode_dry_run")
+        : _strings.T("mode_active");
 
     public string PresenceText
     {
@@ -80,12 +83,12 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Refresh()
     {
-        PresenceText = _monitor.MonitoredDevices.Count == 0 ? "No devices monitored"
-            : _monitor.IsSuspended ? "Paused (system asleep or Bluetooth off)"
-            : _monitor.ShouldLock ? "Away"
-            : _monitor.Presence ? "Present"
-            : "Not all devices present";
-        SignalText = _monitor.BestRssi is { } rssi ? $"Signal: {rssi} dBm (smoothed)" : "Signal: none";
+        PresenceText = _monitor.MonitoredDevices.Count == 0 ? _strings.T("presence_none")
+            : _monitor.IsSuspended ? _strings.T("presence_paused_detail")
+            : _monitor.ShouldLock ? _strings.T("presence_away")
+            : _monitor.Presence ? _strings.T("presence_present")
+            : _strings.T("presence_not_all_devices");
+        SignalText = _monitor.BestRssi is { } rssi ? _strings.T("signal_smoothed", rssi) : _strings.T("signal_none");
         if (_lastLock is { } last)
         {
             // The time alone while it is today, with the date once it isn't.
@@ -108,16 +111,16 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
         _lastStrategy = e.Strategy;
         var action = (e.Strategy, IsDryRun) switch
         {
-            (UnlockStrategy.BlankScreen, true) => "Would turn the display off",
-            (UnlockStrategy.BlankScreen, false) => "Turned the display off",
-            (_, true) => "Would lock the PC",
-            _ => "Locked the PC",
+            (UnlockStrategy.BlankScreen, true) => _strings.T("action_would_turn_off_display"),
+            (UnlockStrategy.BlankScreen, false) => _strings.T("action_turned_off_display"),
+            (_, true) => _strings.T("action_would_lock"),
+            _ => _strings.T("action_locked"),
         };
         var rssi = e.Rssi is { } value ? $", {value} dBm" : "";
         LastActionText = $"{action} ({ReasonText(e.Reason)}: {DeviceName(e.Device)}{rssi})";
 
-        var what = e.Strategy == UnlockStrategy.BlankScreen ? "Display last turned off" : "Last lock";
-        var dryRun = IsDryRun ? " (dry run)" : "";
+        var what = e.Strategy == UnlockStrategy.BlankScreen ? _strings.T("display_last_turned_off") : _strings.T("last_lock");
+        var dryRun = IsDryRun ? $" ({_strings.T("dry_run_tag")})" : "";
         // The time is added in Refresh, which also adds the date once the lock is from an earlier day.
         _lastLock = (_clock(), $"{what}{dryRun}", $"{ReasonText(e.Reason)} ({DeviceName(e.Device)}{rssi})");
         Refresh();
@@ -127,17 +130,17 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     {
         var device = DeviceName(update.Device);
         LastActionText = _lastStrategy == UnlockStrategy.BlankScreen
-            ? $"{(IsDryRun ? "Would wake" : "Woke")} the display (returned: {device})"
-            : $"Returned: {device}";
+            ? (IsDryRun ? _strings.T("would_wake_display", device) : _strings.T("woke_display", device))
+            : _strings.T("returned", device);
         _lastStrategy = null;
     }
 
-    private static string ReasonText(ProximityLockReason reason) =>
-        reason == ProximityLockReason.Away ? "away" : "lost";
+    private string ReasonText(ProximityLockReason reason) =>
+        reason == ProximityLockReason.Away ? _strings.T("reason_away") : _strings.T("reason_lost");
 
     // The status window's list, if it has scanned; otherwise the name Bluetooth has heard this session.
     private string DeviceName(Guid? id) =>
-        id is not { } uuid ? "unknown device"
+        id is not { } uuid ? _strings.T("unknown_device")
             : _devices.Devices.FirstOrDefault(d => d.Uuid == uuid) is { } device ? device.ToString()
-            : _devices.GetDeviceName(uuid) ?? "unknown device";
+            : _devices.GetDeviceName(uuid) ?? _strings.T("unknown_device");
 }

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
+using BLEUnlockWin.Localization;
 using CommunityToolkit.Mvvm.Input;
 using System.Windows.Input;
 using BLEUnlockWin.Model;
@@ -15,9 +16,10 @@ namespace BLEUnlockWin.ViewModel;
 public partial class DeviceViewModel : ObservableObject, IDisposable
 {
     private readonly IBleService _bleService;
+    private readonly IStrings _strings;
     private readonly ISettingsService? _settingsService;
     private Device? _device;
-    private string _statusText = "Waiting for device...";
+    private string _statusText;
     private bool _isScanning;
 
     /// <summary>The name Bluetooth has heard for a device this session (else its address); null if never heard.</summary>
@@ -26,9 +28,11 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Create the view model. When a settings service is supplied, monitoring changes are persisted through it.
     /// </summary>
-    public DeviceViewModel(IBleService bleService, ISettingsService? settingsService = null)
+    public DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService? settingsService = null)
     {
         _bleService = bleService ?? throw new ArgumentNullException(nameof(bleService));
+        _strings = strings ?? throw new ArgumentNullException(nameof(strings));
+        _statusText = _strings.T("waiting_for_device");
         _settingsService = settingsService;
 
         ToggleMonitoringCommand = new RelayCommand(ToggleMonitoring);
@@ -57,7 +61,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
             _device = value;
 
             if (value != null)
-                StatusText = $"Found: {DisplayNameOf(value)}";
+                StatusText = _strings.T("found_device", DisplayNameOf(value));
 
             OnPropertyChanged(nameof(Device));
             OnPropertyChanged(nameof(Rssi));
@@ -87,9 +91,9 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     /// </summary>
     public bool IsMonitored => Device != null && _bleService.IsMonitoring(Device.Uuid);
 
-    public string MonitoringStatusText => IsMonitored ? "Monitoring" : "Not monitoring";
+    public string MonitoringStatusText => IsMonitored ? _strings.T("monitoring") : _strings.T("not_monitoring");
 
-    public string ToggleMonitoringText => IsMonitored ? "Stop Monitoring" : "Start Monitoring";
+    public string ToggleMonitoringText => IsMonitored ? _strings.T("stop_monitoring") : _strings.T("start_monitoring");
 
     // Commands for device management
     public ICommand ToggleMonitoringCommand { get; }
@@ -114,7 +118,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     public async Task ScanAsync()
     {
         IsScanning = true;
-        StatusText = "Scanning for devices...";
+        StatusText = _strings.T("scanning_for_devices");
         try
         {
             var found = await _bleService.ScanForDevices();
@@ -125,11 +129,11 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
                 Devices.Add(device);
 
             Device = selectedUuid is null ? null : Devices.FirstOrDefault(d => d.Uuid == selectedUuid);
-            StatusText = $"Found {Devices.Count} device(s)";
+            StatusText = _strings.T("found_devices", Devices.Count);
         }
         catch (Exception ex)
         {
-            StatusText = $"Scan failed: {ex.Message}";
+            StatusText = _strings.T("scan_failed", ex.Message);
         }
         finally
         {
@@ -142,7 +146,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
         var device = Device;
         if (device == null)
         {
-            StatusText = "Select a device to monitor";
+            StatusText = _strings.T("select_device");
             return;
         }
 
@@ -170,7 +174,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
         if (listed != null)
             listed.IsMonitored = monitor;
         var name = listed != null ? DisplayNameOf(listed) : id.ToString();
-        StatusText = monitor ? $"Monitoring {name}" : $"Stopped monitoring {name}";
+        StatusText = monitor ? _strings.T("monitoring_device", name) : _strings.T("stopped_monitoring_device", name);
 
         string? error = null;
         try
@@ -180,7 +184,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             error = ex.Message;
-            StatusText = $"{StatusText} (could not save settings: {ex.Message})";
+            StatusText = _strings.T("could_not_save", StatusText, ex.Message);
         }
 
         OnMonitoringStateChanged();

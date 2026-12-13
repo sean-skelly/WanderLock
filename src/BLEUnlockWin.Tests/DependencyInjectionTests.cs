@@ -113,6 +113,7 @@ public class DependencyInjectionTests : IDisposable
     {
         Assert.NotNull(_provider.GetRequiredService<TrayMenuViewModel>());
         Assert.IsType<RegistryLaunchAtLogin>(_provider.GetRequiredService<ILaunchAtLogin>());
+        Assert.IsType<ShellUrlOpener>(_provider.GetRequiredService<IUrlOpener>());
         Assert.NotNull(_provider.GetRequiredService<ITrayHost>());
     }
 

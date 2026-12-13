@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Windows;
 using System.Windows.Threading;
 
+using BLEUnlockWin.Localization;
+
 namespace BLEUnlockWin;
 
 /// <summary>
@@ -24,6 +26,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // Themed WinForms controls for the tray menu, and the task dialog used by Check for Updates….
+        System.Windows.Forms.Application.EnableVisualStyles();
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         _singleInstance = new Mutex(initiallyOwned: true, SingleInstanceName, out var isFirstInstance);
@@ -31,13 +35,15 @@ public partial class App : Application
         {
             _singleInstance.Dispose();
             _singleInstance = null;
-            MessageBox.Show("BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.",
+            MessageBox.Show(new ResourceStrings().T("already_running"),
                 "BLE Unlock Win", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
 
         _services = DependencyInjection.ConfigureServices(simulateBluetooth: e.Args.Contains("--simulate"));
+        var strings = _services.GetRequiredService<IStrings>();
+        TExtension.Strings = strings; // for the Status Window XAML
         // First: registers the saved monitored and paired devices with Bluetooth.
         _services.GetRequiredService<SettingsBinding>();
 
@@ -45,7 +51,7 @@ public partial class App : Application
         StartAutomation(_services, tray);
 
         if (_services.GetRequiredService<BleService>().GetMonitoredUuids().Count == 0)
-            tray.ShowHint("BLE Unlock Win is running", "Click this icon to choose the device to monitor.");
+            tray.ShowHint(strings.T("running_hint_title"), strings.T("running_hint_text"));
     }
 
     /// <summary>
@@ -70,6 +76,8 @@ public partial class App : Application
         services.GetRequiredService<MediaPauser>();
         services.GetRequiredService<EventScript>();
         host.Start();
+        // Startup check now, then two seconds after each unlock (does nothing while update checks are off).
+        _ = services.GetRequiredService<AutomaticUpdateChecks>().StartAsync();
 
         _automationTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _automationTimer.Tick += (_, _) =>

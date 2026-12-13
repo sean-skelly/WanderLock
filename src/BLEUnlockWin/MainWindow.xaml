@@ -5,12 +5,13 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:BLEUnlockWin"
         xmlns:vm="clr-namespace:BLEUnlockWin.ViewModel"
+        xmlns:loc="clr-namespace:BLEUnlockWin.Localization"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:DeviceViewModel}"
         Title="BLE Unlock Win" Height="500" Width="700" WindowStartupLocation="CenterScreen">
     <Grid Margin="20">
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MinWidth="360">
-            <TextBlock Text="Devices:" FontWeight="SemiBold" FontSize="16" Foreground="#333333" Margin="0,0,0,10"/>
+            <TextBlock Text="{loc:T heading_devices}" FontWeight="SemiBold" FontSize="16" Foreground="#333333" Margin="0,0,0,10"/>
 
             <!-- Device list from the latest scan; selection is two-way bound to DeviceViewModel.Device -->
             <ListBox x:Name="DevicePicker"
@@ -34,10 +35,10 @@
             <!-- Status Panel -->
             <Border x:Name="StatusPanel" BorderBrush="#CCCCCC" BorderThickness="1">
                 <StackPanel Background="WhiteSmoke" Margin="15,15,15,15">
-                    <TextBlock Text="Status:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
+                    <TextBlock Text="{loc:T heading_status}" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
                     <TextBlock x:Name="StatusText" Text="{Binding StatusText}" Foreground="#666666" TextWrapping="Wrap"/>
 
-                    <TextBlock Text="Monitoring:" FontWeight="SemiBold" Foreground="#333333" Margin="0,10,0,5"/>
+                    <TextBlock Text="{loc:T heading_monitoring}" FontWeight="SemiBold" Foreground="#333333" Margin="0,10,0,5"/>
                     <TextBlock x:Name="MonitoringText" Text="{Binding MonitoringStatusText}">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
@@ -55,7 +56,7 @@
                             Command="{Binding ToggleMonitoringCommand}"
                             HorizontalAlignment="Stretch" Margin="0,10,0,0"/>
 
-                    <Button x:Name="ScanButton" Content="Scan for Devices"
+                    <Button x:Name="ScanButton" Content="{loc:T scan_for_devices}"
                             Command="{Binding ScanForDevicesCommand}"
                             HorizontalAlignment="Stretch" Margin="0,5,0,0"/>
                 </StackPanel>
@@ -65,7 +66,7 @@
             <Border x:Name="AutomationPanel" BorderBrush="#CCCCCC" BorderThickness="1" Margin="0,10,0,0"
                     d:DataContext="{d:DesignInstance Type=vm:AutomationViewModel}">
                 <StackPanel Background="WhiteSmoke" Margin="15">
-                    <TextBlock Text="Automation:" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
+                    <TextBlock Text="{loc:T heading_automation}" FontWeight="SemiBold" Foreground="#333333" Margin="0,0,0,5"/>
                     <TextBlock x:Name="AutomationModeText" Text="{Binding ModeText}" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">

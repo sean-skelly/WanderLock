@@ -22,7 +22,7 @@ public class AutomationViewModelTests
 
     public AutomationViewModelTests()
     {
-        _devices = new DeviceViewModel(_ble);
+        _devices = new DeviceViewModel(_ble, TestStrings.English);
         _monitor = new ProximityMonitor(() => _now, new Settings());
     }
 
@@ -31,7 +31,7 @@ public class AutomationViewModelTests
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings ?? new Settings());
         if (settings != null)
             _monitor.Configure(settings);
-        return (new AutomationViewModel(_monitor, engine, workstation, _devices, () => _wallClock), engine);
+        return (new AutomationViewModel(_monitor, engine, workstation, _devices, TestStrings.English, () => _wallClock), engine);
     }
 
     /// <summary>Feed the device one sample per second for the given number of seconds.</summary>
@@ -242,9 +242,10 @@ public class AutomationViewModelTests
         var workstation = new DryRunWorkstation();
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, new Settings());
 
-        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(null!, engine, workstation, _devices));
-        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, null!, workstation, _devices));
-        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, null!, _devices));
-        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, workstation, null!));
+        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(null!, engine, workstation, _devices, TestStrings.English));
+        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, null!, workstation, _devices, TestStrings.English));
+        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, null!, _devices, TestStrings.English));
+        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, workstation, null!, TestStrings.English));
+        Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, workstation, _devices, null!));
     }
 }

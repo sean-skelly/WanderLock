@@ -25,12 +25,16 @@ src/BLEUnlockWin/
   Model/Bluetooth/   pure Bluetooth logic: addresses, IDs, paired-address resolution, names, simulated devices
   Model/Proximity/   pure presence logic and the automation engine, plus the PC-side interfaces
   Model/Services/    services and the interfaces they depend on
+  Localization/      UI text: IStrings, Strings.resx (English) and one Strings.<language>.resx per translation
   ViewModel/         tray menu, status window and device list state
   Platform/          Windows implementations of the interfaces (WinRT, Win32, registry, DPAPI, SMTC, toasts)
-  App, TrayIcon, MainWindow, AppTrayHost, DependencyInjection   the WPF shell and composition root
+  Icons/             the tray and app icons, drawn from the macOS SVG artwork
+  App, TrayIcon, MainWindow, AboutWindow, AppTrayHost, DependencyInjection   the WPF shell and composition root
 ```
 
 **The rule:** `Model` and `ViewModel` never refer to `Platform`. Each interface lives next to the code that uses it, and `DependencyInjection.cs` is the only place that chooses an implementation. This is what lets every class below the shell be tested without Windows doing anything.
+
+Classes that show text take `IStrings` like any other dependency; only the Status Window's XAML reads it statically (`TExtension.Strings`, set once at startup). See [`LOCALIZATION.md`](./LOCALIZATION.md).
 
 ### Model/Bluetooth
 
@@ -65,6 +69,8 @@ src/BLEUnlockWin/
 | `LockNotifier` | Lock toast (removed on return) and the Bluetooth-off warning |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
 | `EventScript` | Runs `%APPDATA%\BLEUnlockWin\event.ps1` on automatic locks |
+| `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), compares versions, remembers a pending update in the settings, notifies once per run |
+| `AutomaticUpdateChecks` | Runs the daily check at startup and two seconds after each unlock |
 
 `LockNotifier`, `MediaPauser` and `EventScript` only listen to the engine's events; adding another reaction to a lock means adding another listener, not changing the engine.
 
@@ -76,10 +82,13 @@ src/BLEUnlockWin/
 | `TrayMenuReconciler` | Updates an open menu in place by item key, so it can refresh every second without closing submenus |
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
 | `AutomationViewModel` | Status texts: mode, presence, smoothed signal, last lock |
+| `AboutViewModel` | The About window's text, licence and links (opened through `IUrlOpener`) |
 
 ### Shell
 
 `App.xaml.cs` starts a single instance, builds the container, and runs a 1-second `DispatcherTimer` on the UI thread. `TrayIcon` shows the WinForms `NotifyIcon` and context menu; `AppTrayHost` performs the menu's window and process actions (Status Window, About, Quit, Bluetooth settings, Lock Screen Now).
+
+`AboutWindow` shows `AboutViewModel`; `AppTrayHost` keeps one open at a time. `Icons/AppIcons` draws the macOS padlock paths (`icons/*.svg`) with WPF's path parser and GDI+: the tray icon per `TrayIconStyle` in the taskbar's colour (redrawn when the theme changes), and the app icon used by the window, the notification header (a PNG under `%LOCALAPPDATA%\BLEUnlockWin`) and the `.exe` (`Assets/BLEUnlockWin.ico`, regenerated with `dotnet run tools/MakeAppIcon.cs`).
 
 ---
 
@@ -87,10 +96,11 @@ src/BLEUnlockWin/
 
 ### Startup
 
-1. `DependencyInjection.ConfigureServices` registers everything; `--simulate` swaps in `SimulatedAdvertisementSource`.
+1. `DependencyInjection.ConfigureServices` registers everything; `--simulate` swaps in `SimulatedAdvertisementSource`. The app hands the container's `IStrings` to the XAML extension.
 2. `SettingsBinding` registers the saved monitored and paired devices with `BleService`.
 3. `TrayIcon` appears; `LockNotifier`, `MediaPauser` and `EventScript` start listening.
 4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
+   `AutomaticUpdateChecks` runs its startup check (nothing while update checks are off).
 5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then the Status Window and tray refresh.
 
 All of this runs on the UI thread: WinRT and Windows events are posted to it, so the monitor, engine and view models are single-threaded.
@@ -128,9 +138,9 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 | `SignalTimeout` | 60000 ms | `UseScreensaverToLock` | off |
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
 | `PreventLockWhileActive` | off | `NotifyOnLock` | on |
-| `UnlockDeviceLogic` | any close | `AutoCheckUpdates` | on (not used yet) |
+| `UnlockDeviceLogic` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
 | `LockDeviceLogic` | all away | `MonitoringUuids`, `PairedDevices` | empty |
-| `UnlockStrategy` | lock the PC | | |
+| `UnlockStrategy` | lock the PC | `LastUpdateCheck`, `PendingUpdate` | none |
 
 ---
 
@@ -159,7 +169,10 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 | `AppDelegate.setLaunchAtLogin` | `ILaunchAtLogin` (`RegistryLaunchAtLogin`) | |
 | `AppDelegate.tryUnlockScreen`, `askPassword`, `wakeDisplay`; `PresenceWakePolicy.swift` | Not ported yet | Phase 11 (real unlock, wake on proximity) |
 | `LEDeviceInfo.swift`, `appleDeviceNames.swift` | Not ported yet | Richer device names |
-| `checkUpdate.swift`, `AboutBox.swift` | Not ported yet (`AppTrayHost.ShowAbout` is a message box) | Phase 12 |
+| `checkUpdate.swift`; `AppDelegate.checkForUpdates`, `runAutomaticUpdateCheck` | `UpdateChecker`, `AutomaticUpdateChecks`, `GitHubReleaseSource` | Off while the repository is private (PLAN §6 decision 11) |
+| `t("key")` and `*.lproj/Localizable.strings` | `IStrings.T("key")`, `Localization/Strings*.resx` | Same keys; the Mac's translations imported where the English matches |
+| `AboutBox.swift` | `AboutViewModel`, `AboutWindow` | Adds the MIT licence notice; links to the macOS originals |
+| `icons/*.svg`, `icons/mkicons`, `StatusBarConnected`/`Disconnected` | `AppIcons`, `TrayIconStyle`, `tools/MakeAppIcon.cs` | Same paths, drawn at any size; filled padlock while the device is close |
 
 ---
 
@@ -187,6 +200,7 @@ See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smar
 | [`PLAN.md`](./PLAN.md) | Phases, parity matrix, risks and decisions |
 | [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) | What works today compared with the Mac app |
 | [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) | Test and coverage commands |
+| [`LOCALIZATION.md`](./LOCALIZATION.md) | Languages and translating |
 | [`API-DESIGN.md`](./API-DESIGN.md) | Earlier API mapping notes |
 
 ---

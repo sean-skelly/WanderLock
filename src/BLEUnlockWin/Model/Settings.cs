@@ -130,6 +130,16 @@ public class Settings
     public bool AutoCheckUpdates { get; set; } = true;
 
     /// <summary>
+    /// When GitHub last answered an update check (macOS "lastUpdateCheck"); automatic checks wait a day after it
+    /// </summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+
+    /// <summary>
+    /// A newer release found by a check, remembered until it is installed (macOS "pendingUpdate…" keys)
+    /// </summary>
+    public PendingUpdate? PendingUpdate { get; set; }
+
+    /// <summary>
     /// Set of monitored UUIDs for the device
     /// </summary>
     public HashSet<Guid> MonitoringUuids { get; set; } = new();
@@ -186,3 +196,11 @@ public class Settings
 /// <param name="IdentityAddress">The device's fixed address, "AA:BB:CC:DD:EE:FF".</param>
 /// <param name="ProtectedIrk">Its Identity Resolving Key, encrypted for the current user (Base64).</param>
 public sealed record PairedDevice(string IdentityAddress, string Name, string ProtectedIrk);
+
+/// <summary>
+/// A newer release, as saved in the settings file.
+/// </summary>
+/// <param name="Version">The release tag, e.g. "v1.3.0".</param>
+/// <param name="DownloadUrl">Its installer, if the release has one.</param>
+/// <param name="ReleaseUrl">Its release page.</param>
+public sealed record PendingUpdate(string Version, string? DownloadUrl, string ReleaseUrl);

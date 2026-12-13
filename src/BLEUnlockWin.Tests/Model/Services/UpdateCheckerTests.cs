@@ -1,0 +1,302 @@
+using System.Net.Http;
+using BLEUnlockWin.Model;
+using BLEUnlockWin.Model.Services;
+using Moq;
+using Xunit;
+
+namespace BLEUnlockWin.Tests.Model.Services;
+
+/// <summary>
+/// <see cref="UpdateChecker"/> ports the macOS <c>checkUpdate.swift</c>: a daily automatic check against the
+/// latest GitHub release, a forced check from the menu, and a pending update remembered until it is installed.
+/// </summary>
+public class UpdateCheckerTests : IDisposable
+{
+    private const string ReleaseUrl = "https://github.com/owner/repo/releases/tag/v1.3.0";
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
+    private readonly SettingsService _settings;
+    private readonly Mock<IReleaseSource> _source = new();
+    private readonly Mock<IToastNotifier> _toasts = new();
+    private DateTimeOffset _now = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
+
+    public UpdateCheckerTests()
+    {
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
+        Release("v1.3.0");
+    }
+
+    public void Dispose()
+    {
+        _settings.Dispose();
+        if (Directory.Exists(_dir))
+            Directory.Delete(_dir, recursive: true);
+    }
+
+    private UpdateChecker Create(string currentVersion = "1.2.0", bool enabled = true) =>
+        new(_source.Object, _settings, currentVersion, () => _now, _toasts.Object, TestStrings.English, enabled);
+
+    private void Release(string tag, params (string Name, string Url)[] assets)
+    {
+        var assetJson = string.Join(",", assets.Select(a =>
+            $$"""{"name":"{{a.Name}}","browser_download_url":"{{a.Url}}"}"""));
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync($$"""{"tag_name":"{{tag}}","html_url":"{{ReleaseUrl}}","assets":[{{assetJson}}]}""");
+    }
+
+    // --- Parsing ---
+
+    [Fact]
+    public void ParseRelease_ReadsTagReleasePageAndAssets()
+    {
+        var release = UpdateChecker.ParseRelease(
+            """{"tag_name":"v2.0","html_url":"https://example.com/r","assets":[{"name":"a.msi","browser_download_url":"https://example.com/a.msi"}]}""");
+
+        Assert.NotNull(release);
+        Assert.Equal("v2.0", release.Version);
+        Assert.Equal(new Uri("https://example.com/r"), release.ReleaseUrl);
+        var asset = Assert.Single(release.Assets);
+        Assert.Equal("a.msi", asset.Name);
+        Assert.Equal(new Uri("https://example.com/a.msi"), asset.DownloadUrl);
+    }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"html_url":"https://example.com/r"}""")]
+    [InlineData("""{"tag_name":"v2.0"}""")]
+    [InlineData("""{"tag_name":"v2.0","html_url":"not a url"}""")]
+    [InlineData("""{"message":"Not Found"}""")]
+    public void ParseRelease_InvalidResponse_ReturnsNull(string json)
+    {
+        Assert.Null(UpdateChecker.ParseRelease(json));
+    }
+
+    [Fact]
+    public void ParseRelease_SkipsAssetsWithoutNameOrUrl()
+    {
+        var release = UpdateChecker.ParseRelease(
+            """{"tag_name":"v2.0","html_url":"https://example.com/r","assets":[{"name":"x"},{"browser_download_url":"https://example.com/y"}]}""");
+
+        Assert.NotNull(release);
+        Assert.Empty(release.Assets);
+    }
+
+    [Theory]
+    [InlineData("1.3.0", "1.2.0", true)]
+    [InlineData("v1.3.0", "1.2.0", true)]
+    [InlineData("V1.3", "1.2.9", true)]
+    [InlineData("1.2.0", "1.2.0", false)]
+    [InlineData("v1.2", "1.2.0", false)]
+    [InlineData("1.1.0", "1.2.0", false)] // an older release is not an update
+    [InlineData("nightly", "1.2.0", true)] // not a version number: any difference counts, as on macOS
+    [InlineData(" 1.2.0 ", "1.2.0", false)]
+    public void IsNewer_ComparesVersionNumbers(string release, string current, bool expected)
+    {
+        Assert.Equal(expected, UpdateChecker.IsNewer(release, current));
+    }
+
+    [Fact]
+    public void PickDownload_PrefersAnInstaller()
+    {
+        var assets = new[]
+        {
+            new ReleaseAsset("source.zip", new Uri("https://example.com/source.zip")),
+            new ReleaseAsset("BLEUnlockWin.exe", new Uri("https://example.com/setup.exe")),
+            new ReleaseAsset("BLEUnlockWin.msi", new Uri("https://example.com/setup.msi")),
+        };
+
+        Assert.Equal(new Uri("https://example.com/setup.msi"), UpdateChecker.PickDownload(assets));
+        Assert.Equal(new Uri("https://example.com/setup.exe"), UpdateChecker.PickDownload(assets[..2]));
+        Assert.Equal(new Uri("https://example.com/source.zip"), UpdateChecker.PickDownload(assets[..1]));
+        Assert.Null(UpdateChecker.PickDownload([new ReleaseAsset("notes.txt", new Uri("https://example.com/n"))]));
+    }
+
+    // --- Check for Updates… (forced) ---
+
+    [Fact]
+    public async Task CheckNow_NewerRelease_IsAvailableAndRemembered()
+    {
+        Release("v1.3.0", ("BLEUnlockWin.msi", "https://example.com/setup.msi"));
+        var checker = Create();
+        var changed = 0;
+        checker.PendingUpdateChanged += (_, _) => changed++;
+
+        var result = await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.Available, result.Status);
+        Assert.Equal("v1.3.0", result.Version);
+        Assert.Equal(new Uri("https://example.com/setup.msi"), result.DownloadUrl);
+        Assert.Equal(new Uri(ReleaseUrl), result.ReleaseUrl);
+        Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
+        Assert.Equal(_now, _settings.Settings.LastUpdateCheck);
+        Assert.Equal(1, changed);
+    }
+
+    [Fact]
+    public async Task CheckNow_DoesNotNotify()
+    {
+        await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task CheckNow_UpToDate_ClearsThePendingUpdate()
+    {
+        var checker = Create();
+        await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+        Release("v1.2.0");
+
+        var result = await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
+        Assert.Null(checker.PendingUpdate);
+        Assert.Null(_settings.Settings.PendingUpdate);
+    }
+
+    [Fact]
+    public async Task CheckNow_RunsEvenWhenAutomaticChecksAreOffOrRecent()
+    {
+        _settings.Change(s => { s.AutoCheckUpdates = false; s.LastUpdateCheck = _now; });
+
+        var result = await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.Available, result.Status);
+    }
+
+    [Fact]
+    public async Task CheckNow_NetworkError_FailsWithTheMessageAndKeepsTheLastCheckTime()
+    {
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("No such host"));
+
+        var result = await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.Failed, result.Status);
+        Assert.Equal("No such host", result.Error);
+        Assert.Null(_settings.Settings.LastUpdateCheck);
+    }
+
+    [Fact]
+    public async Task CheckNow_InvalidResponse_Fails()
+    {
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync("""{"message":"Not Found"}""");
+
+        var result = await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.Failed, result.Status);
+        Assert.Equal("Invalid GitHub release response", result.Error);
+    }
+
+    // --- Automatic checks ---
+
+    [Fact]
+    public async Task CheckIfDue_FirstTime_ChecksSavesAndNotifiesOnce()
+    {
+        var checker = Create();
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+        _now += TimeSpan.FromDays(2);
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
+        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "BLE Unlock Win", "Update is available."), Times.Once());
+        // After notifying, later automatic checks wait for the next app start, as on macOS.
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_WithinADayOfTheLastCheck_DoesNothing()
+    {
+        _settings.Change(s => s.LastUpdateCheck = _now - TimeSpan.FromHours(23));
+
+        await Create().CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_ADayAfterTheLastCheck_Checks()
+    {
+        _settings.Change(s => s.LastUpdateCheck = _now - TimeSpan.FromHours(24));
+
+        await Create().CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_AutomaticChecksOff_DoesNothingAndClearsThePendingUpdate()
+    {
+        var checker = Create();
+        await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+        _settings.Change(s => s.AutoCheckUpdates = false);
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Null(_settings.Settings.PendingUpdate);
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_Failure_IsSilentAndKeepsThePendingUpdate()
+    {
+        var checker = Create();
+        await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+        _now += TimeSpan.FromDays(2);
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("offline"));
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
+        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_WhenDisabled_NeverContactsGitHub()
+    {
+        var checker = Create(enabled: false);
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(checker.IsEnabled);
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    // --- The pending update ---
+
+    [Fact]
+    public async Task PendingUpdate_OnceThatVersionIsInstalled_IsCleared()
+    {
+        await Create("1.2.0").CheckNowAsync(TestContext.Current.CancellationToken);
+
+        var upgraded = Create("1.3.0");
+
+        Assert.Null(upgraded.PendingUpdate);
+        Assert.Null(_settings.Settings.PendingUpdate);
+    }
+
+    [Fact]
+    public async Task PendingUpdate_HiddenWhileAutomaticChecksAreOff()
+    {
+        var checker = Create();
+        await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+
+        _settings.Change(s => s.AutoCheckUpdates = false);
+
+        Assert.Null(checker.PendingUpdate);
+    }
+
+    [Fact]
+    public async Task PendingUpdate_SurvivesARestart()
+    {
+        Release("v1.3.0", ("BLEUnlockWin.msi", "https://example.com/setup.msi"));
+        await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        using var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
+        var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", () => _now, _toasts.Object, TestStrings.English).PendingUpdate;
+
+        Assert.Equal(new PendingUpdate("v1.3.0", "https://example.com/setup.msi", ReleaseUrl), pending);
+    }
+}

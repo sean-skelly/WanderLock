@@ -3,8 +3,9 @@ using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
 using Microsoft.Extensions.DependencyInjection;
-using System.Reflection;
 using System.Windows;
+
+using BLEUnlockWin.Localization;
 
 namespace BLEUnlockWin;
 
@@ -15,10 +16,15 @@ namespace BLEUnlockWin;
 public sealed class AppTrayHost : ITrayHost
 {
     private readonly IServiceProvider _services;
+    private readonly IStrings _strings;
+    private readonly IUrlOpener _urls;
+    private AboutWindow? _about;
 
-    public AppTrayHost(IServiceProvider services)
+    public AppTrayHost(IServiceProvider services, IStrings strings, IUrlOpener urls)
     {
         _services = services ?? throw new ArgumentNullException(nameof(services));
+        _strings = strings ?? throw new ArgumentNullException(nameof(strings));
+        _urls = urls ?? throw new ArgumentNullException(nameof(urls));
     }
 
     public void ShowStatusWindow()
@@ -39,18 +45,74 @@ public sealed class AppTrayHost : ITrayHost
         _services.GetRequiredService<ManualLock>().LockNow();
     }
 
+    /// <summary>The About window; one at a time, brought to the front if already open (as the macOS AboutBox).</summary>
     public void ShowAbout()
     {
-        var version = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
-        MessageBox.Show(
-            $"BLE Unlock Win {version}\n\nLocks this PC when your Bluetooth device moves away.\n" +
-            "A Windows port of BLEUnlock for macOS by Takeshi Sone.",
-            "About BLE Unlock Win", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (_about is null)
+        {
+            _about = new AboutWindow(new AboutViewModel(_strings, _urls, AppInfo.Version));
+            _about.Closed += (_, _) => _about = null;
+        }
+        _about.Show();
+        _about.Activate();
     }
 
-    public void OpenBluetoothSettings() =>
-        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:bluetooth") { UseShellExecute = true })
-            ?.Dispose();
+    public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
+
+    /// <summary>
+    /// The macOS alerts after Check for Updates…: Download / Open Releases / Cancel when a newer release exists.
+    /// </summary>
+    public void ShowUpdateResult(UpdateCheckResult result)
+    {
+        const string caption = "BLE Unlock Win";
+        switch (result.Status)
+        {
+            case UpdateCheckStatus.Available:
+                ShowUpdateAvailable(result);
+                break;
+            case UpdateCheckStatus.UpToDate:
+                MessageBox.Show(_strings.T("update_up_to_date"), caption, MessageBoxButton.OK, MessageBoxImage.Information);
+                break;
+            default:
+                MessageBox.Show($"{_strings.T("update_check_failed")}\n\n{result.Error}", caption, MessageBoxButton.OK, MessageBoxImage.Warning);
+                break;
+        }
+    }
+
+    private void ShowUpdateAvailable(UpdateCheckResult result)
+    {
+        var download = new System.Windows.Forms.TaskDialogButton(_strings.T("download_update"));
+        var releases = new System.Windows.Forms.TaskDialogButton(_strings.T("open_releases"));
+        var page = new System.Windows.Forms.TaskDialogPage
+        {
+            Caption = "BLE Unlock Win",
+            Heading = _strings.T("update_available_title"),
+            Text = _strings.T("update_available_message", result.Version),
+            Icon = System.Windows.Forms.TaskDialogIcon.Information,
+        };
+        if (result.DownloadUrl != null)
+            page.Buttons.Add(download);
+        page.Buttons.Add(releases);
+        page.Buttons.Add(System.Windows.Forms.TaskDialogButton.Cancel);
+
+        System.Windows.Forms.TaskDialogButton chosen;
+        try
+        {
+            chosen = System.Windows.Forms.TaskDialog.ShowDialog(page, System.Windows.Forms.TaskDialogStartupLocation.CenterScreen);
+        }
+        catch (InvalidOperationException)
+        {
+            // Without visual styles there is no task dialog: ask with a plain message box instead.
+            var answer = MessageBox.Show($"{_strings.T("update_available_message", result.Version)}\n\n{_strings.T("open_release_page")}",
+                _strings.T("update_available_title"), MessageBoxButton.OKCancel, MessageBoxImage.Information);
+            chosen = answer == MessageBoxResult.OK ? releases : System.Windows.Forms.TaskDialogButton.Cancel;
+        }
+
+        if (chosen == download && result.DownloadUrl != null)
+            _urls.Open(result.DownloadUrl.OriginalString);
+        else if (chosen == releases && result.ReleaseUrl != null)
+            _urls.Open(result.ReleaseUrl.OriginalString);
+    }
 
     public void Quit()
     {

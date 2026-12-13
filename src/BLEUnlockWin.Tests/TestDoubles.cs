@@ -1,7 +1,33 @@
+using BLEUnlockWin.Localization;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 
 namespace BLEUnlockWin.Tests;
+
+/// <summary>The app's English text: tests assert on it whatever the Windows display language of the machine.</summary>
+internal static class TestStrings
+{
+    public static readonly IStrings English = new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+}
+
+/// <summary>The repository, found above the test output folder, for tests that check files in the source tree.</summary>
+internal static class TestPaths
+{
+    public static string RepositoryRoot { get; } = Find();
+
+    /// <summary>The app project's folder, <c>src/BLEUnlockWin</c>.</summary>
+    public static string AppSource => System.IO.Path.Combine(RepositoryRoot, "src", "BLEUnlockWin");
+
+    private static string Find()
+    {
+        for (var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            if (System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "src", "BLEUnlockWin", "BLEUnlockWin.csproj")))
+                return dir.FullName;
+        }
+        throw new InvalidOperationException("Repository not found above " + AppContext.BaseDirectory);
+    }
+}
 
 // Hand-written test doubles shared by several test classes. They hold state the tests drive or inspect;
 // simple stubs and call checks use Moq instead (Mock.Of, Verify, Raise, Invocations).

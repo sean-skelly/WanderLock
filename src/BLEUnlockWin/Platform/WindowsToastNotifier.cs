@@ -20,10 +20,20 @@ public sealed class WindowsToastNotifier : IToastNotifier
     private const string Group = "BLEUnlockWin";
 
     private readonly Action<string, string>? _fallback;
+    private readonly Func<string?>? _iconPath;
     private ToastNotifier? _notifier;
 
+    /// <summary>Where the app writes its icon for the toast header: Windows needs an image file.</summary>
+    public static string DefaultIconPath { get; } = System.IO.Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BLEUnlockWin", "BLEUnlockWin.png");
+
     /// <param name="fallback">Shows a title and text another way (the tray balloon) if toasts fail.</param>
-    public WindowsToastNotifier(Action<string, string>? fallback = null) => _fallback = fallback;
+    /// <param name="iconPath">Provides the icon file for the toast header, once; null for no icon.</param>
+    public WindowsToastNotifier(Action<string, string>? fallback = null, Func<string?>? iconPath = null)
+    {
+        _fallback = fallback;
+        _iconPath = iconPath;
+    }
 
     /// <summary>Register the app ID with its display name (and icon, if any) under HKCU.</summary>
     public static void RegisterAppId(string keyPath, string displayName, string? iconPath)
@@ -32,6 +42,19 @@ public sealed class WindowsToastNotifier : IToastNotifier
         key.SetValue("DisplayName", displayName);
         if (iconPath != null)
             key.SetValue("IconUri", iconPath);
+    }
+
+    private string? IconPath()
+    {
+        try
+        {
+            return _iconPath?.Invoke();
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"[Toast] No icon: {ex.Message}");
+            return null;
+        }
     }
 
     /// <summary>A toast with a title line and a text line.</summary>
@@ -46,7 +69,7 @@ public sealed class WindowsToastNotifier : IToastNotifier
         {
             if (_notifier is null)
             {
-                RegisterAppId(AppIdKeyPath, DisplayName, iconPath: null);
+                RegisterAppId(AppIdKeyPath, DisplayName, IconPath());
                 _notifier = ToastNotificationManager.CreateToastNotifier(AppId);
             }
             var xml = new XmlDocument();

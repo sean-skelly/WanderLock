@@ -22,7 +22,7 @@ public class DeviceViewModelMonitoringTests : IDisposable
             Directory.Delete(_testDir, recursive: true);
     }
 
-    private DeviceViewModel CreateViewModel() => new(_ble);
+    private DeviceViewModel CreateViewModel() => new(_ble, TestStrings.English);
 
     private static List<string> RecordPropertyChanges(INotifyPropertyChanged source)
     {
@@ -188,7 +188,7 @@ public class DeviceViewModelMonitoringTests : IDisposable
     public async Task ToggleMonitoringCommand_PersistsThroughSettingsService()
     {
         using var settings = new SettingsService(SettingsPath, new XorProtector());
-        var viewModel = new DeviceViewModel(_ble, settings);
+        var viewModel = new DeviceViewModel(_ble, TestStrings.English, settings);
         await viewModel.ScanAsync();
         var device = viewModel.Devices[0];
         viewModel.Device = device;

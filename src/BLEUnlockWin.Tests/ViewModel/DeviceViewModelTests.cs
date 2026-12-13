@@ -10,7 +10,7 @@ public class DeviceViewModelTests
     // The simulated service: deterministic, so no mock is needed.
     private readonly BleService _ble = new(TimeSpan.Zero);
     
-    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_ble);
+    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_ble, TestStrings.English);
 
     [Fact]
     public void Constructor_CreatesNewViewModel()

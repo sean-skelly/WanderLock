@@ -1,6 +1,7 @@
+using BLEUnlockWin.Icons;
 using BLEUnlockWin.ViewModel;
+using Microsoft.Win32;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -17,7 +18,8 @@ public sealed class TrayIcon : IDisposable
     private readonly TrayMenuViewModel _viewModel;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
-    private readonly Dictionary<TrayIconState, Icon> _icons;
+    private Dictionary<TrayIconState, Icon> _icons;
+    private bool _lightTaskbar;
     // Polls Shift while the menu is open: a menu gets no key events for a modifier key alone.
     private readonly System.Windows.Forms.Timer _shiftTimer = new() { Interval = 100 };
     private TrayIconState? _shownState;
@@ -26,7 +28,9 @@ public sealed class TrayIcon : IDisposable
     public TrayIcon(TrayMenuViewModel viewModel)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
-        _icons = Enum.GetValues<TrayIconState>().ToDictionary(state => state, CreateIcon);
+        _lightTaskbar = IsLightTaskbar();
+        _icons = CreateIcons(_lightTaskbar);
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         _menu = new ContextMenuStrip { ShowItemToolTips = true };
         _menu.Items.Add("…"); // an empty menu never raises Opening
@@ -93,6 +97,7 @@ public sealed class TrayIcon : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         _shiftTimer.Dispose();
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
@@ -218,40 +223,13 @@ public sealed class TrayIcon : IDisposable
         Refresh();
     }
 
-    /// <summary>
-    /// A simple drawn icon per state: green (present), orange (away), grey (idle), grey ring (paused).
-    /// </summary>
-    private static Icon CreateIcon(TrayIconState state)
+    /// <summary>The macOS padlocks (filled while the device is close), in the taskbar's colour.</summary>
+    private static Dictionary<TrayIconState, Icon> CreateIcons(bool lightTaskbar) =>
+        Enum.GetValues<TrayIconState>().ToDictionary(state => state, state => CreateIcon(state, lightTaskbar));
+
+    private static Icon CreateIcon(TrayIconState state, bool lightTaskbar)
     {
-        var size = SystemInformation.SmallIconSize;
-        using var bitmap = new Bitmap(size.Width, size.Height);
-        using (var g = Graphics.FromImage(bitmap))
-        {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            var inset = Math.Max(1, size.Width / 8);
-            var bounds = new Rectangle(inset, inset, size.Width - 2 * inset - 1, size.Height - 2 * inset - 1);
-            var color = state switch
-            {
-                TrayIconState.Present => Color.FromArgb(46, 139, 87),
-                TrayIconState.Away => Color.FromArgb(230, 126, 34),
-                _ => Color.FromArgb(128, 128, 128),
-            };
-
-            if (state == TrayIconState.Paused)
-            {
-                using var pen = new Pen(color, Math.Max(2, size.Width / 8f));
-                g.DrawEllipse(pen, bounds);
-            }
-            else
-            {
-                using var brush = new SolidBrush(color);
-                g.FillEllipse(brush, bounds);
-                var dot = bounds.Width / 3;
-                using var white = new SolidBrush(Color.White);
-                g.FillEllipse(white, bounds.X + (bounds.Width - dot) / 2, bounds.Y + (bounds.Height - dot) / 2, dot, dot);
-            }
-        }
-
+        using var bitmap = AppIcons.RenderTray(state, SystemInformation.SmallIconSize.Width, lightTaskbar);
         var handle = bitmap.GetHicon();
         try
         {
@@ -261,6 +239,27 @@ public sealed class TrayIcon : IDisposable
         {
             DestroyIcon(handle);
         }
+    }
+
+    private static bool IsLightTaskbar()
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+        return AppIcons.IsLightTaskbar(key?.GetValue("SystemUsesLightTheme"));
+    }
+
+    /// <summary>Redraw the icons when the taskbar switches between light and dark.</summary>
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        var light = IsLightTaskbar();
+        if (_disposed || light == _lightTaskbar)
+            return;
+        var old = _icons;
+        _lightTaskbar = light;
+        _icons = CreateIcons(light);
+        _shownState = null;
+        Refresh();
+        foreach (var icon in old.Values)
+            icon.Dispose();
     }
 
     [DllImport("user32.dll")]

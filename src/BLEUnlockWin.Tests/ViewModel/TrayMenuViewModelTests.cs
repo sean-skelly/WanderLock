@@ -1,3 +1,4 @@
+using BLEUnlockWin.Localization;
 using BLEUnlockWin.Model.Bluetooth;
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
@@ -27,6 +28,8 @@ public class TrayMenuViewModelTests : IDisposable
     private AutomationViewModel _automation = null!;
     private TrayMenuViewModel _tray = null!;
     private SettingsBinding? _binding;
+    private readonly Mock<IReleaseSource> _releases = new();
+    private UpdateChecker? _updates;
 
     public TrayMenuViewModelTests() => Create(new BleService(TimeSpan.Zero));
 
@@ -37,14 +40,23 @@ public class TrayMenuViewModelTests : IDisposable
         _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
         // The simulated tag (-81 dBm) is weaker than the macOS default minimum of -70 dBm; most tests need it listed.
         _settings.Settings.MinimumRssi = null;
-        _devices = new DeviceViewModel(_ble, _settings);
+        _devices = new DeviceViewModel(_ble, TestStrings.English, _settings);
         _monitor = new ProximityMonitor(() => _now, _settings.Settings);
         var workstation = new DryRunWorkstation();
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, _settings.Settings);
-        _automation = new AutomationViewModel(_monitor, _engine, workstation, _devices, () => _wallClock);
+        _automation = new AutomationViewModel(_monitor, _engine, workstation, _devices, TestStrings.English, () => _wallClock);
         _binding?.Dispose();
         _binding = new SettingsBinding(_settings, _ble, _engine); // as in the app: changes reach the engine
-        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object);
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates);
+    }
+
+    /// <summary>Rebuild the menu with an update checker (the default fixture has none, as when checks are off).</summary>
+    private void UseUpdates(bool enabled = true, string release = "v1.3.0")
+    {
+        _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
+            $$"""{"tag_name":"{{release}}","html_url":"https://example.com/r"}""");
+        _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, enabled);
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates);
     }
 
     public void Dispose()
@@ -75,7 +87,7 @@ public class TrayMenuViewModelTests : IDisposable
 
     /// <summary>The Devices submenu below the pairing hint: the device list, or what is shown instead.</summary>
     private List<TrayMenuItem> DeviceItems() =>
-        Menu("Devices").Children.SkipWhile(i => i.Key != "separator-pair").Skip(1).ToList();
+        Menu("Device").Children.SkipWhile(i => i.Key != "separator-pair").Skip(1).ToList();
 
     /// <summary>Monitor devices the way the app does: through the Devices submenu.</summary>
     private void MonitorViaMenu(string deviceText) =>
@@ -108,10 +120,10 @@ public class TrayMenuViewModelTests : IDisposable
 
         Assert.Equal(
         [
-            "No device monitored",
+            "Device not selected",
             "Dry run: locking is simulated",
             "Lock Screen Now",
-            "Devices",
+            "Device",
             "Unlock Settings",
             "Lock Settings",
             "Delay to Lock",
@@ -126,7 +138,7 @@ public class TrayMenuViewModelTests : IDisposable
             "Minimum RSSI",
             "Status Window…",
             "About BLE Unlock Win",
-            "Quit",
+            "Quit BLE Unlock Win",
         ], texts);
         Assert.False(_tray.BuildMenu()[0].IsEnabled); // the status line is information only
     }
@@ -137,7 +149,7 @@ public class TrayMenuViewModelTests : IDisposable
         Menu("Lock Screen Now").Invoke();
         Menu("Status Window…").Invoke();
         Menu("About BLE Unlock Win").Invoke();
-        Menu("Quit").Invoke();
+        Menu("Quit BLE Unlock Win").Invoke();
 
         Assert.Equal(
             [nameof(ITrayHost.LockScreenNow), nameof(ITrayHost.ShowStatusWindow), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
@@ -201,7 +213,7 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void NoDeviceMonitored_IsIdle()
     {
-        Assert.Equal("No device monitored", _tray.StatusText);
+        Assert.Equal("Device not selected", _tray.StatusText);
         Assert.Equal(TrayIconState.Idle, _tray.IconState);
     }
 
@@ -211,7 +223,7 @@ public class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Phone");
         RunSeconds(3);
 
-        Assert.Equal("Simulated Phone: -52 dBm · Present", _tray.StatusText);
+        Assert.Equal("Simulated Phone: -52dBm · Present", _tray.StatusText);
         Assert.Equal(TrayIconState.Present, _tray.IconState);
     }
 
@@ -221,7 +233,7 @@ public class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8);
 
-        Assert.Equal("Simulated Tag: -81 dBm · Away", _tray.StatusText);
+        Assert.Equal("Simulated Tag: -81dBm · Away", _tray.StatusText);
         Assert.Equal(TrayIconState.Away, _tray.IconState);
     }
 
@@ -232,7 +244,7 @@ public class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Watch");
         RunSeconds(3);
 
-        Assert.Equal("2/2 devices detected, strongest -52 dBm · Present", _tray.StatusText);
+        Assert.Equal("Detected 2/2, strongest -52dBm · Present", _tray.StatusText);
     }
 
     [Fact]
@@ -241,7 +253,7 @@ public class TrayMenuViewModelTests : IDisposable
         var unknown = Guid.NewGuid();
         _devices.SetMonitoring(unknown, true);
 
-        Assert.StartsWith($"Device {unknown.ToString()[..8]}: not detected", _tray.StatusText);
+        Assert.StartsWith($"Device {unknown.ToString()[..8]}: Signal not detected", _tray.StatusText);
     }
 
     [Fact]
@@ -307,9 +319,9 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void Devices_StartWithThePairingHint_WhichOpensBluetoothSettings()
     {
-        var children = Menu("Devices").Children;
+        var children = Menu("Device").Children;
 
-        Assert.Equal("Pair to Stabilize Random Address Tracking…", children[0].Text);
+        Assert.Equal("Pair to stabilize random address tracking →", children[0].Text);
         Assert.True(children[0].IsEnabled);
         Assert.True(children[1].IsSeparator);
 
@@ -348,7 +360,7 @@ public class TrayMenuViewModelTests : IDisposable
         _devices.SetMonitoring(unknown, true);
         _tray.ShowDeviceDetails = true;
 
-        Assert.Equal($"Device {unknown.ToString()[..8]} ({unknown}) (not detected)", DeviceItems()[0].Text);
+        Assert.Equal($"Device {unknown.ToString()[..8]} ({unknown}) (Signal not detected)", DeviceItems()[0].Text);
     }
 
     [Fact]
@@ -397,7 +409,7 @@ public class TrayMenuViewModelTests : IDisposable
 
         var first = DeviceItems()[0];
 
-        Assert.Equal($"Device {unknown.ToString()[..8]} (not detected)", first.Text);
+        Assert.Equal($"Device {unknown.ToString()[..8]} (Signal not detected)", first.Text);
         Assert.True(first.IsChecked);
 
         first.Invoke();
@@ -420,22 +432,22 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void UnlockSettings_AnyOrAll()
     {
-        Assert.True(Submenu("Unlock Settings", "Any Device").IsChecked);
+        Assert.True(Submenu("Unlock Settings", "Any").IsChecked);
 
-        Submenu("Unlock Settings", "All Devices").Invoke();
+        Submenu("Unlock Settings", "All").Invoke();
 
         Assert.Equal(UnlockDeviceLogic.AllClose, _settings.Settings.UnlockDeviceLogic);
-        Assert.True(Submenu("Unlock Settings", "All Devices").IsChecked);
-        Assert.False(Submenu("Unlock Settings", "Any Device").IsChecked);
+        Assert.True(Submenu("Unlock Settings", "All").IsChecked);
+        Assert.False(Submenu("Unlock Settings", "Any").IsChecked);
         Assert.Contains("\"UnlockDeviceLogic\": 1", File.ReadAllText(Path.Combine(_dir, "settings.json")));
     }
 
     [Fact]
     public void LockSettings_AnyOrAll()
     {
-        Assert.True(Submenu("Lock Settings", "All Devices").IsChecked);
+        Assert.True(Submenu("Lock Settings", "All").IsChecked);
 
-        Submenu("Lock Settings", "Any Device").Invoke();
+        Submenu("Lock Settings", "Any").Invoke();
 
         Assert.Equal(LockDeviceLogic.AnyAway, _settings.Settings.LockDeviceLogic);
     }
@@ -447,9 +459,9 @@ public class TrayMenuViewModelTests : IDisposable
         var lockItems = Menu("Lock Settings").Children.Where(i => !i.IsSeparator).Select(i => i.Text).ToList();
         var levels = Enumerable.Range(0, 14).Select(i => $"{-30 - 5 * i} dBm");
 
-        Assert.Equal(["Any Device", "All Devices", "Disabled", "Closer", .. levels, "Farther"], unlock);
-        Assert.Equal(["Any Device", "All Devices", "Closer", .. levels, "Farther", "Disabled"], lockItems);
-        Assert.False(Submenu("Unlock Settings", "Closer").IsEnabled); // labels only
+        Assert.Equal(["Any", "All", "Disable", "⬆Closer", .. levels, "⬇Farther"], unlock);
+        Assert.Equal(["Any", "All", "⬆Closer", .. levels, "⬇Farther", "Disable"], lockItems);
+        Assert.False(Submenu("Unlock Settings", "⬆Closer").IsEnabled); // labels only
     }
 
     [Fact]
@@ -489,10 +501,10 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void UnlockDisabled_IsChecked_AndPickingAThresholdReenables()
     {
-        Submenu("Unlock Settings", "Disabled").Invoke();
+        Submenu("Unlock Settings", "Disable").Invoke();
 
         Assert.False(_settings.Settings.UnlockEnabled);
-        Assert.True(Submenu("Unlock Settings", "Disabled").IsChecked);
+        Assert.True(Submenu("Unlock Settings", "Disable").IsChecked);
         Assert.False(Submenu("Unlock Settings", "-60 dBm").IsChecked);
 
         Submenu("Unlock Settings", "-55 dBm").Invoke();
@@ -504,13 +516,13 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void LockDisabled_StopsAutomaticLocking()
     {
-        Submenu("Lock Settings", "Disabled").Invoke();
+        Submenu("Lock Settings", "Disable").Invoke();
         MonitorViaMenu("Simulated Tag");
 
         RunSeconds(20);
 
         Assert.False(_settings.Settings.LockEnabled);
-        Assert.True(Submenu("Lock Settings", "Disabled").IsChecked);
+        Assert.True(Submenu("Lock Settings", "Disable").IsChecked);
         Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text.StartsWith("Last lock"));
     }
 
@@ -595,15 +607,15 @@ public class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void AnyOrAll_AreDisabled_UntilTwoDevicesAreMonitored()
     {
-        Assert.False(Submenu("Unlock Settings", "Any Device").IsEnabled);
-        Assert.False(Submenu("Lock Settings", "All Devices").IsEnabled);
+        Assert.False(Submenu("Unlock Settings", "Any").IsEnabled);
+        Assert.False(Submenu("Lock Settings", "All").IsEnabled);
 
         MonitorViaMenu("Simulated Phone");
-        Assert.False(Submenu("Unlock Settings", "All Devices").IsEnabled);
+        Assert.False(Submenu("Unlock Settings", "All").IsEnabled);
 
         MonitorViaMenu("Simulated Watch");
-        Assert.True(Submenu("Unlock Settings", "Any Device").IsEnabled);
-        Assert.True(Submenu("Lock Settings", "All Devices").IsEnabled);
+        Assert.True(Submenu("Unlock Settings", "Any").IsEnabled);
+        Assert.True(Submenu("Lock Settings", "All").IsEnabled);
     }
 
     [Fact]
@@ -680,12 +692,84 @@ public class TrayMenuViewModelTests : IDisposable
         Assert.False(Menu("Turn Off Screen on Lock").IsEnabled);
     }
 
+    // ----- Updates (macOS Updates submenu) -----
+
+    [Fact]
+    public void Updates_AfterMinimumRssi_WhenChecksAreEnabled()
+    {
+        UseUpdates();
+
+        var texts = _tray.BuildMenu().Where(i => !i.IsSeparator).Select(i => i.Text).ToList();
+
+        Assert.Equal(texts.IndexOf("Minimum RSSI") + 1, texts.IndexOf("Updates"));
+        Assert.Equal(["Automatically Check for Updates", "Check for Updates…"], Menu("Updates").Children.Select(i => i.Text));
+        Assert.True(Submenu("Updates", "Automatically Check for Updates").IsChecked);
+    }
+
+    [Fact]
+    public void Updates_HiddenWhileChecksAreSwitchedOff()
+    {
+        UseUpdates(enabled: false);
+
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text.StartsWith("Updates"));
+    }
+
+    [Fact]
+    public void AutomaticallyCheckForUpdates_Toggles()
+    {
+        UseUpdates();
+
+        Submenu("Updates", "Automatically Check for Updates").Invoke();
+
+        Assert.False(_settings.Settings.AutoCheckUpdates);
+        Assert.False(Submenu("Updates", "Automatically Check for Updates").IsChecked);
+    }
+
+    [Fact]
+    public async Task CheckForUpdates_ShowsTheResultAndMarksTheMenu()
+    {
+        UseUpdates();
+        UpdateCheckResult? shown = null;
+        _host.Setup(h => h.ShowUpdateResult(It.IsAny<UpdateCheckResult>())).Callback<UpdateCheckResult>(r => shown = r);
+
+        await _tray.CheckForUpdatesAsync();
+
+        Assert.Equal(UpdateCheckStatus.Available, shown?.Status);
+        Assert.Equal("v1.3.0", shown?.Version);
+        Assert.Contains(_tray.BuildMenu(), i => i.Text == "Updates (Available)");
+    }
+
+    [Fact]
+    public void CheckForUpdates_FromTheMenu_RunsTheCheck()
+    {
+        UseUpdates(release: "v1.2.0");
+
+        Submenu("Updates", "Check for Updates…").Invoke();
+
+        _host.Verify(h => h.ShowUpdateResult(It.Is<UpdateCheckResult>(r => r.Status == UpdateCheckStatus.UpToDate)), Times.Once());
+        Assert.Contains(_tray.BuildMenu(), i => i.Text == "Updates");
+    }
+
+    [Fact]
+    public void Menu_UsesTheLanguageItIsGiven()
+    {
+        var german = new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
+        var tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, german);
+
+        var texts = tray.BuildMenu().Select(i => i.Text).ToList();
+
+        Assert.Contains(german.T("lock_now"), texts);
+        Assert.NotEqual(TestStrings.English.T("lock_now"), german.T("lock_now"));
+    }
+
     [Fact]
     public void Constructor_RejectsNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _automation, _launch, _host.Object));
+            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, null!));
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, null!, TestStrings.English));
+        Assert.Throws<ArgumentNullException>(() =>
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, null!));
     }
 }

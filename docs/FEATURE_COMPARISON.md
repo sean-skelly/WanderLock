@@ -1,6 +1,6 @@
 # Feature Comparison: macOS BLEUnlock → Windows Port
 
-**Status (2026-12-12):** Phases 1–9 complete; Phase 10 under way. The app is a tray app with real Bluetooth; automatic locking is a dry run until the lock threshold has been checked with a real phone. 444 tests, all passing.
+**Status (2026-12-12):** Phases 1–9 complete; Phases 10 and 12 under way. The app is a tray app with real Bluetooth; automatic locking is a dry run until the lock threshold has been checked with a real phone. 444 tests, all passing.
 
 This document describes what the Windows code does **today**, area by area, compared with the macOS app. The full item-by-item parity matrix, with IDs and target phases, is [`PLAN.md`](./PLAN.md) §3; the goal is as close to full parity as possible (PLAN §6 decision 9).
 
@@ -76,11 +76,11 @@ Device IDs are a `Guid` derived from a SHA-256 hash of the Bluetooth address, so
 
 | | macOS | Windows today |
 |---|---|---|
-| Status icon | Connected / disconnected | ✅ idle, present, away, paused |
+| Status icon | Connected / disconnected | ✅ the same padlocks: filled while present, outline otherwise, faded while paused |
 | Launch at Login | `SMAppService` | ✅ HKCU Run key |
-| About | About box with credits | 🟡 message box (Phase 12) |
-| Updates | Daily check of GitHub releases, menu and notification | ❌ Phase 12; the repository is private for now (PLAN §6 decision 11) |
-| Languages | 8 | ❌ English only (Phase 12) |
+| About | About box with credits | ✅ About window with credits, links and the licence notice |
+| Updates | Daily check of GitHub releases, menu and notification | ✅ built, switched off while the repository is private (PLAN §6 decision 11) |
+| Languages | 8 | 🟡 the same 8; the Mac's translations cover 32–48 of 117 strings per language, the rest shows in English (`LOCALIZATION.md`) |
 | Single instance, status window, first-run hint | — | Windows extras |
 
 ---
@@ -91,7 +91,7 @@ Tracked in PLAN §2 (open items):
 
 - **K2:** fixed for paired devices (saved with the settings); other fixed-address devices don't need it.
 
-Test coverage: 81.2% line (measured 2026-12-12 with 414 tests). The rest is mostly the WPF shell and Windows-only code, checked by running the app.
+Test coverage: 81.2% line (measured 2026-12-12 with 414 tests, before the update check, languages, About and icons; 497 tests now). The rest is mostly the WPF shell and Windows-only code, checked by running the app.
 
 ---
 

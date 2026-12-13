@@ -1,0 +1,483 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="about" xml:space="preserve">
+    <value>About BLE Unlock Win</value>
+    <comment>Tray menu item; opens the About window.</comment>
+  </data>
+  <data name="about_credit" xml:space="preserve">
+    <value>A Windows port of the macOS app:</value>
+    <comment>About window, above the links to the macOS app and its fork.</comment>
+  </data>
+  <data name="about_description" xml:space="preserve">
+    <value>Locks this PC when your Bluetooth device moves away.</value>
+    <comment>About box.</comment>
+  </data>
+  <data name="about_fork" xml:space="preserve">
+    <value>macOS fork by Skyearn</value>
+    <comment>About window: link to the macOS fork this port follows.</comment>
+  </data>
+  <data name="about_original" xml:space="preserve">
+    <value>BLEUnlock by Takeshi Sone</value>
+    <comment>About window: link to the original macOS app.</comment>
+  </data>
+  <data name="about_version" xml:space="preserve">
+    <value>BLE Unlock Win version {0}</value>
+    <comment>About window. {0} is the version number, e.g. 1.2.3.</comment>
+  </data>
+  <data name="action_locked" xml:space="preserve">
+    <value>Locked the PC</value>
+    <comment>Status window: the last automatic action.</comment>
+  </data>
+  <data name="action_turned_off_display" xml:space="preserve">
+    <value>Turned the display off</value>
+    <comment>Status window: the last automatic action.</comment>
+  </data>
+  <data name="action_would_lock" xml:space="preserve">
+    <value>Would lock the PC</value>
+    <comment>Status window, dry run: what would have happened.</comment>
+  </data>
+  <data name="action_would_turn_off_display" xml:space="preserve">
+    <value>Would turn the display off</value>
+    <comment>Status window, dry run: what would have happened.</comment>
+  </data>
+  <data name="all_short" xml:space="preserve">
+    <value>All</value>
+    <comment>Lock/Unlock Settings: require all monitored devices.</comment>
+  </data>
+  <data name="already_running" xml:space="preserve">
+    <value>BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.</value>
+    <comment>Message when the app is started twice.</comment>
+  </data>
+  <data name="any_short" xml:space="preserve">
+    <value>Any</value>
+    <comment>Lock/Unlock Settings: any monitored device is enough.</comment>
+  </data>
+  <data name="automatically_check_for_updates" xml:space="preserve">
+    <value>Automatically Check for Updates</value>
+    <comment>Updates submenu toggle.</comment>
+  </data>
+  <data name="bluetooth_off_title" xml:space="preserve">
+    <value>Bluetooth is off</value>
+    <comment>Notification title.</comment>
+  </data>
+  <data name="bluetooth_power_warn" xml:space="preserve">
+    <value>Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</value>
+    <comment>Notification text.</comment>
+  </data>
+  <data name="bluetooth_unavailable" xml:space="preserve">
+    <value>Bluetooth unavailable: {0}</value>
+    <comment>Tray status line. {0}: the error from Windows.</comment>
+  </data>
+  <data name="check_for_updates" xml:space="preserve">
+    <value>Check for Updates…</value>
+    <comment>Updates submenu item.</comment>
+  </data>
+  <data name="closer" xml:space="preserve">
+    <value>⬆Closer</value>
+    <comment>Label above the signal levels (stronger is closer).</comment>
+  </data>
+  <data name="could_not_save" xml:space="preserve">
+    <value>{0} (could not save settings: {1})</value>
+    <comment>Status window. {0}: the status; {1}: the error.</comment>
+  </data>
+  <data name="device" xml:space="preserve">
+    <value>Device</value>
+    <comment>Tray submenu listing nearby devices.</comment>
+  </data>
+  <data name="device_not_set" xml:space="preserve">
+    <value>Device not selected</value>
+    <comment>Tray status line when no device is monitored.</comment>
+  </data>
+  <data name="device_unnamed" xml:space="preserve">
+    <value>Device {0}</value>
+    <comment>A device without a name. {0}: the start of its ID.</comment>
+  </data>
+  <data name="disabled" xml:space="preserve">
+    <value>Disable</value>
+    <comment>Lock/Unlock Settings: turn automatic locking or unlocking off.</comment>
+  </data>
+  <data name="display_last_turned_off" xml:space="preserve">
+    <value>Display last turned off</value>
+    <comment>Tray and status window: label before the time.</comment>
+  </data>
+  <data name="do_not_lock" xml:space="preserve">
+    <value>Do Not Lock</value>
+    <comment>No-Signal Timeout: never lock just because the signal is lost.</comment>
+  </data>
+  <data name="do_not_lock_help" xml:space="preserve">
+    <value>Missing advertisements only update device status. Sustained weak signals can still trigger distance-based locking.</value>
+    <comment>Tooltip of Do Not Lock.</comment>
+  </data>
+  <data name="download_update" xml:space="preserve">
+    <value>Download</value>
+    <comment>Button in the Update Available dialog.</comment>
+  </data>
+  <data name="dry_run_display_off" xml:space="preserve">
+    <value>Dry run: the display would have been turned off.</value>
+    <comment>Notification text in dry run.</comment>
+  </data>
+  <data name="dry_run_label" xml:space="preserve">
+    <value>Dry run: locking is simulated</value>
+    <comment>Tray menu line while automation is a dry run.</comment>
+  </data>
+  <data name="dry_run_locked" xml:space="preserve">
+    <value>Dry run: this computer would have been locked.</value>
+    <comment>Notification text in dry run.</comment>
+  </data>
+  <data name="dry_run_tag" xml:space="preserve">
+    <value>dry run</value>
+    <comment>Added in brackets after "Last lock".</comment>
+  </data>
+  <data name="farther" xml:space="preserve">
+    <value>⬇Farther</value>
+    <comment>Label below the signal levels (weaker is farther).</comment>
+  </data>
+  <data name="found_device" xml:space="preserve">
+    <value>Found: {0}</value>
+    <comment>Status window. {0}: device name.</comment>
+  </data>
+  <data name="found_devices" xml:space="preserve">
+    <value>Found {0} device(s)</value>
+    <comment>Status window. {0}: number of devices.</comment>
+  </data>
+  <data name="heading_automation" xml:space="preserve">
+    <value>Automation:</value>
+    <comment>Status window heading.</comment>
+  </data>
+  <data name="heading_devices" xml:space="preserve">
+    <value>Devices:</value>
+    <comment>Status window heading.</comment>
+  </data>
+  <data name="heading_monitoring" xml:space="preserve">
+    <value>Monitoring:</value>
+    <comment>Status window heading.</comment>
+  </data>
+  <data name="heading_status" xml:space="preserve">
+    <value>Status:</value>
+    <comment>Status window heading.</comment>
+  </data>
+  <data name="last_lock" xml:space="preserve">
+    <value>Last lock</value>
+    <comment>Tray and status window: label before the time.</comment>
+  </data>
+  <data name="launch_at_login" xml:space="preserve">
+    <value>Launch at Login</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="license" xml:space="preserve">
+    <value>License</value>
+    <comment>About window: heading above the licence text (the text itself stays in English).</comment>
+  </data>
+  <data name="lock_delay" xml:space="preserve">
+    <value>Delay to Lock</value>
+    <comment>Tray submenu.</comment>
+  </data>
+  <data name="lock_now" xml:space="preserve">
+    <value>Lock Screen Now</value>
+    <comment>Tray menu item.</comment>
+  </data>
+  <data name="lock_settings" xml:space="preserve">
+    <value>Lock Settings</value>
+    <comment>Tray submenu.</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>Minimum RSSI</value>
+    <comment>Tray submenu: weaker devices are not listed.</comment>
+  </data>
+  <data name="minute" xml:space="preserve">
+    <value>minute</value>
+    <comment>After "1" in Delay to Lock and No-Signal Timeout.</comment>
+  </data>
+  <data name="minutes" xml:space="preserve">
+    <value>minutes</value>
+    <comment>After a number in Delay to Lock and No-Signal Timeout.</comment>
+  </data>
+  <data name="mode_active" xml:space="preserve">
+    <value>Active</value>
+    <comment>Status window: automation mode.</comment>
+  </data>
+  <data name="mode_dry_run" xml:space="preserve">
+    <value>Dry run: lock actions are shown here; the PC is never actually locked</value>
+    <comment>Status window: automation mode.</comment>
+  </data>
+  <data name="monitor_status_device_detected" xml:space="preserve">
+    <value>{0}: {1}dBm{2}</value>
+    <comment>Tray status line. {0}: device; {1}: signal; {2}: presence such as " · Away".</comment>
+  </data>
+  <data name="monitor_status_device_not_detected" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>Tray status line. {0}: device; {1}: "Signal not detected".</comment>
+  </data>
+  <data name="monitor_status_not_detected" xml:space="preserve">
+    <value>Detected {0}/{1}, no signal</value>
+    <comment>Tray status line. {0} of {1} monitored devices detected.</comment>
+  </data>
+  <data name="monitor_status_strongest_detected" xml:space="preserve">
+    <value>Detected {0}/{1}, strongest {2}dBm</value>
+    <comment>Tray status line. {0} of {1} devices; {2}: strongest signal.</comment>
+  </data>
+  <data name="monitoring" xml:space="preserve">
+    <value>Monitoring</value>
+    <comment>Status window: the selected device is monitored.</comment>
+  </data>
+  <data name="monitoring_device" xml:space="preserve">
+    <value>Monitoring {0}</value>
+    <comment>Status window. {0}: device name.</comment>
+  </data>
+  <data name="no_minimum" xml:space="preserve">
+    <value>No Minimum</value>
+    <comment>Minimum RSSI: list every device.</comment>
+  </data>
+  <data name="not_detected" xml:space="preserve">
+    <value>Signal not detected</value>
+    <comment>A monitored device that isn't heard.</comment>
+  </data>
+  <data name="not_monitoring" xml:space="preserve">
+    <value>Not monitoring</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="notification_device_away" xml:space="preserve">
+    <value>Device is away</value>
+    <comment>Notification title after an automatic lock.</comment>
+  </data>
+  <data name="notification_display_off" xml:space="preserve">
+    <value>The display has been turned off by BLE Unlock Win.</value>
+    <comment>Notification text.</comment>
+  </data>
+  <data name="notification_locked" xml:space="preserve">
+    <value>This computer has been locked by BLE Unlock Win</value>
+    <comment>Notification text.</comment>
+  </data>
+  <data name="notification_lost_signal" xml:space="preserve">
+    <value>Signal is lost</value>
+    <comment>Notification title after an automatic lock.</comment>
+  </data>
+  <data name="notification_update_available" xml:space="preserve">
+    <value>Update is available.</value>
+    <comment>Notification text.</comment>
+  </data>
+  <data name="notify_on_lock" xml:space="preserve">
+    <value>Notify on Lock</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="ok" xml:space="preserve">
+    <value>OK</value>
+    <comment>Button that closes a window.</comment>
+  </data>
+  <data name="open_release_page" xml:space="preserve">
+    <value>Open the release page?</value>
+    <comment>Fallback update dialog.</comment>
+  </data>
+  <data name="open_releases" xml:space="preserve">
+    <value>Open Releases</value>
+    <comment>Button in the Update Available dialog.</comment>
+  </data>
+  <data name="pair_for_mac_hint" xml:space="preserve">
+    <value>Pair to stabilize random address tracking →</value>
+    <comment>Device submenu: opens Windows Bluetooth settings.</comment>
+  </data>
+  <data name="pause_media" xml:space="preserve">
+    <value>Pause Media While Locked</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="presence_away" xml:space="preserve">
+    <value>Away</value>
+    <comment>Monitored devices are away.</comment>
+  </data>
+  <data name="presence_none" xml:space="preserve">
+    <value>No devices monitored</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="presence_not_all" xml:space="preserve">
+    <value>Not all present</value>
+    <comment>Tray status line suffix.</comment>
+  </data>
+  <data name="presence_not_all_devices" xml:space="preserve">
+    <value>Not all devices present</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="presence_paused" xml:space="preserve">
+    <value>Paused</value>
+    <comment>Tray status line suffix: monitoring is paused.</comment>
+  </data>
+  <data name="presence_paused_detail" xml:space="preserve">
+    <value>Paused (system asleep or Bluetooth off)</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="presence_present" xml:space="preserve">
+    <value>Present</value>
+    <comment>Monitored devices are close.</comment>
+  </data>
+  <data name="prevent_lock_while_pc_active" xml:space="preserve">
+    <value>Prevent Locking While PC Is in Use</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="quit" xml:space="preserve">
+    <value>Quit BLE Unlock Win</value>
+    <comment>Tray menu item.</comment>
+  </data>
+  <data name="reason_away" xml:space="preserve">
+    <value>away</value>
+    <comment>Why it locked: the device moved away.</comment>
+  </data>
+  <data name="reason_lost" xml:space="preserve">
+    <value>lost</value>
+    <comment>Why it locked: the signal was lost.</comment>
+  </data>
+  <data name="release_notes" xml:space="preserve">
+    <value>Release Notes</value>
+    <comment>About window button: opens the list of releases.</comment>
+  </data>
+  <data name="returned" xml:space="preserve">
+    <value>Returned: {0}</value>
+    <comment>Status window. {0}: device name.</comment>
+  </data>
+  <data name="running_hint_text" xml:space="preserve">
+    <value>Click this icon to choose the device to monitor.</value>
+    <comment>Notification at first start.</comment>
+  </data>
+  <data name="running_hint_title" xml:space="preserve">
+    <value>BLE Unlock Win is running</value>
+    <comment>Notification at first start.</comment>
+  </data>
+  <data name="save_failed" xml:space="preserve">
+    <value>Could not save settings: {0}</value>
+    <comment>Tray menu line. {0}: the error.</comment>
+  </data>
+  <data name="scan_failed" xml:space="preserve">
+    <value>Scan failed: {0}</value>
+    <comment>Status window. {0}: the error.</comment>
+  </data>
+  <data name="scan_for_devices" xml:space="preserve">
+    <value>Scan for Devices</value>
+    <comment>Status window button.</comment>
+  </data>
+  <data name="scanning" xml:space="preserve">
+    <value>Scanning…</value>
+    <comment>Device submenu while nothing has been heard yet.</comment>
+  </data>
+  <data name="scanning_for_devices" xml:space="preserve">
+    <value>Scanning for devices...</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="seconds" xml:space="preserve">
+    <value>seconds</value>
+    <comment>After a number in Delay to Lock and No-Signal Timeout.</comment>
+  </data>
+  <data name="select_device" xml:space="preserve">
+    <value>Select a device to monitor</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="signal_none" xml:space="preserve">
+    <value>Signal: none</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="signal_smoothed" xml:space="preserve">
+    <value>Signal: {0} dBm (smoothed)</value>
+    <comment>Status window. {0}: signal strength.</comment>
+  </data>
+  <data name="sleep_display" xml:space="preserve">
+    <value>Turn Off Screen on Lock</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="start_monitoring" xml:space="preserve">
+    <value>Start Monitoring</value>
+    <comment>Status window button.</comment>
+  </data>
+  <data name="status_window" xml:space="preserve">
+    <value>Status Window…</value>
+    <comment>Tray menu item.</comment>
+  </data>
+  <data name="stop_monitoring" xml:space="preserve">
+    <value>Stop Monitoring</value>
+    <comment>Status window button.</comment>
+  </data>
+  <data name="stopped_monitoring_device" xml:space="preserve">
+    <value>Stopped monitoring {0}</value>
+    <comment>Status window. {0}: device name.</comment>
+  </data>
+  <data name="timeout" xml:space="preserve">
+    <value>No-Signal Timeout</value>
+    <comment>Tray submenu.</comment>
+  </data>
+  <data name="unknown_device" xml:space="preserve">
+    <value>unknown device</value>
+    <comment>When the device that caused a lock isn't known.</comment>
+  </data>
+  <data name="unlock_settings" xml:space="preserve">
+    <value>Unlock Settings</value>
+    <comment>Tray submenu.</comment>
+  </data>
+  <data name="update_available_message" xml:space="preserve">
+    <value>BLE Unlock Win {0} is available.</value>
+    <comment>Update dialog. {0}: version.</comment>
+  </data>
+  <data name="update_available_title" xml:space="preserve">
+    <value>Update Available</value>
+    <comment>Update dialog title.</comment>
+  </data>
+  <data name="update_check_failed" xml:space="preserve">
+    <value>Failed to Check for Updates</value>
+    <comment>Update dialog heading.</comment>
+  </data>
+  <data name="update_invalid_response" xml:space="preserve">
+    <value>Invalid GitHub release response</value>
+    <comment>Shown below "Failed to Check for Updates".</comment>
+  </data>
+  <data name="update_up_to_date" xml:space="preserve">
+    <value>BLE Unlock Win is up to date.</value>
+    <comment>Update dialog.</comment>
+  </data>
+  <data name="updates" xml:space="preserve">
+    <value>Updates</value>
+    <comment>Tray submenu.</comment>
+  </data>
+  <data name="updates_available" xml:space="preserve">
+    <value>Updates (Available)</value>
+    <comment>Tray submenu when a newer release exists.</comment>
+  </data>
+  <data name="use_screensaver_to_lock" xml:space="preserve">
+    <value>Use Screensaver to Lock</value>
+    <comment>Tray menu toggle.</comment>
+  </data>
+  <data name="visit_homepage" xml:space="preserve">
+    <value>Visit Homepage</value>
+    <comment>About window button: opens this app's web page.</comment>
+  </data>
+  <data name="waiting_for_device" xml:space="preserve">
+    <value>Waiting for device...</value>
+    <comment>Status window.</comment>
+  </data>
+  <data name="when_away" xml:space="preserve">
+    <value>When Away</value>
+    <comment>Tray submenu: what to do when the device is away.</comment>
+  </data>
+  <data name="when_away_display_off" xml:space="preserve">
+    <value>Turn Off the Display Only</value>
+    <comment>When Away choice.</comment>
+  </data>
+  <data name="when_away_lock" xml:space="preserve">
+    <value>Lock the PC</value>
+    <comment>When Away choice.</comment>
+  </data>
+  <data name="woke_display" xml:space="preserve">
+    <value>Woke the display (returned: {0})</value>
+    <comment>Status window. {0}: device name.</comment>
+  </data>
+  <data name="would_wake_display" xml:space="preserve">
+    <value>Would wake the display (returned: {0})</value>
+    <comment>Status window, dry run. {0}: device name.</comment>
+  </data>
+</root>
