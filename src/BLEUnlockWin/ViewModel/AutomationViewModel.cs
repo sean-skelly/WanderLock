@@ -20,12 +20,13 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
     private string _signalText = "";
     private string _lastActionText = "";
     private readonly Func<DateTime> _clock;
+    private readonly IUnlockEvents? _unlock;
     private (DateTime At, string What, string Why)? _lastLock;
     private string _lastLockText = "";
 
     /// <param name="clock">Local wall-clock time, for the last lock's time (default <see cref="DateTime.Now"/>).</param>
     public AutomationViewModel(ProximityMonitor monitor, ProximityAutomationEngine engine, IWorkstation workstation,
-        DeviceViewModel devices, IStrings strings, Func<DateTime>? clock = null)
+        DeviceViewModel devices, IStrings strings, Func<DateTime>? clock = null, IUnlockEvents? unlock = null)
     {
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -38,6 +39,9 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
         _monitor.PresenceUpdated += OnPresenceUpdated;
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;
+        _unlock = unlock;
+        if (_unlock != null)
+            _unlock.UnlockRequested += OnUnlockRequested;
         Refresh();
     }
 
@@ -102,9 +106,16 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
         _monitor.PresenceUpdated -= OnPresenceUpdated;
         _engine.AutomaticallyLocked -= OnAutomaticallyLocked;
         _engine.UserReturned -= OnUserReturned;
+        if (_unlock != null)
+            _unlock.UnlockRequested -= OnUnlockRequested;
     }
 
     private void OnPresenceUpdated(object? sender, PresenceUpdate update) => Refresh();
+
+    private void OnUnlockRequested(object? sender, UnlockRequestEventArgs e) =>
+        LastActionText = e.IsSimulated
+            ? _strings.T("action_would_unlock", DeviceName(e.Device))
+            : _strings.T("action_unlock_requested", DeviceName(e.Device));
 
     private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
     {

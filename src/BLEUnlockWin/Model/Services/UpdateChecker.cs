@@ -155,6 +155,20 @@ public sealed class UpdateChecker
     /// <summary>
     /// Read GitHub's release JSON (macOS <c>parseReleaseInfo</c>); null when it isn't a release.
     /// </summary>
+    /// <summary>
+    /// Links from the response are opened with the shell, so only GitHub over HTTPS is followed: a tampered
+    /// response or settings file must not open another site, a file or another protocol.
+    /// </summary>
+    internal static bool TryGitHubUrl(string? text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Uri? url)
+    {
+        url = Uri.TryCreate(text, UriKind.Absolute, out var parsed) && parsed.Scheme == Uri.UriSchemeHttps
+            && (parsed.IdnHost.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+                || parsed.IdnHost.EndsWith(".github.com", StringComparison.OrdinalIgnoreCase)
+                || parsed.IdnHost.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase))
+            ? parsed : null;
+        return url != null;
+    }
+
     public static ReleaseInfo? ParseRelease(string json)
     {
         try
@@ -164,7 +178,7 @@ public sealed class UpdateChecker
             if (root.ValueKind != JsonValueKind.Object
                 || !TryGetString(root, "tag_name", out var version)
                 || !TryGetString(root, "html_url", out var html)
-                || !Uri.TryCreate(html, UriKind.Absolute, out var releaseUrl))
+                || !TryGitHubUrl(html, out var releaseUrl))
                 return null;
 
             var assets = new List<ReleaseAsset>();
@@ -175,7 +189,7 @@ public sealed class UpdateChecker
                     if (asset.ValueKind == JsonValueKind.Object
                         && TryGetString(asset, "name", out var name)
                         && TryGetString(asset, "browser_download_url", out var url)
-                        && Uri.TryCreate(url, UriKind.Absolute, out var downloadUrl))
+                        && TryGitHubUrl(url, out var downloadUrl))
                         assets.Add(new ReleaseAsset(name, downloadUrl));
                 }
             }
@@ -207,7 +221,7 @@ public sealed class UpdateChecker
     public static Uri? PickDownload(IEnumerable<ReleaseAsset> assets)
     {
         var list = assets.ToList();
-        foreach (var extension in new[] { ".msi", ".exe", ".zip" })
+        foreach (var extension in new[] { ".exe", ".msi", ".zip" }) // the single exe first (PLAN decision 13)
         {
             if (list.FirstOrDefault(a => a.Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) is { } asset)
                 return asset.DownloadUrl;

@@ -88,7 +88,7 @@ public class LiveRssiTests
 
         await _vm.ScanAsync();
 
-        Assert.Contains("RadioNotAvailable", _vm.StatusText);
+        Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", _vm.StatusText);
     }
 
     [Fact]

@@ -32,6 +32,10 @@
     <value>Bluetooth Kapalı. BLE Unlock Win çalışması için Bluetooth u açın</value>
     <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
   </data>
+  <data name="cancel" xml:space="preserve">
+    <value>İptal</value>
+    <comment>en: Cancel</comment>
+  </data>
   <data name="closer" xml:space="preserve">
     <value>⬆Yakın</value>
     <comment>en: ⬆Closer</comment>
@@ -47,6 +51,10 @@
   <data name="disabled" xml:space="preserve">
     <value>Devredışı</value>
     <comment>en: Disable</comment>
+  </data>
+  <data name="enter_password" xml:space="preserve">
+    <value>Kilit ekranı açmak için şifrenizi girin</value>
+    <comment>en: Enter password to unlock the lock screen.</comment>
   </data>
   <data name="farther" xml:space="preserve">
     <value>⬇Uzak</value>
@@ -104,6 +112,10 @@
     <value>Pair to stabilize random address tracking →</value>
     <comment>en: Pair to stabilize random address tracking →</comment>
   </data>
+  <data name="password_not_set" xml:space="preserve">
+    <value>Şifre belirlenmedi.</value>
+    <comment>en: Password is not set.</comment>
+  </data>
   <data name="quit" xml:space="preserve">
     <value>BLE Unlock Win'tan çıkış</value>
     <comment>en: Quit BLE Unlock Win</comment>
@@ -119,6 +131,10 @@
   <data name="seconds" xml:space="preserve">
     <value>saniye</value>
     <comment>en: seconds</comment>
+  </data>
+  <data name="set_password" xml:space="preserve">
+    <value>Şifre belirle…</value>
+    <comment>en: Set Password…</comment>
   </data>
   <data name="sleep_display" xml:space="preserve">
     <value>Kilitli Ekranı Kapat</value>
@@ -139,5 +155,17 @@
   <data name="visit_homepage" xml:space="preserve">
     <value>Anasayfayı ziyaret et</value>
     <comment>en: Visit Homepage</comment>
+  </data>
+  <data name="wake_on_proximity" xml:space="preserve">
+    <value>Uyandırma yakınlığı</value>
+    <comment>en: Wake on Proximity</comment>
+  </data>
+  <data name="wake_settings" xml:space="preserve">
+    <value>Uyandırma Ayarları</value>
+    <comment>en: Wake Settings</comment>
+  </data>
+  <data name="wake_without_unlocking" xml:space="preserve">
+    <value>Kilidi açmadan uyanın</value>
+    <comment>en: Wake without Unlocking</comment>
   </data>
 </root>

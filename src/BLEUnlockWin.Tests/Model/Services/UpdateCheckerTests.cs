@@ -50,19 +50,34 @@ public class UpdateCheckerTests : IDisposable
     public void ParseRelease_ReadsTagReleasePageAndAssets()
     {
         var release = UpdateChecker.ParseRelease(
-            """{"tag_name":"v2.0","html_url":"https://example.com/r","assets":[{"name":"a.msi","browser_download_url":"https://example.com/a.msi"}]}""");
+            """{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","assets":[{"name":"a.msi","browser_download_url":"https://github.com/owner/repo/a.msi"}]}""");
 
         Assert.NotNull(release);
         Assert.Equal("v2.0", release.Version);
-        Assert.Equal(new Uri("https://example.com/r"), release.ReleaseUrl);
+        Assert.Equal(new Uri("https://github.com/owner/repo/r"), release.ReleaseUrl);
         var asset = Assert.Single(release.Assets);
         Assert.Equal("a.msi", asset.Name);
-        Assert.Equal(new Uri("https://example.com/a.msi"), asset.DownloadUrl);
+        Assert.Equal(new Uri("https://github.com/owner/repo/a.msi"), asset.DownloadUrl);
+    }
+
+    [Theory]
+    [InlineData("http://github.com/owner/repo/releases/tag/v2.0")]
+    [InlineData("https://evil.example/releases/tag/v2.0")]
+    [InlineData("file:///C:/Windows/System32/calc.exe")]
+    [InlineData("https://github.com.evil.example/r")]
+    public void ParseRelease_OnlyTrustsHttpsGitHubLinks(string url)
+    {
+        // Links from the response are opened with the shell; only GitHub over HTTPS is followed.
+        Assert.Null(UpdateChecker.ParseRelease($$"""{"tag_name":"v2.0","html_url":"{{url}}"}"""));
+
+        var release = UpdateChecker.ParseRelease($$"""{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","assets":[{"name":"a.exe","browser_download_url":"{{url}}"}]}""");
+        Assert.NotNull(release);
+        Assert.Empty(release.Assets);
     }
 
     [Theory]
     [InlineData("not json")]
-    [InlineData("""{"html_url":"https://example.com/r"}""")]
+    [InlineData("""{"html_url":"https://github.com/owner/repo/r"}""")]
     [InlineData("""{"tag_name":"v2.0"}""")]
     [InlineData("""{"tag_name":"v2.0","html_url":"not a url"}""")]
     [InlineData("""{"message":"Not Found"}""")]
@@ -75,7 +90,7 @@ public class UpdateCheckerTests : IDisposable
     public void ParseRelease_SkipsAssetsWithoutNameOrUrl()
     {
         var release = UpdateChecker.ParseRelease(
-            """{"tag_name":"v2.0","html_url":"https://example.com/r","assets":[{"name":"x"},{"browser_download_url":"https://example.com/y"}]}""");
+            """{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","assets":[{"name":"x"},{"browser_download_url":"https://github.com/owner/repo/y"}]}""");
 
         Assert.NotNull(release);
         Assert.Empty(release.Assets);
@@ -96,19 +111,20 @@ public class UpdateCheckerTests : IDisposable
     }
 
     [Fact]
-    public void PickDownload_PrefersAnInstaller()
+    public void PickDownload_PrefersTheExe()
     {
         var assets = new[]
         {
-            new ReleaseAsset("source.zip", new Uri("https://example.com/source.zip")),
-            new ReleaseAsset("BLEUnlockWin.exe", new Uri("https://example.com/setup.exe")),
-            new ReleaseAsset("BLEUnlockWin.msi", new Uri("https://example.com/setup.msi")),
+            new ReleaseAsset("source.zip", new Uri("https://github.com/owner/repo/source.zip")),
+            new ReleaseAsset("BLEUnlockWin.exe", new Uri("https://github.com/owner/repo/setup.exe")),
+            new ReleaseAsset("BLEUnlockWin.msi", new Uri("https://github.com/owner/repo/setup.msi")),
         };
 
-        Assert.Equal(new Uri("https://example.com/setup.msi"), UpdateChecker.PickDownload(assets));
-        Assert.Equal(new Uri("https://example.com/setup.exe"), UpdateChecker.PickDownload(assets[..2]));
-        Assert.Equal(new Uri("https://example.com/source.zip"), UpdateChecker.PickDownload(assets[..1]));
-        Assert.Null(UpdateChecker.PickDownload([new ReleaseAsset("notes.txt", new Uri("https://example.com/n"))]));
+        // PLAN decision 13: the single exe is the download.
+        Assert.Equal(new Uri("https://github.com/owner/repo/setup.exe"), UpdateChecker.PickDownload(assets));
+        Assert.Equal(new Uri("https://github.com/owner/repo/setup.msi"), UpdateChecker.PickDownload([assets[0], assets[2]]));
+        Assert.Equal(new Uri("https://github.com/owner/repo/source.zip"), UpdateChecker.PickDownload(assets[..1]));
+        Assert.Null(UpdateChecker.PickDownload([new ReleaseAsset("notes.txt", new Uri("https://github.com/owner/repo/n"))]));
     }
 
     // --- Check for Updates… (forced) ---
@@ -116,7 +132,7 @@ public class UpdateCheckerTests : IDisposable
     [Fact]
     public async Task CheckNow_NewerRelease_IsAvailableAndRemembered()
     {
-        Release("v1.3.0", ("BLEUnlockWin.msi", "https://example.com/setup.msi"));
+        Release("v1.3.0", ("BLEUnlockWin.msi", "https://github.com/owner/repo/setup.msi"));
         var checker = Create();
         var changed = 0;
         checker.PendingUpdateChanged += (_, _) => changed++;
@@ -125,7 +141,7 @@ public class UpdateCheckerTests : IDisposable
 
         Assert.Equal(UpdateCheckStatus.Available, result.Status);
         Assert.Equal("v1.3.0", result.Version);
-        Assert.Equal(new Uri("https://example.com/setup.msi"), result.DownloadUrl);
+        Assert.Equal(new Uri("https://github.com/owner/repo/setup.msi"), result.DownloadUrl);
         Assert.Equal(new Uri(ReleaseUrl), result.ReleaseUrl);
         Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
         Assert.Equal(_now, _settings.Settings.LastUpdateCheck);
@@ -291,12 +307,12 @@ public class UpdateCheckerTests : IDisposable
     [Fact]
     public async Task PendingUpdate_SurvivesARestart()
     {
-        Release("v1.3.0", ("BLEUnlockWin.msi", "https://example.com/setup.msi"));
+        Release("v1.3.0", ("BLEUnlockWin.msi", "https://github.com/owner/repo/setup.msi"));
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
         using var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
         var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", () => _now, _toasts.Object, TestStrings.English).PendingUpdate;
 
-        Assert.Equal(new PendingUpdate("v1.3.0", "https://example.com/setup.msi", ReleaseUrl), pending);
+        Assert.Equal(new PendingUpdate("v1.3.0", "https://github.com/owner/repo/setup.msi", ReleaseUrl), pending);
     }
 }

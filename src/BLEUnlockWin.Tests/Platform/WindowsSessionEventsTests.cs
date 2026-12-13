@@ -24,6 +24,21 @@ public class WindowsSessionEventsTests
         Assert.Equal(expected, unlocks);
     }
 
+    [Theory]
+    [InlineData(SessionSwitchReason.SessionLock, 1)]
+    [InlineData(SessionSwitchReason.SessionUnlock, 0)]
+    [InlineData(SessionSwitchReason.ConsoleDisconnect, 0)]
+    public void RaisesLocked_OnlyForSessionLock(SessionSwitchReason reason, int expected)
+    {
+        using var session = new WindowsSessionEvents(context: null);
+        var locks = 0;
+        session.Locked += (_, _) => locks++;
+
+        session.HandleSessionSwitch(reason);
+
+        Assert.Equal(expected, locks);
+    }
+
     [Fact]
     public void PostsToTheGivenContext()
     {

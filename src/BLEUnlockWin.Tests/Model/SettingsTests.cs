@@ -38,6 +38,27 @@ public class SettingsTests
         Assert.True(settings.NotifyOnLock);             // the macOS app always notifies
     }
 
+    [Fact]
+    public void UnlockDefaults_MatchMacApp()
+    {
+        var settings = new Settings();
+
+        Assert.False(settings.WakeOnProximity);      // "wakeOnProximity", off unless set
+        Assert.False(settings.WakeWithoutUnlocking); // "wakeWithoutUnlocking"
+    }
+
+    [Fact]
+    public void UnlockOptions_SurviveCloneAndJson()
+    {
+        var settings = new Settings { WakeOnProximity = true, WakeWithoutUnlocking = true };
+
+        var copy = settings.Clone();
+        var json = System.Text.Json.JsonSerializer.Deserialize<Settings>(System.Text.Json.JsonSerializer.Serialize(settings))!;
+
+        Assert.True(copy.WakeOnProximity && copy.WakeWithoutUnlocking);
+        Assert.True(json.WakeOnProximity && json.WakeWithoutUnlocking);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(5)]

@@ -133,7 +133,9 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            StatusText = _strings.T("scan_failed", ex.Message);
+            StatusText = _bleService.IsBluetoothAvailable
+                ? _strings.T("scan_failed", ex.Message)
+                : BluetoothErrorText.Describe(_strings, _bleService.LastBluetoothError);
         }
         finally
         {

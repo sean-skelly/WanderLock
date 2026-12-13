@@ -87,6 +87,48 @@ public class DependencyInjectionTests : IDisposable
     }
 
     [Fact]
+    public void Workstation_IsReal_WithLiveLocking()
+    {
+        // --live: for a test machine (the VM) only; the same instance Lock Screen Now uses.
+        using var provider = DependencyInjection.ConfigureServices(SettingsPath, simulateBluetooth: true, liveLocking: true);
+
+        var workstation = provider.GetRequiredService<IWorkstation>();
+        Assert.IsType<WindowsWorkstation>(workstation);
+        Assert.Same(provider.GetRequiredService<WindowsWorkstation>(), workstation);
+        Assert.False(provider.GetRequiredService<AutomationViewModel>().IsDryRun);
+    }
+
+    [Theory]
+    [InlineData(new string[0], false, false)]
+    [InlineData(new[] { "--simulate" }, true, false)]
+    [InlineData(new[] { "--live" }, false, true)]
+    [InlineData(new[] { "--simulate", "--live" }, true, true)]
+    public void StartupSwitches_AreRead(string[] args, bool simulate, bool live)
+    {
+        var options = StartupOptions.Parse(args, isDevelopmentBuild: true);
+
+        Assert.Equal(simulate, options.SimulateBluetooth);
+        Assert.Equal(live, options.LiveLocking);
+    }
+
+    [Fact]
+    public void ARelease_NeverLocksForReal_OnSimulatedDevices()
+    {
+        // Simulated Phone is always close: --simulate --live would unlock the PC whenever it is locked.
+        var options = StartupOptions.Parse(["--simulate", "--live"], isDevelopmentBuild: false);
+
+        Assert.True(options.SimulateBluetooth);
+        Assert.False(options.LiveLocking);
+        Assert.True(StartupOptions.Parse(["--live"], isDevelopmentBuild: false).LiveLocking);
+    }
+
+    [Fact]
+    public void TheTests_AreADevelopmentBuild()
+    {
+        Assert.True(BuildInfo.IsDevelopmentBuild);
+    }
+
+    [Fact]
     public void IdleTimeSource_IsWindowsImplementation()
     {
         Assert.IsType<WindowsIdleTimeSource>(_provider.GetRequiredService<IIdleTimeSource>());
@@ -144,6 +186,16 @@ public class DependencyInjectionTests : IDisposable
         Assert.IsType<ProcessLauncher>(_provider.GetRequiredService<IProcessLauncher>());
         Assert.NotNull(_provider.GetRequiredService<MediaPauser>());
         Assert.NotNull(_provider.GetRequiredService<EventScript>());
+    }
+
+    [Fact]
+    public void UnlockServices_Resolve_WithoutTheSignInPlugIn() // the plug-in is not built yet
+    {
+        Assert.IsType<PipeUnlockRequester>(_provider.GetRequiredService<IUnlockRequester>());
+        Assert.IsType<PasswordStore>(_provider.GetRequiredService<IPasswordStore>());
+        Assert.IsType<WindowsDisplayEvents>(_provider.GetRequiredService<IDisplayEvents>());
+        Assert.Same(_provider.GetRequiredService<ProximityUnlocker>(), _provider.GetRequiredService<IUnlockEvents>());
+        Assert.IsType<DpapiSecretProtector>(_provider.GetRequiredService<ISecretProtector>());
     }
 
     [Fact]

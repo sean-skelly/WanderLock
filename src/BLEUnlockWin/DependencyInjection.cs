@@ -31,7 +31,9 @@ public static class DependencyInjection
     /// </summary>
     /// <param name="settingsFilePath">Settings file location; defaults to <see cref="SettingsService.DefaultFilePath"/>.</param>
     /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>).</param>
-    public static ServiceProvider ConfigureServices(string? settingsFilePath = null, bool simulateBluetooth = false)
+    /// <param name="liveLocking">Lock and unlock for real instead of the dry run (<c>--live</c>, for a test machine).</param>
+    public static ServiceProvider ConfigureServices(string? settingsFilePath = null, bool simulateBluetooth = false,
+        bool liveLocking = false)
     {
         var services = new ServiceCollection();
 
@@ -51,8 +53,12 @@ public static class DependencyInjection
                 TimeSpan.FromSeconds(4), sp.GetRequiredService<IAdvertisementSource>()));
         }
 
-        services.AddSingleton(_ => new SettingsService(
-            settingsFilePath ?? SettingsService.DefaultFilePath, new DpapiSecretProtector()));
+        // Secrets (paired-device keys, the unlock password) are encrypted for the user's account.
+        services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+        services.AddSingleton(sp => new SettingsService(
+            settingsFilePath ?? SettingsService.DefaultFilePath, sp.GetRequiredService<ISecretProtector>()));
+        services.AddSingleton<IPasswordStore>(sp => new PasswordStore(
+            PasswordStore.DefaultPath, sp.GetRequiredService<ISecretProtector>()));
         services.AddSingleton<ISettingsService>(sp => sp.GetRequiredService<SettingsService>());
         services.AddSingleton<IBleService>(sp => sp.GetRequiredService<BleService>());
 
@@ -60,9 +66,12 @@ public static class DependencyInjection
         services.AddSingleton<IIdleTimeSource, WindowsIdleTimeSource>();
         // Resolved on the UI thread at startup, so sleep/wake events are posted there.
         services.AddSingleton<ISystemPowerEvents>(_ => new WindowsPowerEvents(SynchronizationContext.Current));
-        // DRY RUN: lock actions are reported, not performed, until real readings have been checked on this PC.
-        // Switch to WindowsWorkstation (never while simulating: the simulated tag is below the lock threshold).
-        services.AddSingleton<IWorkstation, DryRunWorkstation>();
+        // DRY RUN by default: lock actions are reported, not performed, until real readings have been checked on
+        // this PC. --live uses the real workstation (the same instance as Lock Screen Now) for a test machine.
+        if (liveLocking)
+            services.AddSingleton<IWorkstation>(sp => sp.GetRequiredService<WindowsWorkstation>());
+        else
+            services.AddSingleton<IWorkstation, DryRunWorkstation>();
         services.AddSingleton(sp => new ProximityMonitor(MonotonicClock.Now, sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton(sp => new ProximityAutomationEngine(
             sp.GetRequiredService<ProximityMonitor>(),
@@ -80,6 +89,28 @@ public static class DependencyInjection
             sp.GetRequiredService<WindowsWorkstation>(), () => sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton<ILaunchAtLogin>(_ => new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()));
 
+        // Unlocking (Phase 11): through the sign-in plug-in once it is installed (Install Unlock Support…).
+        // In the dry run the workstation never reports a lock, so nothing is asked; it reports "Would unlock" instead.
+        services.AddSingleton<IDisplayEvents>(_ => new WindowsDisplayEvents());
+        services.AddSingleton(_ => UnlockSupportInstaller.ForThisComputer());
+        services.AddSingleton<IUnlockRequester>(sp =>
+        {
+            var installer = sp.GetRequiredService<UnlockSupportInstaller>();
+            return new PipeUnlockRequester(() => installer.IsInstalled);
+        });
+        services.AddSingleton(sp => new ProximityUnlocker(
+            sp.GetRequiredService<ProximityMonitor>(),
+            sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<ManualLock>(),
+            sp.GetRequiredService<IWorkstation>(),
+            sp.GetRequiredService<ISessionEvents>(),
+            sp.GetRequiredService<IDisplayEvents>(),
+            sp.GetRequiredService<IUnlockRequester>(),
+            sp.GetRequiredService<IPasswordStore>(),
+            MonotonicClock.Now,
+            () => sp.GetRequiredService<SettingsService>().Settings));
+        services.AddSingleton<IUnlockEvents>(sp => sp.GetRequiredService<ProximityUnlocker>());
+
         // What happens around a lock (Phase 9): notifications, pausing media, the user's event script.
         // Resolved on the UI thread at startup, so session events are posted there.
         services.AddSingleton<ISessionEvents>(_ => new WindowsSessionEvents(SynchronizationContext.Current));
@@ -96,7 +127,8 @@ public static class DependencyInjection
             sp.GetRequiredService<ProximityMonitor>(),
             sp.GetRequiredService<BleService>(),
             sp.GetRequiredService<IProcessLauncher>(),
-            EventScript.DefaultPath));
+            EventScript.DefaultPath,
+            sp.GetRequiredService<IUnlockEvents>()));
         // Toasts, with the tray balloon as the fallback (the tray icon is only resolved if a toast fails).
         services.AddSingleton<IToastNotifier>(sp =>
             new WindowsToastNotifier(
@@ -112,7 +144,8 @@ public static class DependencyInjection
             sp.GetRequiredService<BleService>(),
             sp.GetRequiredService<IToastNotifier>(),
             () => sp.GetRequiredService<SettingsService>().Settings,
-            sp.GetRequiredService<IStrings>()));
+            sp.GetRequiredService<IStrings>(),
+            sp.GetRequiredService<IUnlockEvents>()));
 
         // Updates (Phase 12, macOS checkUpdate.swift)
         services.AddSingleton<IReleaseSource>(_ => new GitHubReleaseSource(
@@ -130,7 +163,13 @@ public static class DependencyInjection
 
         // View models
         services.AddSingleton<DeviceViewModel>();
-        services.AddSingleton<AutomationViewModel>();
+        services.AddSingleton(sp => new AutomationViewModel(
+            sp.GetRequiredService<ProximityMonitor>(),
+            sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<IWorkstation>(),
+            sp.GetRequiredService<DeviceViewModel>(),
+            sp.GetRequiredService<IStrings>(),
+            unlock: sp.GetRequiredService<IUnlockEvents>()));
         services.AddSingleton<ITrayHost>(sp => new AppTrayHost(sp, sp.GetRequiredService<IStrings>(), sp.GetRequiredService<IUrlOpener>()));
         services.AddSingleton<TrayMenuViewModel>();
 

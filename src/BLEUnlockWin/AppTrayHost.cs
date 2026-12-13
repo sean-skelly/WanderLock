@@ -3,6 +3,9 @@ using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
 using Microsoft.Extensions.DependencyInjection;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 
 using BLEUnlockWin.Localization;
@@ -19,6 +22,7 @@ public sealed class AppTrayHost : ITrayHost
     private readonly IStrings _strings;
     private readonly IUrlOpener _urls;
     private AboutWindow? _about;
+    private bool _settingPassword;
 
     public AppTrayHost(IServiceProvider services, IStrings strings, IUrlOpener urls)
     {
@@ -58,6 +62,54 @@ public sealed class AppTrayHost : ITrayHost
     }
 
     public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
+
+    public void InstallUnlockSupport() => RunElevated(UnlockSupportCommand.InstallSwitch);
+
+    public void RemoveUnlockSupport() => RunElevated(UnlockSupportCommand.UninstallSwitch);
+
+    /// <summary>
+    /// Start this app again as administrator (one UAC prompt) with an install switch; that copy does the work,
+    /// reports it and exits. Run as <c>dotnet BLEUnlockWin.dll</c>, the same command is used.
+    /// </summary>
+    private static void RunElevated(string command)
+    {
+        var processPath = Environment.ProcessPath ?? "";
+        var viaDotnet = Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+        var start = new ProcessStartInfo(processPath)
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+            Arguments = viaDotnet
+                ? $"exec \"{Path.Combine(AppContext.BaseDirectory, "BLEUnlockWin.dll")}\" {command}"
+                : command,
+        };
+        try
+        {
+            Process.Start(start);
+        }
+        catch (Win32Exception)
+        {
+            // The UAC prompt was declined: nothing changes.
+        }
+    }
+
+    /// <summary>Set Password…: a modal dialog, as the macOS alert; one at a time.</summary>
+    public void ShowSetPassword()
+    {
+        if (_settingPassword)
+            return;
+        _settingPassword = true;
+        try
+        {
+            var dialog = new SetPasswordWindow(new SetPasswordViewModel(
+                _services.GetRequiredService<IPasswordStore>(), _strings));
+            dialog.ShowDialog();
+        }
+        finally
+        {
+            _settingPassword = false;
+        }
+    }
 
     /// <summary>
     /// The macOS alerts after Check for Updates…: Download / Open Releases / Cancel when a newer release exists.

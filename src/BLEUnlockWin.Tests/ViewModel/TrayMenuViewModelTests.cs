@@ -20,6 +20,7 @@ public class TrayMenuViewModelTests : IDisposable
     private readonly DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
     private readonly FakeLaunchAtLogin _launch = new();
     private readonly Mock<ITrayHost> _host = new();
+    private readonly Mock<IUnlockRequester> _unlock = new();
     private BleService _ble = null!;
     private SettingsService _settings = null!;
     private DeviceViewModel _devices = null!;
@@ -47,16 +48,16 @@ public class TrayMenuViewModelTests : IDisposable
         _automation = new AutomationViewModel(_monitor, _engine, workstation, _devices, TestStrings.English, () => _wallClock);
         _binding?.Dispose();
         _binding = new SettingsBinding(_settings, _ble, _engine); // as in the app: changes reach the engine
-        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates);
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlock.Object);
     }
 
     /// <summary>Rebuild the menu with an update checker (the default fixture has none, as when checks are off).</summary>
     private void UseUpdates(bool enabled = true, string release = "v1.3.0")
     {
         _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
-            $$"""{"tag_name":"{{release}}","html_url":"https://example.com/r"}""");
+            $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r"}""");
         _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, enabled);
-        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates);
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlock.Object);
     }
 
     public void Dispose()
@@ -129,11 +130,16 @@ public class TrayMenuViewModelTests : IDisposable
             "Delay to Lock",
             "No-Signal Timeout",
             "Prevent Locking While PC Is in Use",
+            "Wake on Proximity",
+            "Wake Settings",
+            "Win+L and Idle Locks",
             "When Away",
             "Notify on Lock",
             "Pause Media While Locked",
             "Use Screensaver to Lock",
             "Turn Off Screen on Lock",
+            "Set Password…",
+            "Install Unlock Support…",
             "Launch at Login",
             "Minimum RSSI",
             "Status Window…",
@@ -263,10 +269,10 @@ public class TrayMenuViewModelTests : IDisposable
         Create(new BleService(TimeSpan.Zero, source, () => _now));
         _ble.StartWatching();
 
-        Assert.Equal("Bluetooth unavailable: RadioNotAvailable", _tray.StatusText);
+        Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", _tray.StatusText);
         Assert.Equal(TrayIconState.Paused, _tray.IconState);
         var devices = DeviceItems();
-        Assert.Equal("Bluetooth unavailable: RadioNotAvailable", devices[0].Text);
+        Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", devices[0].Text); // translatable, not the Windows code name
         Assert.False(devices[0].IsEnabled);
     }
 
@@ -312,6 +318,78 @@ public class TrayMenuViewModelTests : IDisposable
 
         Assert.False(_settings.Settings.NotifyOnLock);
         Assert.False(Menu("Notify on Lock").IsChecked);
+    }
+
+    [Fact]
+    public void WakeOnProximity_Toggles()
+    {
+        Assert.False(Menu("Wake on Proximity").IsChecked);
+
+        Menu("Wake on Proximity").Invoke();
+
+        Assert.True(_settings.Settings.WakeOnProximity);
+        Assert.True(Menu("Wake on Proximity").IsChecked);
+    }
+
+    [Fact]
+    public void WakeWithoutUnlocking_IsInWakeSettings_AndToggles()
+    {
+        Assert.False(Submenu("Wake Settings", "Wake without Unlocking").IsChecked);
+
+        Submenu("Wake Settings", "Wake without Unlocking").Invoke();
+
+        Assert.True(_settings.Settings.WakeWithoutUnlocking);
+        Assert.True(Submenu("Wake Settings", "Wake without Unlocking").IsChecked);
+    }
+
+    [Fact]
+    public void WindowsLocks_DefaultToAwayAndBack_AndCanBeChanged()
+    {
+        const string menu = "Win+L and Idle Locks";
+        Assert.True(Submenu(menu, "Unlock Only After Walking Away and Back").IsChecked);
+        Assert.False(Submenu(menu, "Unlock When the Screen Is Woken").IsChecked);
+
+        Submenu(menu, "Unlock When the Screen Is Woken").Invoke();
+        Assert.Equal(OtherLockUnlock.ScreenWake, _settings.Settings.OtherLockUnlock);
+
+        Submenu(menu, "Unlock After 30 Seconds").Invoke();
+        Assert.Equal(OtherLockUnlock.AfterDelay, _settings.Settings.OtherLockUnlock);
+        Assert.True(Submenu(menu, "Unlock After 30 Seconds").IsChecked);
+        Assert.False(Submenu(menu, "Unlock Only After Walking Away and Back").IsChecked);
+    }
+
+    [Fact]
+    public void SetPassword_OpensTheDialog_AfterTheLockOptions_AsOnTheMac()
+    {
+        Menu("Set Password…").Invoke();
+
+        _host.Verify(h => h.ShowSetPassword());
+        var texts = _tray.BuildMenu().Select(i => i.Text).ToList();
+        Assert.True(texts.IndexOf("Turn Off Screen on Lock") < texts.IndexOf("Set Password…"));
+        Assert.True(texts.IndexOf("Set Password…") < texts.IndexOf("Launch at Login"));
+        Assert.True(texts.IndexOf("Prevent Locking While PC Is in Use") < texts.IndexOf("Wake on Proximity"));
+    }
+
+    [Fact]
+    public void UnlockSupport_NotInstalled_OffersToInstall()
+    {
+        var item = _tray.BuildMenu().Single(i => i.Text == "Install Unlock Support…");
+
+        item.Invoke();
+
+        _host.Verify(h => h.InstallUnlockSupport(), Times.Once);
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text == "Remove Unlock Support…");
+    }
+
+    [Fact]
+    public void UnlockSupport_Installed_OffersToRemove()
+    {
+        _unlock.SetupGet(u => u.IsAvailable).Returns(true);
+
+        _tray.BuildMenu().Single(i => i.Text == "Remove Unlock Support…").Invoke();
+
+        _host.Verify(h => h.RemoveUnlockSupport(), Times.Once);
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text == "Install Unlock Support…");
     }
 
     // ----- Devices -----

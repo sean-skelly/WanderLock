@@ -17,8 +17,31 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 - **Updates (Phase 12):** the macOS update check (daily, at startup and after unlock; Updates submenu with Check for Updates…), built but switched off while the GitHub repository is private (`DependencyInjection.UpdateChecksEnabled`)
 - **Languages (Phase 12):** all UI text in `Localization/Strings.resx`, translations in `Strings.<language>.resx`; the app follows the Windows display language. The macOS translations (Danish, German, Japanese, Norwegian, Swedish, Turkish, Simplified Chinese) are imported where the English matches; the rest shows in English. Scripts in `tools/` export and import CSV files for translators (see [`docs/LOCALIZATION.md`](./docs/LOCALIZATION.md))
 - **About and icons (Phase 12):** an About window like the Mac's (version, credits with links to the macOS originals, the MIT licence, Visit Homepage / Release Notes); the Mac's padlock artwork for the tray icon (filled while the device is close, in the taskbar's colour) and the app icon (`Assets/BLEUnlockWin.ico`, made by `tools/MakeAppIcon.cs`)
-- **Not built yet:** the key import (Phase 10), real unlock (Phase 11), packaging (Phase 12)
-- **Tests:** 497 tests, all passing
+- **Unlock, app side (Phase 11, partly):** Set Password… stores the Windows account password encrypted for the user (DPAPI); Wake on Proximity and Wake Settings › Wake without Unlocking; the macOS rules for when to unlock (stable close evidence, display on, not after Lock Screen Now until the device has gone away and come back, after Win+L or an idle lock only once the device has gone away and come back, unless Win+L and Idle Locks says otherwise); after one failed sign-in the plug-in refuses the stored password until the next lock; `unlocked` and `intruded` script events; a "Password is not set." notification. It sends the password only to the sign-in plug-in (below); in dry run the Status Window says "Would unlock the PC"
+- **Sign-in plug-in (Phase 11, built, not yet tried on a lock screen):** `BLEUnlockWin.CredentialProvider`, a 2.3 MB Native AOT DLL. On the lock screen it opens a pipe for the locked user (owned by SYSTEM); when the app asks, it signs in once with the stored password. The tray installs or removes it (**Install Unlock Support…**, one UAC prompt). To be tried in a VM first (see Testing Unlock in a VM)
+- **Release build (Phase 12):** one self-contained 86 MB `BLEUnlockWin.exe` that carries the sign-in plug-in (Release Build below); not code-signed yet
+- **Not built yet:** the key import (Phase 10)
+- **Tests:** 653 tests, all passing (the native plug-in check is skipped until it has been published)
+
+## 🔒 Security Notice
+
+As with the macOS app, BLE Unlock Win decides that you are near from the Bluetooth signal of your device. Bluetooth advertisements are unencrypted and public, so a nearby attacker could:
+
+1. Record your device's address (or, for a paired device with a rotating address, relay its advertisements)
+2. Send the same advertisements from a cheap Bluetooth development board
+3. Bring that signal to your PC to trigger an automatic unlock
+
+This is true of every signal-strength proximity tool: nothing in a Bluetooth advertisement proves who sent it. The app also can't tell whether your phone itself is locked, so someone who finds your phone can carry it to your PC to unlock it.
+
+What the Windows version adds:
+
+- **Your Windows password is stored on this PC** (Set Password…), encrypted for your account with Windows' DPAPI. Any program running as you can decrypt it, much as the macOS app's Keychain item is readable by the app once you choose *Always Allow*.
+- **The sign-in plug-in runs on the lock screen as SYSTEM.** Installing or removing it needs administrator rights. It only accepts requests from the locked account, through a pipe that only SYSTEM can create; the app only sends the password to a pipe owned by SYSTEM. It never shows a tile of its own and does nothing without the app.
+- **Without the plug-in nothing can unlock**: the app then only locks.
+- **A phone left on your desk doesn't undo Win+L or Windows' idle lock** unless you choose so under Win+L and Idle Locks; by default you must walk away with it and come back. After one failed sign-in (for example, a changed Windows password) the plug-in refuses the stored password until the next lock, so it can't lock your account out.
+- **Builds aren't code-signed yet**, so Windows SmartScreen and Smart App Control may warn about or block them (see Unsigned builds under Release Build). Only run builds from a source you trust.
+
+**Recommendation:** if you have high security requirements, **disable unlocking** (*Unlock Settings* → *Disable*) and don't install the plug-in. Locking when you walk away is safe to use: it can only lock your PC, never give access. For unlocking, Windows Hello (face or fingerprint) is the secure built-in alternative; *Wake on Proximity* with *Wake without Unlocking* wakes the screen so Hello can recognise you as you sit down.
 
 ## 🏗️ Architecture
 
@@ -75,7 +98,24 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 
 ```bash
 dotnet build src/BLEUnlockWin.slnx
+# The sign-in plug-in as a native DLL (needs the Visual Studio C++ build tools):
+dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64
 ```
+
+### Release Build (single exe)
+
+```bash
+dotnet publish src/BLEUnlockWin -c Release -r win-x64
+```
+
+This gives `src/BLEUnlockWin/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/BLEUnlockWin.exe` (about 86 MB): the whole app, the .NET runtime and the sign-in plug-in's native build in one file, with nothing to install (PLAN §6 decision 13). It runs from any folder without administrator rights; **Install Unlock Support…** writes the plug-in from inside the exe to `C:\Program Files\BLEUnlockWin\`. Building it needs the Visual Studio C++ build tools (for the plug-in's Native AOT build). On first run the exe unpacks itself to `%TEMP%\.net\BLEUnlockWin\` (WPF can't run from inside the bundle), so the first start takes a few seconds longer.
+
+> **Unsigned builds.** Releases are not code-signed yet (nor are the macOS app's releases), so Windows treats a new `BLEUnlockWin.exe` as unknown:
+>
+> - **SmartScreen** shows "Windows protected your PC". Choose **More info**, then **Run anyway**.
+> - **Smart App Control** (Windows 11, Settings › Privacy & security › Windows Security › App & browser control) blocks unsigned apps outright, with no option to run them. The only way round it is to turn Smart App Control off, and Windows can't turn it back on without a reset. If you rely on Smart App Control, wait for a signed release.
+>
+> Signing is planned for public releases, likely through Microsoft's Trusted Signing (Artifact Signing) service: a monthly subscription, needed only while new releases are being signed. Timestamped signatures stay valid after it ends.
 
 ### Running Tests
 
@@ -87,7 +127,7 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 dotnet test --coverage --coverage-output-format cobertura
 ```
 
-**Expected result:** 497 tests, all passing. If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
+**Expected result:** 653 tests, all passing (the native plug-in check is skipped until it has been published). If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll` runs the same tests through the signed `dotnet` host.
 
 > **Smart App Control:** If Windows Smart App Control is on, it can occasionally block a freshly built, unsigned `BLEUnlockWin.dll` from loading (Code Integrity event 3033/3077). Re-running usually succeeds once Defender has checked the new file.
 
@@ -105,9 +145,20 @@ dotnet run --project src/BLEUnlockWin -- --simulate
 
 With `--simulate`, monitoring **Simulated Tag** (−81 dBm) shows "Would lock the PC" after about 5 seconds. The tag is weaker than the default Minimum RSSI (−70 dBm), so first choose **Minimum RSSI › No Minimum** to list it.
 
+### Testing Unlock in a VM
+
+Real unlock goes through the sign-in plug-in on the lock screen, so try it in a virtual machine with a snapshot first (Smart App Control off there). In the VM:
+
+1. Install the .NET 11 Desktop Runtime in the VM and copy in the **Debug** build folder (`src\BLEUnlockWin\bin\Debug\net11.0-windows10.0.19041.0\`), with the published plug-in (`dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64`) in a `native\` folder inside it. The release exe won't do: it ignores `--live` together with `--simulate`, since Simulated Phone is always close and would unlock the PC whenever it is locked.
+2. Start it with `dotnet exec BLEUnlockWin.dll --simulate --live`. `--live` locks and unlocks for real for this run only; monitor **Simulated Phone**, never Simulated Tag (it is below the lock threshold and would lock again at once).
+3. **Install Unlock Support…** (one UAC prompt), then **Set Password…** with the VM account's password.
+4. Choose **Win+L and Idle Locks › Unlock After 30 Seconds**, then press Win+L. With Simulated Phone close, the PC should unlock about 30 seconds later. (By default these locks, like Lock Screen Now, wait for the device to go away and come back.)
+
+To undo: **Remove Unlock Support…**, or `--uninstall-unlock-support` from an elevated prompt. The install switch takes no path: only the plug-in inside the exe (or, in a Debug build, the one in `native\`) can be installed.
+
 ### Event Script
 
-If `%APPDATA%\BLEUnlockWin\event.ps1` exists, it runs (hidden, without waiting) after each automatic lock, with the macOS app's arguments: `$args[0]` the event (`away` or `lost`; `unlocked` and `intruded` come with real unlock in Phase 11), `$args[1]` the strongest smoothed RSSI among monitored devices, `$args[2]` the device name, `$args[3]` its address, `$args[4]` its RSSI. Missing values are empty strings. The script doesn't run in dry run.
+If `%APPDATA%\BLEUnlockWin\event.ps1` exists, it runs (hidden, without waiting) on each event, with the macOS app's arguments: `$args[0]` the event (`away` or `lost` after an automatic lock, `unlocked` right after the app unlocked the PC, `intruded` when it was unlocked by hand while unlocking is on), `$args[1]` the strongest smoothed RSSI among monitored devices, `$args[2]` the device name, `$args[3]` its address, `$args[4]` its RSSI. Missing values are empty strings. The script doesn't run in dry run.
 
 ### Settings File
 
@@ -148,7 +199,7 @@ By default `BleService` uses real Bluetooth through `WinRtAdvertisementSource`:
 
 With `--simulate` (and in most tests), `SimulatedAdvertisementSource` takes the watcher's place: it advertises three fixed devices (Phone −52, Watch −67, Tag −81 dBm, static addresses) when scanning starts and on every 1-second tick, through the same path as real advertisements.
 
-In both modes the automation engine uses `DryRunWorkstation`, which reports actions instead of performing them. Switching to `WindowsWorkstation` in `DependencyInjection.cs` makes locking real; never do that while simulating, because Simulated Tag is below the lock threshold.
+In both modes the automation engine uses `DryRunWorkstation` by default, which reports actions instead of performing them. `--live` uses `WindowsWorkstation` instead, for this run only (meant for the VM); while simulating, monitor Simulated Phone only, because Simulated Tag is below the lock threshold.
 
 Per [`docs/PLAN.md`](./docs/PLAN.md) §4 Risk 1, the real "lock" is `LockWorkStation()` on the PC and "unlock" is a wake/screen-blank strategy — the BLE device is only an RSSI source, not something we send commands to.
 
@@ -193,7 +244,14 @@ BLEUnlockWin/
 │   │   │   └── Services/             # BleService, SettingsService, SettingsBinding, ProximityAutomationHost, notifier, media, script
 │   │   ├── Platform/                 # Win32 idle/lock/display/power, BLE watcher, Launch at Login, DryRunWorkstation
 │   │   └── ViewModel/                # TrayMenuViewModel, TrayMenuReconciler, DeviceViewModel, AutomationViewModel
-│   └── BLEUnlockWin.Tests/           # Test project (497 tests)
+│   ├── BLEUnlockWin.CredentialProvider/  # Sign-in plug-in for the lock screen, a Native AOT DLL (Phase 11)
+│   │   ├── Interop/                  # COM interfaces from credentialprovider.h, written by hand
+│   │   ├── Protocol/                 # The pipe message shared with the tray app
+│   │   ├── Exports.cs                # DllGetClassObject, DllCanUnloadNow, class factory
+│   │   ├── BleUnlockCredentialProvider.cs  # The provider (no tile until the app asks to unlock)
+│   │   └── KerbUnlockLogon.cs        # Packs the password for an unlock
+│   └── BLEUnlockWin.Tests/           # Test project (653 tests)
+│       ├── CredentialProvider/       # Protocol, packing, COM round trip, the native DLL
 │       ├── DependencyInjectionTests.cs
 │       ├── Localization/             # String files kept in step with the code
 │       ├── TestDoubles.cs            # Shared hand-written fakes (Moq for the rest)
@@ -215,6 +273,7 @@ BLEUnlockWin/
 1. **Rotating addresses.** Most phones advertise with random addresses that change over time. A paired device's addresses can be recognised once its key is known, but importing the key after pairing isn't built yet (Phase 10), so until then only fixed-address devices can be monitored reliably. Devices with rotating addresses are listed in grey; hold Shift while the menu is open to see addresses and IDs.
 2. **Automation is a dry run** until real readings have been checked.
 3. **The tray icon starts hidden.** Windows 11 puts new notification-area icons behind the **^** overflow arrow until the user pins them.
+4. **Not code-signed.** SmartScreen and Smart App Control may warn about or block the exe until releases are signed.
 
 ## 🎯 Next Steps
 
@@ -227,9 +286,9 @@ The roadmap in [`docs/PLAN.md`](./docs/PLAN.md) §5 replaces the earlier phase l
 | 7 ✅ | System tray experience parity (tray-first app) |
 | 8 ✅ | Settings & options — in the tray menu |
 | 9 ✅ | Lock-side options: notifications, screen off / screensaver on lock, pause media, event script, Minimum RSSI |
-| 10 | Device identification (rotating addresses) |
-| 11 | Real unlock (credential provider) |
-| 12 | Polish & release |
+| 10 🟡 | Device identification (rotating addresses) — key import waits for the paired iPhone |
+| 11 🧪 | Real unlock (credential provider) — built; VM test next |
+| 12 🟡 | Polish & release — updates, About, icons, languages and the single-exe release build done; signing at public release, translations |
 
 ## 📄 License
 

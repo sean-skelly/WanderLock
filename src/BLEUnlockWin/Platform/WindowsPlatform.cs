@@ -105,18 +105,27 @@ public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
+    public event EventHandler? Locked;
+
     public event EventHandler? Unlocked;
 
-    /// <summary>Raise <see cref="Unlocked"/> for a session unlock.</summary>
+    /// <summary>Raise <see cref="Locked"/> or <see cref="Unlocked"/> for a session lock or unlock.</summary>
     public void HandleSessionSwitch(SessionSwitchReason reason)
     {
-        if (reason != SessionSwitchReason.SessionUnlock || Unlocked is not { } handler)
-            return;
+        if (reason == SessionSwitchReason.SessionLock)
+            Raise(() => Locked);
+        else if (reason == SessionSwitchReason.SessionUnlock)
+            Raise(() => Unlocked);
+    }
 
+    private void Raise(Func<EventHandler?> handler)
+    {
+        if (handler() is null)
+            return;
         if (_context is null)
-            handler(this, EventArgs.Empty);
+            handler()?.Invoke(this, EventArgs.Empty);
         else
-            _context.Post(_ => Unlocked?.Invoke(this, EventArgs.Empty), null);
+            _context.Post(_ => handler()?.Invoke(this, EventArgs.Empty), null);
     }
 
     public void Dispose()

@@ -22,8 +22,44 @@ public interface ISystemPowerEvents
 /// </summary>
 public interface ISessionEvents
 {
-    /// <summary>The user's session was unlocked (by anyone: the user, or later this app).</summary>
+    /// <summary>The user's session was locked (by anyone: this app, Win+L, or the idle timeout).</summary>
+    event EventHandler? Locked;
+
+    /// <summary>The user's session was unlocked (by anyone: the user, or this app's sign-in plug-in).</summary>
     event EventHandler? Unlocked;
+}
+
+/// <summary>Whether the display is on (macOS <c>displaySleep</c>), raised on the automation thread.</summary>
+public interface IDisplayEvents
+{
+    bool IsDisplayOn { get; }
+
+    event EventHandler? DisplayOn;
+
+    event EventHandler? DisplayOff;
+}
+
+/// <summary>
+/// The sign-in plug-in (credential provider) as the app sees it: asks it to sign the locked session in.
+/// </summary>
+public interface IUnlockRequester
+{
+    /// <summary>Whether the plug-in is installed, so a request could work.</summary>
+    bool IsAvailable { get; }
+
+    /// <summary>Hand the password to the plug-in.</summary>
+    UnlockRequestResult RequestUnlock(string password);
+}
+
+/// <summary>What became of an unlock request.</summary>
+public enum UnlockRequestResult
+{
+    /// <summary>Not delivered: no plug-in listening, the session isn't locked, or the pipe wasn't trusted.</summary>
+    NotSent,
+    /// <summary>The plug-in took it and asked the lock screen to sign in.</summary>
+    Sent,
+    /// <summary>The plug-in refuses: a sign-in with the stored password already failed during this lock.</summary>
+    PasswordRejected,
 }
 
 /// <summary>

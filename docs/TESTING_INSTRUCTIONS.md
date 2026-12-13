@@ -44,13 +44,13 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 **Expected output:**
 ```
 Test run summary: Passed!
-  total: 497
+  total: 653
   failed: 0
-  succeeded: 497
-  skipped: 0
+  succeeded: 652
+  skipped: 1
 ```
 
-All tests are expected to pass (about 5 seconds). This command does not create artifact files.
+All tests are expected to pass (about 5 seconds). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64` has been run. This command does not create artifact files.
 
 ### Run One Test Class
 
@@ -165,13 +165,14 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 | Folder | Covers |
 |--------|--------|
 | `Model/Bluetooth/` | Address formatting and device IDs, resolvable private addresses (Bluetooth Core sample data), naming rules, the simulated source |
-| `Model/Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), the monitor, the engine, lock strategies, suspend during sleep or Bluetooth off |
+| `Model/Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), the monitor, the engine, lock strategies, suspend during sleep or Bluetooth off, the unlock rules (`ProximityUnlocker`) |
 | `Model/Services/` | `BleService` (scanning, samples, names, paired identities), settings load/save/change and binding, the automation host, notifier, media pauser, event script |
 | `Model/` | `Device`, `Settings` validation, tray support (Launch at Login, Lock Screen Now) |
-| `Platform/` | Dry-run workstation, Win32 idle time and clock, session events, toast XML and registration |
+| `Platform/` | Dry-run workstation, Win32 idle time and clock, session events (lock and unlock), display on/off, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in and the install switches |
 | `ViewModel/` | Tray menu (content, actions, live updates), device list, Status Window texts |
 | `Localization/` | The string files against the code: keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
 | `Icons/` | The padlock drawings: tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes |
+| `CredentialProvider/` | The sign-in plug-in: the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64` has run) |
 | `DependencyInjectionTests.cs` | Container registrations and shared instances |
 | `TestDoubles.cs` | Shared hand-written fakes: `FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`; `TestStrings.English` |
 

@@ -44,6 +44,10 @@
     <value>Turned the display off</value>
     <comment>Status window: the last automatic action.</comment>
   </data>
+  <data name="action_unlock_requested" xml:space="preserve">
+    <value>Asked to unlock the PC ({0})</value>
+    <comment>Status window: the sign-in plug-in was asked to unlock. {0} is the device name.</comment>
+  </data>
   <data name="action_would_lock" xml:space="preserve">
     <value>Would lock the PC</value>
     <comment>Status window, dry run: what would have happened.</comment>
@@ -51,6 +55,10 @@
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>Would turn the display off</value>
     <comment>Status window, dry run: what would have happened.</comment>
+  </data>
+  <data name="action_would_unlock" xml:space="preserve">
+    <value>Would unlock the PC ({0})</value>
+    <comment>Status window, dry run: the app would have unlocked. {0} is the device name.</comment>
   </data>
   <data name="all_short" xml:space="preserve">
     <value>All</value>
@@ -79,6 +87,30 @@
   <data name="bluetooth_unavailable" xml:space="preserve">
     <value>Bluetooth unavailable: {0}</value>
     <comment>Tray status line. {0}: the error from Windows.</comment>
+  </data>
+  <data name="bluetooth_error_radio_not_available" xml:space="preserve">
+    <value>Bluetooth is off, or this PC has no Bluetooth</value>
+    <comment>Tray status and Devices menu when Bluetooth stopped: the radio is off or missing.</comment>
+  </data>
+  <data name="bluetooth_error_disabled_by_user" xml:space="preserve">
+    <value>Bluetooth access is turned off in Windows Settings</value>
+    <comment>Tray status and Devices menu when Bluetooth stopped: the user turned off access in Windows privacy settings.</comment>
+  </data>
+  <data name="bluetooth_error_disabled_by_policy" xml:space="preserve">
+    <value>Bluetooth is turned off by your organization</value>
+    <comment>Tray status and Devices menu when Bluetooth stopped: a company policy disables it.</comment>
+  </data>
+  <data name="bluetooth_error_not_supported" xml:space="preserve">
+    <value>This PC's Bluetooth doesn't support Bluetooth LE</value>
+    <comment>Tray status and Devices menu when Bluetooth stopped: the adapter can't scan for Bluetooth Low Energy.</comment>
+  </data>
+  <data name="bluetooth_error_in_use" xml:space="preserve">
+    <value>Bluetooth is busy</value>
+    <comment>Tray status and Devices menu when Bluetooth stopped: another program is using it; the app retries.</comment>
+  </data>
+  <data name="cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>Button that closes a dialog without saving.</comment>
   </data>
   <data name="check_for_updates" xml:space="preserve">
     <value>Check for Updates…</value>
@@ -140,6 +172,10 @@
     <value>dry run</value>
     <comment>Added in brackets after "Last lock".</comment>
   </data>
+  <data name="enter_password" xml:space="preserve">
+    <value>Enter password to unlock the lock screen.</value>
+    <comment>Set Password dialog: the question.</comment>
+  </data>
   <data name="farther" xml:space="preserve">
     <value>⬇Farther</value>
     <comment>Label below the signal levels (weaker is farther).</comment>
@@ -167,6 +203,10 @@
   <data name="heading_status" xml:space="preserve">
     <value>Status:</value>
     <comment>Status window heading.</comment>
+  </data>
+  <data name="install_unlock_support" xml:space="preserve">
+    <value>Install Unlock Support…</value>
+    <comment>Tray menu item: installs the sign-in plug-in that lets the app unlock the PC (asks for administrator rights).</comment>
   </data>
   <data name="last_lock" xml:space="preserve">
     <value>Last lock</value>
@@ -288,6 +328,26 @@
     <value>Pair to stabilize random address tracking →</value>
     <comment>Device submenu: opens Windows Bluetooth settings.</comment>
   </data>
+  <data name="password_empty" xml:space="preserve">
+    <value>Enter a password.</value>
+    <comment>Set Password dialog: shown when OK is pressed with an empty box.</comment>
+  </data>
+  <data name="password_info" xml:space="preserve">
+    <value>Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.</value>
+    <comment>Set Password dialog: below the question.</comment>
+  </data>
+  <data name="password_not_set" xml:space="preserve">
+    <value>Password is not set.</value>
+    <comment>Notification when the app should unlock but no password is stored.</comment>
+  </data>
+  <data name="password_rejected" xml:space="preserve">
+    <value>The stored password didn't work. If your Windows password changed, use Set Password…</value>
+    <comment>Notification when signing in with the stored password failed; the app stops trying until the next lock.</comment>
+  </data>
+  <data name="password_save_failed" xml:space="preserve">
+    <value>The password could not be saved: {0}</value>
+    <comment>Set Password dialog. {0} is the error message from Windows.</comment>
+  </data>
   <data name="pause_media" xml:space="preserve">
     <value>Pause Media While Locked</value>
     <comment>Tray menu toggle.</comment>
@@ -340,6 +400,10 @@
     <value>Release Notes</value>
     <comment>About window button: opens the list of releases.</comment>
   </data>
+  <data name="remove_unlock_support" xml:space="preserve">
+    <value>Remove Unlock Support…</value>
+    <comment>Tray menu item: removes the sign-in plug-in (asks for administrator rights).</comment>
+  </data>
   <data name="returned" xml:space="preserve">
     <value>Returned: {0}</value>
     <comment>Status window. {0}: device name.</comment>
@@ -379,6 +443,10 @@
   <data name="select_device" xml:space="preserve">
     <value>Select a device to monitor</value>
     <comment>Status window.</comment>
+  </data>
+  <data name="set_password" xml:space="preserve">
+    <value>Set Password…</value>
+    <comment>Tray menu item: opens the dialog that stores the Windows password used to unlock.</comment>
   </data>
   <data name="signal_none" xml:space="preserve">
     <value>Signal: none</value>
@@ -420,6 +488,30 @@
     <value>Unlock Settings</value>
     <comment>Tray submenu.</comment>
   </data>
+  <data name="unlock_support_install_failed" xml:space="preserve">
+    <value>Unlock support could not be installed: {0}</value>
+    <comment>Error message. {0} is the reason from Windows.</comment>
+  </data>
+  <data name="unlock_support_not_included" xml:space="preserve">
+    <value>This build doesn't include the sign-in plug-in.</value>
+    <comment>Reason shown after "Unlock support could not be installed:".</comment>
+  </data>
+  <data name="unlock_support_not_found" xml:space="preserve">
+    <value>The sign-in plug-in wasn't found at {0}.</value>
+    <comment>Reason shown after "Unlock support could not be installed:" in a development build; {0} is a file path.</comment>
+  </data>
+  <data name="unlock_support_installed" xml:space="preserve">
+    <value>Unlock support was installed. It is used the next time this PC is locked.</value>
+    <comment>Message after installing the sign-in plug-in.</comment>
+  </data>
+  <data name="unlock_support_remove_failed" xml:space="preserve">
+    <value>Unlock support could not be removed: {0}</value>
+    <comment>Error message. {0} is the reason from Windows.</comment>
+  </data>
+  <data name="unlock_support_removed" xml:space="preserve">
+    <value>Unlock support was removed.</value>
+    <comment>Message after removing the sign-in plug-in.</comment>
+  </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} is available.</value>
     <comment>Update dialog. {0}: version.</comment>
@@ -459,6 +551,34 @@
   <data name="waiting_for_device" xml:space="preserve">
     <value>Waiting for device...</value>
     <comment>Status window.</comment>
+  </data>
+  <data name="wake_on_proximity" xml:space="preserve">
+    <value>Wake on Proximity</value>
+    <comment>Tray menu toggle: wake the display when the device comes close.</comment>
+  </data>
+  <data name="wake_settings" xml:space="preserve">
+    <value>Wake Settings</value>
+    <comment>Tray menu submenu.</comment>
+  </data>
+  <data name="wake_without_unlocking" xml:space="preserve">
+    <value>Wake without Unlocking</value>
+    <comment>Tray menu toggle in Wake Settings: wake the display but leave the lock screen.</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>Win+L and Idle Locks</value>
+    <comment>Tray menu submenu: when a lock the app didn't make (Win+L, Windows' idle lock) is undone while the device is close.</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>Unlock Only After Walking Away and Back</value>
+    <comment>Choice in Win+L and Idle Locks (default, safest).</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>Unlock When the Screen Is Woken</value>
+    <comment>Choice in Win+L and Idle Locks: someone touches the keyboard or mouse while the device is close.</comment>
+  </data>
+  <data name="other_lock_after_delay" xml:space="preserve">
+    <value>Unlock After {0} Seconds</value>
+    <comment>Choice in Win+L and Idle Locks; {0} is the number of seconds.</comment>
   </data>
   <data name="when_away" xml:space="preserve">
     <value>When Away</value>

@@ -29,6 +29,8 @@ public class LockNotifierTests
     }
 
     /// <summary>Keeps the toasts currently shown, by tag, like Notification Center.</summary>
+    private readonly Mock<IUnlockEvents> _unlock = new();
+
     private sealed class RecordingToasts : IToastNotifier
     {
         public readonly Dictionary<string, (string Title, string Text)> Shown = new();
@@ -42,7 +44,7 @@ public class LockNotifierTests
         _engine = new ProximityAutomationEngine(_monitor,
             Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
             Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings);
-        return new LockNotifier(_engine, _ble, _toasts, () => _settings, TestStrings.English);
+        return new LockNotifier(_engine, _ble, _toasts, () => _settings, TestStrings.English, _unlock.Object);
     }
 
     private void Samples(int rssi, int seconds)
@@ -160,5 +162,30 @@ public class LockNotifierTests
         Samples(-90, 10);
 
         Assert.Equal(0, _toasts.ShowCount);
+    }
+
+    [Fact]
+    public void PasswordMissing_ShowsANotification_UntilTheNextUnlock()
+    {
+        using var notifier = Create();
+
+        _unlock.Raise(u => u.PasswordMissing += null, _unlock.Object, EventArgs.Empty);
+        Assert.Equal(("BLE Unlock Win", "Password is not set."), _toasts.Shown[LockNotifier.PasswordTag]);
+
+        _unlock.Raise(u => u.Intruded += null, _unlock.Object, EventArgs.Empty); // unlocked by hand
+        Assert.False(_toasts.Shown.ContainsKey(LockNotifier.PasswordTag));
+    }
+
+    [Fact]
+    public void PasswordRejected_SaysToSetTheNewPassword_UntilTheNextUnlock()
+    {
+        using var notifier = Create();
+
+        _unlock.Raise(u => u.PasswordRejected += null, _unlock.Object, EventArgs.Empty);
+        Assert.Equal(("BLE Unlock Win", "The stored password didn't work. If your Windows password changed, use Set Password…"),
+            _toasts.Shown[LockNotifier.PasswordTag]);
+
+        _unlock.Raise(u => u.Intruded += null, _unlock.Object, EventArgs.Empty);
+        Assert.False(_toasts.Shown.ContainsKey(LockNotifier.PasswordTag));
     }
 }

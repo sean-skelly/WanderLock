@@ -37,6 +37,21 @@ public enum UnlockStrategy
 }
 
 /// <summary>
+/// When a lock the app didn't make (Win+L, Windows' idle lock) is undone while the device is close
+/// (PLAN §6 decisions 10 and 15). A phone left on the desk must not undo it by default.
+/// </summary>
+public enum OtherLockUnlock
+{
+    /// <summary>Default: only once the device has gone away and come back.</summary>
+    AwayAndBack = 0,
+    /// <summary>Also when someone wakes the screen with the device close (as the macOS app does); the app's own
+    /// Wake on Proximity doesn't count.</summary>
+    ScreenWake = 1,
+    /// <summary>Also after a grace delay (<c>ProximityUnlocker.OtherLockGrace</c>) with the device still close.</summary>
+    AfterDelay = 2,
+}
+
+/// <summary>
 /// Application settings model for persistence. Defaults follow the macOS app.
 /// Durations are stored in milliseconds.
 /// </summary>
@@ -96,6 +111,20 @@ public class Settings
     /// Whether returning undoes an automatic action, i.e. wakes a blanked display (off is the macOS Unlock Settings "Disabled" option)
     /// </summary>
     public bool UnlockEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Wake the display when the device comes close while it is off (macOS "Wake on Proximity", off by default).
+    /// </summary>
+    public bool WakeOnProximity { get; set; } = false;
+
+    /// <summary>
+    /// Wake the display but leave the lock screen for the user (macOS Wake Settings › "Wake without Unlocking");
+    /// pairs with Windows Hello face sign-in, which starts when the display wakes.
+    /// </summary>
+    public bool WakeWithoutUnlocking { get; set; } = false;
+
+    /// <summary>When a Win+L or idle lock is undone while the device is close; away-and-back by default.</summary>
+    public OtherLockUnlock OtherLockUnlock { get; set; } = OtherLockUnlock.AwayAndBack;
 
     /// <summary>
     /// Devices weaker than this (dBm) are left out of the device list unless monitored; null lists every device

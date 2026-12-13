@@ -20,11 +20,16 @@ public interface IProcessLauncher
 /// </summary>
 public sealed class EventScript : IDisposable
 {
+    /// <summary>Windows PowerShell by full path: a powershell.exe next to the app or in the current folder must never run instead.</summary>
+    public static readonly string PowerShellPath =
+        Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
     private readonly ProximityAutomationEngine _engine;
     private readonly ProximityMonitor _monitor;
     private readonly IBleService _ble;
     private readonly IProcessLauncher _launcher;
     private readonly string _scriptPath;
+    private readonly IUnlockEvents? _unlock;
     private bool _disposed;
 
     /// <summary><c>%APPDATA%\BLEUnlockWin\event.ps1</c>, next to the settings file.</summary>
@@ -32,7 +37,7 @@ public sealed class EventScript : IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "event.ps1");
 
     public EventScript(ProximityAutomationEngine engine, ProximityMonitor monitor, IBleService ble,
-        IProcessLauncher launcher, string scriptPath)
+        IProcessLauncher launcher, string scriptPath, IUnlockEvents? unlock = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
@@ -40,6 +45,12 @@ public sealed class EventScript : IDisposable
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         _scriptPath = scriptPath ?? throw new ArgumentNullException(nameof(scriptPath));
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
+        _unlock = unlock;
+        if (_unlock != null)
+        {
+            _unlock.Unlocked += OnUnlocked;
+            _unlock.Intruded += OnIntruded;
+        }
     }
 
     /// <summary>
@@ -83,7 +94,7 @@ public sealed class EventScript : IDisposable
 
         try
         {
-            _launcher.Start("powershell.exe", args);
+            _launcher.Start(PowerShellPath, args);
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
@@ -97,6 +108,11 @@ public sealed class EventScript : IDisposable
             return;
         _disposed = true;
         _engine.AutomaticallyLocked -= OnAutomaticallyLocked;
+        if (_unlock != null)
+        {
+            _unlock.Unlocked -= OnUnlocked;
+            _unlock.Intruded -= OnIntruded;
+        }
     }
 
     private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
@@ -105,4 +121,12 @@ public sealed class EventScript : IDisposable
             return;
         Run(e.Reason == ProximityLockReason.Away ? "away" : "lost", e.Device, e.Rssi);
     }
+
+    private void OnUnlocked(object? sender, UnlockRequestEventArgs e)
+    {
+        if (!e.IsSimulated)
+            Run("unlocked", e.Device, e.Rssi);
+    }
+
+    private void OnIntruded(object? sender, EventArgs e) => Run("intruded");
 }

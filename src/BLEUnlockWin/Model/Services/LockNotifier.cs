@@ -25,18 +25,20 @@ public sealed class LockNotifier : IDisposable
 {
     public const string LockTag = "lock";
     public const string BluetoothTag = "bluetooth";
+    public const string PasswordTag = "password";
 
     private readonly ProximityAutomationEngine _engine;
     private readonly IBleService _ble;
     private readonly IToastNotifier _toasts;
     private readonly Func<Settings> _settings;
     private readonly IStrings _strings;
+    private readonly IUnlockEvents? _unlock;
     private bool _warnedAboutBluetooth;
     private bool _disposed;
 
     /// <param name="settings">The current settings, read at each lock.</param>
     public LockNotifier(ProximityAutomationEngine engine, IBleService ble, IToastNotifier toasts,
-        Func<Settings> settings, IStrings strings)
+        Func<Settings> settings, IStrings strings, IUnlockEvents? unlock = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
@@ -47,6 +49,14 @@ public sealed class LockNotifier : IDisposable
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;
         _ble.BluetoothAvailabilityChanged += OnBluetoothAvailabilityChanged;
+        _unlock = unlock;
+        if (_unlock != null)
+        {
+            _unlock.PasswordMissing += OnPasswordMissing;
+            _unlock.PasswordRejected += OnPasswordRejected;
+            _unlock.Unlocked += OnUnlocked;
+            _unlock.Intruded += OnIntruded;
+        }
     }
 
     public void Dispose()
@@ -57,6 +67,13 @@ public sealed class LockNotifier : IDisposable
         _engine.AutomaticallyLocked -= OnAutomaticallyLocked;
         _engine.UserReturned -= OnUserReturned;
         _ble.BluetoothAvailabilityChanged -= OnBluetoothAvailabilityChanged;
+        if (_unlock != null)
+        {
+            _unlock.PasswordMissing -= OnPasswordMissing;
+            _unlock.PasswordRejected -= OnPasswordRejected;
+            _unlock.Unlocked -= OnUnlocked;
+            _unlock.Intruded -= OnIntruded;
+        }
     }
 
     private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
@@ -89,4 +106,15 @@ public sealed class LockNotifier : IDisposable
         _warnedAboutBluetooth = true;
         _toasts.Show(BluetoothTag, _strings.T("bluetooth_off_title"), _strings.T("bluetooth_power_warn"));
     }
+
+    /// <summary>macOS <c>fetchPassword(warn: true)</c>: "Password is not set.", removed once the PC is unlocked.</summary>
+    private void OnPasswordMissing(object? sender, EventArgs e) =>
+        _toasts.Show(PasswordTag, AppInfo.Name, _strings.T("password_not_set"));
+
+    private void OnPasswordRejected(object? sender, EventArgs e) =>
+        _toasts.Show(PasswordTag, AppInfo.Name, _strings.T("password_rejected"));
+
+    private void OnUnlocked(object? sender, UnlockRequestEventArgs e) => _toasts.Remove(PasswordTag);
+
+    private void OnIntruded(object? sender, EventArgs e) => _toasts.Remove(PasswordTag);
 }

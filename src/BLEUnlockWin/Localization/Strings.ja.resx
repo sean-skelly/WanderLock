@@ -36,6 +36,10 @@
     <value>Bluetooth がオフになっています。 BLE Unlock Win を動作させるためにはオンにしてください。</value>
     <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
   </data>
+  <data name="cancel" xml:space="preserve">
+    <value>キャンセル</value>
+    <comment>en: Cancel</comment>
+  </data>
   <data name="check_for_updates" xml:space="preserve">
     <value>アップデートを確認…</value>
     <comment>en: Check for Updates…</comment>
@@ -59,6 +63,10 @@
   <data name="download_update" xml:space="preserve">
     <value>ダウンロード</value>
     <comment>en: Download</comment>
+  </data>
+  <data name="enter_password" xml:space="preserve">
+    <value>ロック画面を解除するためのパスワードを入力してください。</value>
+    <comment>en: Enter password to unlock the lock screen.</comment>
   </data>
   <data name="farther" xml:space="preserve">
     <value>⬇遠い</value>
@@ -120,6 +128,10 @@
     <value>ペアリングでランダムアドレスを安定追跡 →</value>
     <comment>en: Pair to stabilize random address tracking →</comment>
   </data>
+  <data name="password_not_set" xml:space="preserve">
+    <value>パスワードが設定されていません。</value>
+    <comment>en: Password is not set.</comment>
+  </data>
   <data name="quit" xml:space="preserve">
     <value>BLE Unlock Win を終了</value>
     <comment>en: Quit BLE Unlock Win</comment>
@@ -135,6 +147,10 @@
   <data name="seconds" xml:space="preserve">
     <value>秒</value>
     <comment>en: seconds</comment>
+  </data>
+  <data name="set_password" xml:space="preserve">
+    <value>パスワードを設定…</value>
+    <comment>en: Set Password…</comment>
   </data>
   <data name="sleep_display" xml:space="preserve">
     <value>ロック時画面をスリープ</value>
@@ -179,5 +195,17 @@
   <data name="visit_homepage" xml:space="preserve">
     <value>ホームページ</value>
     <comment>en: Visit Homepage</comment>
+  </data>
+  <data name="wake_on_proximity" xml:space="preserve">
+    <value>画面スリープから復帰</value>
+    <comment>en: Wake on Proximity</comment>
+  </data>
+  <data name="wake_settings" xml:space="preserve">
+    <value>画面復帰設定</value>
+    <comment>en: Wake Settings</comment>
+  </data>
+  <data name="wake_without_unlocking" xml:space="preserve">
+    <value>アンロックせずに画面復帰</value>
+    <comment>en: Wake without Unlocking</comment>
   </data>
 </root>

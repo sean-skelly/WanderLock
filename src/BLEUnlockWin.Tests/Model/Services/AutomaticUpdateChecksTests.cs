@@ -23,7 +23,7 @@ public class AutomaticUpdateChecksTests : IDisposable
     {
         _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync("""{"tag_name":"v1.2.0","html_url":"https://example.com/r"}""");
+            .ReturnsAsync("""{"tag_name":"v1.2.0","html_url":"https://github.com/owner/repo/r"}""");
         var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", () => _now, Mock.Of<IToastNotifier>(), TestStrings.English);
         _checks = new AutomaticUpdateChecks(checker, _session.Object, (delay, _) =>
         {

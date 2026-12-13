@@ -14,7 +14,7 @@ This document describes what the Windows code does **today**, area by area, comp
 | **App shape** | Menu bar app (`NSStatusItem` + `NSMenu`) | Tray app (WinForms `NotifyIcon` + `ContextMenuStrip`, menu built by `TrayMenuViewModel`); optional WPF status window |
 | **Bluetooth** | CoreBluetooth, plus IOBluetooth and the system Bluetooth database for paired devices | WinRT `BluetoothLEAdvertisementWatcher` |
 | **Lock** | `SACLockScreenImmediate` or screensaver | `LockWorkStation()` |
-| **Unlock** | Types the Keychain password into the lock screen via Accessibility | Not yet: credential provider planned (Phase 11) |
+| **Unlock** | Types the Keychain password into the lock screen via Accessibility | Rules, password, wake settings and the sign-in plug-in built; not yet tried on a real lock screen (VM next, Phase 11) |
 | **Settings** | `UserDefaults` | JSON at `%APPDATA%\BLEUnlockWin\settings.json` |
 
 ---
@@ -50,13 +50,14 @@ Ported from macOS `ProximityEvidence` and the presence logic in `BLE.swift`, wit
 - Turn Off Screen on Lock and Use Screensaver to Lock: ✅ for automatic locks and Lock Screen Now.
 - Lock notification: ✅ "Device is away" / "Signal is lost" after each automatic lock, as a Windows toast, withdrawn when the device returns, as on macOS. It can be turned off (**Notify on Lock**, a Windows addition); the menu's "Last lock" line keeps the time and reason either way.
 - Pause Media While Locked: ✅ through the System Media Transport Controls (Spotify, browsers, Media Player…); only what was paused is resumed, after the session is unlocked.
-- Event script: 🟡 `%APPDATA%\BLEUnlockWin\event.ps1` (PowerShell) runs on `away` and `lost` with the macOS arguments; `unlocked` and `intruded` need real unlock (Phase 11).
+- Event script: ✅ `%APPDATA%\BLEUnlockWin\event.ps1` (PowerShell) runs on `away`, `lost`, `unlocked` and `intruded` with the macOS arguments (`unlocked` needs the sign-in plug-in to happen).
 - In dry run, the notification says what would have happened; media and the script are left alone.
 
-### Unlocking and waking ❌
+### Unlocking and waking 🟡
 
 - macOS unlocks by typing the stored password into the lock screen, retrying after wake, and can wake the display on approach (Wake on Proximity), optionally without unlocking.
-- Windows: the engine already decides when the user has returned, and the blank-screen mode wakes the display. Real unlock needs a credential provider (PLAN §4 Risk 1, §6 decisions 8 and 10), planned for Phase 11 together with Set Password…, Wake on Proximity and Wake without Unlocking.
+- Windows, done: Set Password… (stored with DPAPI), Wake on Proximity, Wake without Unlocking, and the macOS rules for when to unlock, including Lock Screen Now (no unlock until the device has gone away and come back) and Win+L or idle locks (a setting: away-and-back by default, or a screen wake, or 30 s), with retries, a stop after one failed sign-in, and the `unlocked` / `intruded` events.
+- Windows: the sign-in plug-in (credential provider) is built and installs from the tray (**Install Unlock Support…**), but hasn't been tried on a real lock screen yet; that happens in a VM first (PLAN §4 Risk 1, §6 decisions 8, 10 and 13). Until it is installed nothing unlocks; in dry run the Status Window says "Would unlock the PC".
 - Trigger Apple Watch Unlock ➖: no Apple Watch unlock on Windows; waking the display for Windows Hello face sign-in is the closest match.
 
 ### Devices and identification 🟡
@@ -80,7 +81,9 @@ Device IDs are a `Guid` derived from a SHA-256 hash of the Bluetooth address, so
 | Launch at Login | `SMAppService` | ✅ HKCU Run key |
 | About | About box with credits | ✅ About window with credits, links and the licence notice |
 | Updates | Daily check of GitHub releases, menu and notification | ✅ built, switched off while the repository is private (PLAN §6 decision 11) |
-| Languages | 8 | 🟡 the same 8; the Mac's translations cover 32–48 of 117 strings per language, the rest shows in English (`LOCALIZATION.md`) |
+| Languages | 8 | 🟡 the same 8; the Mac's translations cover 39–55 of 147 strings per language, the rest shows in English (`LOCALIZATION.md`) |
+| Distribution | App download (zip, Homebrew cask) | 🟡 one self-contained `BLEUnlockWin.exe` that carries the sign-in plug-in (README: Release Build); not code-signed yet (neither is the macOS app); signing at public release (PLAN §6 decision 14) |
+| Security notice | README | ✅ the same, plus what the stored password and the sign-in plug-in add |
 | Single instance, status window, first-run hint | — | Windows extras |
 
 ---
@@ -91,8 +94,8 @@ Tracked in PLAN §2 (open items):
 
 - **K2:** fixed for paired devices (saved with the settings); other fixed-address devices don't need it.
 
-Test coverage: 81.2% line (measured 2026-12-12 with 414 tests, before the update check, languages, About and icons; 497 tests now). The rest is mostly the WPF shell and Windows-only code, checked by running the app.
+Test coverage: 81.2% line (measured 2026-12-12 with 414 tests, before the update check, languages, About and icons; 653 tests now). The rest is mostly the WPF shell and Windows-only code, checked by running the app.
 
 ---
 
-**Last updated:** 2026-12-12 · **Next phase:** Phase 10, device identification (needs the iPhone paired), or Phase 11 in a VM (PLAN §5)
+**Last updated:** 2026-12-12 · **Next:** the VM test of the sign-in plug-in (Phase 11), or Phase 10 once the iPhone is paired (PLAN §5)

@@ -19,6 +19,7 @@ public class AutomationViewModelTests
     private readonly BleService _ble = new(TimeSpan.Zero);
     private readonly DeviceViewModel _devices;
     private readonly ProximityMonitor _monitor;
+    private readonly Mock<IUnlockEvents> _unlock = new();
 
     public AutomationViewModelTests()
     {
@@ -31,7 +32,7 @@ public class AutomationViewModelTests
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings ?? new Settings());
         if (settings != null)
             _monitor.Configure(settings);
-        return (new AutomationViewModel(_monitor, engine, workstation, _devices, TestStrings.English, () => _wallClock), engine);
+        return (new AutomationViewModel(_monitor, engine, workstation, _devices, TestStrings.English, () => _wallClock, _unlock.Object), engine);
     }
 
     /// <summary>Feed the device one sample per second for the given number of seconds.</summary>
@@ -247,5 +248,19 @@ public class AutomationViewModelTests
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, null!, _devices, TestStrings.English));
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, workstation, null!, TestStrings.English));
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, engine, workstation, _devices, null!));
+    }
+
+    [Theory]
+    [InlineData(true, "Would unlock the PC (Simulated Tag)")]
+    [InlineData(false, "Asked to unlock the PC (Simulated Tag)")]
+    public async Task UnlockRequested_ShowsAsTheLastAction(bool simulated, string expected)
+    {
+        var (vm, _) = Create(new DryRunWorkstation());
+        await _devices.ScanAsync();
+        var tag = _devices.Devices.Single(d => d.Name == "Simulated Tag").Uuid;
+
+        _unlock.Raise(u => u.UnlockRequested += null, _unlock.Object, new UnlockRequestEventArgs(tag, -55, simulated));
+
+        Assert.Equal(expected, vm.LastActionText);
     }
 }

@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OutputType>Exe</OutputType>
+    <!-- Function pointers and COM pointers in the credential provider tests -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,5 +17,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\BLEUnlockWin\BLEUnlockWin.csproj" />
+    <ProjectReference Include="..\BLEUnlockWin.CredentialProvider\BLEUnlockWin.CredentialProvider.csproj" />
   </ItemGroup>
 </Project>

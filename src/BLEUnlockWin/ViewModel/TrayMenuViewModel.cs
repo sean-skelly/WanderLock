@@ -34,6 +34,15 @@ public interface ITrayHost
     /// <summary>Open Windows' Bluetooth settings, where the phone is paired.</summary>
     void OpenBluetoothSettings();
 
+    /// <summary>Set Password…: ask for the Windows password and store it (macOS <c>askPassword</c>).</summary>
+    void ShowSetPassword();
+
+    /// <summary>Install the sign-in plug-in, from an elevated copy of the app (one UAC prompt).</summary>
+    void InstallUnlockSupport();
+
+    /// <summary>Remove the sign-in plug-in, from an elevated copy of the app.</summary>
+    void RemoveUnlockSupport();
+
     /// <summary>Show the result of Check for Updates… (macOS: an alert with Download / Open Releases).</summary>
     void ShowUpdateResult(UpdateCheckResult result);
 }
@@ -112,10 +121,12 @@ public sealed class TrayMenuViewModel
     private readonly ITrayHost _host;
     private readonly IStrings _strings;
     private readonly UpdateChecker? _updates;
+    private readonly IUnlockRequester? _unlock;
     private string? _saveError;
 
     public TrayMenuViewModel(IBleService ble, DeviceViewModel devices, ISettingsService settings, ProximityMonitor monitor,
-        AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host, IStrings strings, UpdateChecker? updates = null)
+        AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host, IStrings strings, UpdateChecker? updates = null,
+        IUnlockRequester? unlock = null)
     {
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
         _devices = devices ?? throw new ArgumentNullException(nameof(devices));
@@ -126,6 +137,7 @@ public sealed class TrayMenuViewModel
         _host = host ?? throw new ArgumentNullException(nameof(host));
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         _updates = updates;
+        _unlock = unlock;
     }
 
     /// <summary>
@@ -136,7 +148,7 @@ public sealed class TrayMenuViewModel
         get
         {
             if (!_ble.IsBluetoothAvailable)
-                return _strings.T("bluetooth_unavailable", _ble.LastBluetoothError);
+                return BluetoothErrorText.Describe(_strings, _ble.LastBluetoothError);
 
             var monitored = _ble.GetMonitoredUuids();
             if (monitored.Count == 0)
@@ -203,6 +215,22 @@ public sealed class TrayMenuViewModel
         items.Add(new TrayMenuItem(_strings.T("prevent_lock_while_pc_active"),
             () => Change(x => x.PreventLockWhileActive = !x.PreventLockWhileActive),
             isChecked: settings.PreventLockWhileActive));
+        items.Add(new TrayMenuItem(_strings.T("wake_on_proximity"),
+            () => Change(x => x.WakeOnProximity = !x.WakeOnProximity),
+            isChecked: settings.WakeOnProximity));
+        items.Add(new TrayMenuItem(_strings.T("wake_settings"), children:
+        [
+            new TrayMenuItem(_strings.T("wake_without_unlocking"),
+                () => Change(x => x.WakeWithoutUnlocking = !x.WakeWithoutUnlocking),
+                isChecked: settings.WakeWithoutUnlocking),
+        ]));
+        items.Add(new TrayMenuItem(_strings.T("other_lock_unlock"), children:
+        [
+            OtherLockChoice(settings, OtherLockUnlock.AwayAndBack, _strings.T("other_lock_away_and_back")),
+            OtherLockChoice(settings, OtherLockUnlock.ScreenWake, _strings.T("other_lock_screen_wake")),
+            OtherLockChoice(settings, OtherLockUnlock.AfterDelay,
+                _strings.T("other_lock_after_delay", (int)ProximityUnlocker.OtherLockGrace.TotalSeconds)),
+        ]));
         items.Add(new TrayMenuItem(_strings.T("when_away"), children:
         [
             new TrayMenuItem(_strings.T("when_away_lock"), () => Change(x => x.UnlockStrategy = UnlockStrategy.LockWorkstation),
@@ -224,6 +252,11 @@ public sealed class TrayMenuViewModel
         items.Add(new TrayMenuItem(_strings.T("sleep_display"),
             () => Change(x => x.TurnOffScreenOnLock = !x.TurnOffScreenOnLock),
             isEnabled: locks && !settings.UseScreensaverToLock, isChecked: settings.TurnOffScreenOnLock));
+        items.Add(new TrayMenuItem(_strings.T("set_password"), _host.ShowSetPassword));
+        if (_unlock != null)
+            items.Add(_unlock.IsAvailable
+                ? new TrayMenuItem(_strings.T("remove_unlock_support"), _host.RemoveUnlockSupport)
+                : new TrayMenuItem(_strings.T("install_unlock_support"), _host.InstallUnlockSupport));
         items.Add(new TrayMenuItem(_strings.T("launch_at_login"), ToggleLaunchAtLogin, isChecked: _launchAtLogin.IsEnabled));
         items.Add(new TrayMenuItem(_strings.T("minimum_rssi"), children: BuildMinimumRssi(settings)));
         if (_updates is { IsEnabled: true } updates)
@@ -268,7 +301,7 @@ public sealed class TrayMenuViewModel
         items.Add(new TrayMenuItem(_strings.T("pair_for_mac_hint"), _host.OpenBluetoothSettings));
         items.Add(TrayMenuItem.Separator("separator-pair"));
         if (!_ble.IsBluetoothAvailable)
-            items.Add(TrayMenuItem.Label($"Bluetooth unavailable: {_ble.LastBluetoothError}", key: "bluetooth-error"));
+            items.Add(TrayMenuItem.Label(BluetoothErrorText.Describe(_strings, _ble.LastBluetoothError), key: "bluetooth-error"));
 
         var monitored = _ble.GetMonitoredUuids();
         var nearby = _ble.GetNearbyDevices();
@@ -406,6 +439,11 @@ public sealed class TrayMenuViewModel
     /// Change a setting; <see cref="SettingsBinding"/> applies it to the running services. The menu only offers
     /// valid combinations, so validation failing here is a bug.
     /// </summary>
+    /// <summary>One choice of when a Win+L or idle lock is undone (PLAN §6 decision 15).</summary>
+    private TrayMenuItem OtherLockChoice(Settings settings, OtherLockUnlock choice, string text) =>
+        new(text, () => Change(x => x.OtherLockUnlock = choice),
+            isChecked: settings.OtherLockUnlock == choice);
+
     private void Change(Action<Settings> change)
     {
         try

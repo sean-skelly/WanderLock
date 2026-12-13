@@ -25,9 +25,9 @@ The macOS app's human translations (its `Localizable.strings` and About box) wer
 
 | Language | Translated | Of |
 |----------|-----------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 48 | 117 |
-| Japanese (`ja`) | 42 | 117 |
-| Danish (`da`), German (`de`), Norwegian Bokmål (`nb`), Swedish (`sv`), Turkish (`tr`) | 32 | 117 |
+| Chinese, Simplified (`zh-Hans`) | 55 | 147 |
+| Japanese (`ja`) | 49 | 147 |
+| Danish (`da`), German (`de`), Norwegian Bokmål (`nb`), Swedish (`sv`), Turkish (`tr`) | 39 | 147 |
 
 Run `./tools/Export-Strings.ps1` for the current figures.
 

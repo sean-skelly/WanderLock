@@ -36,6 +36,10 @@
     <value>蓝牙已关闭。要使 BLE Unlock Win 正常工作，请将其打开。</value>
     <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
   </data>
+  <data name="cancel" xml:space="preserve">
+    <value>取消</value>
+    <comment>en: Cancel</comment>
+  </data>
   <data name="check_for_updates" xml:space="preserve">
     <value>检查更新…</value>
     <comment>en: Check for Updates…</comment>
@@ -67,6 +71,10 @@
   <data name="download_update" xml:space="preserve">
     <value>下载更新</value>
     <comment>en: Download</comment>
+  </data>
+  <data name="enter_password" xml:space="preserve">
+    <value>输入密码以解锁电脑。</value>
+    <comment>en: Enter password to unlock the lock screen.</comment>
   </data>
   <data name="farther" xml:space="preserve">
     <value>⬇远离</value>
@@ -144,6 +152,10 @@
     <value>配对以稳定追踪随机地址 →</value>
     <comment>en: Pair to stabilize random address tracking →</comment>
   </data>
+  <data name="password_not_set" xml:space="preserve">
+    <value>密码未设置。</value>
+    <comment>en: Password is not set.</comment>
+  </data>
   <data name="quit" xml:space="preserve">
     <value>退出 BLE Unlock Win</value>
     <comment>en: Quit BLE Unlock Win</comment>
@@ -159,6 +171,10 @@
   <data name="seconds" xml:space="preserve">
     <value>秒钟</value>
     <comment>en: seconds</comment>
+  </data>
+  <data name="set_password" xml:space="preserve">
+    <value>设置密码…</value>
+    <comment>en: Set Password…</comment>
   </data>
   <data name="sleep_display" xml:space="preserve">
     <value>锁定时关闭屏幕</value>
@@ -203,5 +219,17 @@
   <data name="visit_homepage" xml:space="preserve">
     <value>访问主页</value>
     <comment>en: Visit Homepage</comment>
+  </data>
+  <data name="wake_on_proximity" xml:space="preserve">
+    <value>靠近唤醒</value>
+    <comment>en: Wake on Proximity</comment>
+  </data>
+  <data name="wake_settings" xml:space="preserve">
+    <value>唤醒设置</value>
+    <comment>en: Wake Settings</comment>
+  </data>
+  <data name="wake_without_unlocking" xml:space="preserve">
+    <value>唤醒时不需解锁</value>
+    <comment>en: Wake without Unlocking</comment>
   </data>
 </root>

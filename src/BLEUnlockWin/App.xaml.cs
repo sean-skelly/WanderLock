@@ -1,4 +1,6 @@
 ﻿using BLEUnlockWin.Model.Services;
+using BLEUnlockWin.Model.Proximity;
+using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
 using Microsoft.Extensions.DependencyInjection;
 using System.Windows;
@@ -30,6 +32,17 @@ public partial class App : Application
         System.Windows.Forms.Application.EnableVisualStyles();
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
+        // The elevated copy started by Install / Remove Unlock Support: do that, report it, and exit.
+        var exitCode = UnlockSupportCommand.Run(e.Args, UnlockSupportInstaller.ForThisComputer(), new ResourceStrings(),
+            (text, isError) => MessageBox.Show(text, "BLE Unlock Win", MessageBoxButton.OK,
+                isError ? MessageBoxImage.Error : MessageBoxImage.Information),
+            BundledUnlockSupport.Open, BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null);
+        if (exitCode is { } code)
+        {
+            Shutdown(code);
+            return;
+        }
+
         _singleInstance = new Mutex(initiallyOwned: true, SingleInstanceName, out var isFirstInstance);
         if (!isFirstInstance)
         {
@@ -41,7 +54,9 @@ public partial class App : Application
             return;
         }
 
-        _services = DependencyInjection.ConfigureServices(simulateBluetooth: e.Args.Contains("--simulate"));
+        var options = StartupOptions.Parse(e.Args);
+        _services = DependencyInjection.ConfigureServices(simulateBluetooth: options.SimulateBluetooth,
+            liveLocking: options.LiveLocking);
         var strings = _services.GetRequiredService<IStrings>();
         TExtension.Strings = strings; // for the Status Window XAML
         // First: registers the saved monitored and paired devices with Bluetooth.
@@ -52,6 +67,11 @@ public partial class App : Application
 
         if (_services.GetRequiredService<BleService>().GetMonitoredUuids().Count == 0)
             tray.ShowHint(strings.T("running_hint_title"), strings.T("running_hint_text"));
+
+        // macOS: ask for the password at launch when unlocking would need it and none is stored.
+        if (SetPasswordViewModel.ShouldAskAtLaunch(_services.GetRequiredService<SettingsService>().Settings,
+                _services.GetRequiredService<IPasswordStore>(), _services.GetRequiredService<IUnlockRequester>().IsAvailable))
+            _services.GetRequiredService<ITrayHost>().ShowSetPassword();
     }
 
     /// <summary>
@@ -75,6 +95,7 @@ public partial class App : Application
         services.GetRequiredService<LockNotifier>();
         services.GetRequiredService<MediaPauser>();
         services.GetRequiredService<EventScript>();
+        var unlocker = services.GetRequiredService<ProximityUnlocker>();
         host.Start();
         // Startup check now, then two seconds after each unlock (does nothing while update checks are off).
         _ = services.GetRequiredService<AutomaticUpdateChecks>().StartAsync();
@@ -83,6 +104,7 @@ public partial class App : Application
         _automationTimer.Tick += (_, _) =>
         {
             host.Tick();
+            unlocker.Tick();
             status.Refresh();
             tray.Refresh();
         };
