@@ -4,6 +4,7 @@ using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.ViewModel;
@@ -25,23 +26,9 @@ public class AutomationViewModelTests
         _monitor = new ProximityMonitor(() => _now, new Settings());
     }
 
-    private sealed class FixedIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
-    private sealed class RealLookingWorkstation : IWorkstation
-    {
-        public bool IsLocked => false;
-        public void Lock() { }
-        public void StartScreensaver() { }
-        public void TurnOffDisplay() { }
-        public void WakeDisplay() { }
-    }
-
     private (AutomationViewModel ViewModel, ProximityAutomationEngine Engine) Create(IWorkstation workstation, Settings? settings = null)
     {
-        var engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), workstation, settings ?? new Settings());
+        var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings ?? new Settings());
         if (settings != null)
             _monitor.Configure(settings);
         return (new AutomationViewModel(_monitor, engine, workstation, _devices, () => _wallClock), engine);
@@ -69,7 +56,7 @@ public class AutomationViewModelTests
     [Fact]
     public void ModeText_SaysActive_WithRealWorkstation()
     {
-        var (vm, _) = Create(new RealLookingWorkstation());
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
 
         Assert.False(vm.IsDryRun);
         Assert.Equal("Active", vm.ModeText);
@@ -144,7 +131,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_DescribesRealLock_AndUnknownDevice()
     {
-        var (vm, _) = Create(new RealLookingWorkstation());
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
 
         _now += TimeSpan.FromSeconds(60);
@@ -171,7 +158,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_DescribesReturnAfterLock()
     {
-        var (vm, _) = Create(new RealLookingWorkstation());
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -195,7 +182,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastLockText_HasTheTimeAndReason_AndSurvivesTheReturn()
     {
-        var (vm, _) = Create(new RealLookingWorkstation());
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -224,7 +211,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastLockText_FromAnEarlierDay_IncludesTheDate()
     {
-        var (vm, _) = Create(new RealLookingWorkstation());
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
         var lockedAt = _wallClock;
 
@@ -253,7 +240,7 @@ public class AutomationViewModelTests
     public void Constructor_RejectsNullArguments()
     {
         var workstation = new DryRunWorkstation();
-        var engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), workstation, new Settings());
+        var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, new Settings());
 
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(null!, engine, workstation, _devices));
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(_monitor, null!, workstation, _devices));

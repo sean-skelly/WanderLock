@@ -1,6 +1,7 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.Model.Services;
@@ -15,10 +16,11 @@ public class MediaPauserTests
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeMedia _media = new();
-    private readonly FakeSessionEvents _session = new();
+    private readonly Mock<ISessionEvents> _session = new();
     private readonly Settings _settings = new() { DelayToLock = 2000, PauseMediaWhileLocked = true };
     private readonly ProximityMonitor _monitor;
     private ProximityAutomationEngine _engine = null!;
+    private ManualLock _manualLock = null!;
 
     public MediaPauserTests()
     {
@@ -50,30 +52,11 @@ public class MediaPauserTests
         }
     }
 
-    private sealed class FakeSessionEvents : ISessionEvents
-    {
-        public event EventHandler? Unlocked;
-        public void RaiseUnlocked() => Unlocked?.Invoke(this, EventArgs.Empty);
-    }
-
-    private sealed class NoWorkstation : IWorkstation
-    {
-        public bool IsLocked => false;
-        public void Lock() { }
-        public void StartScreensaver() { }
-        public void TurnOffDisplay() { }
-        public void WakeDisplay() { }
-    }
-
-    private sealed class LongIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
     private MediaPauser Create(bool isDryRun = false)
     {
-        _engine = new ProximityAutomationEngine(_monitor, new LongIdle(), new NoWorkstation(), _settings);
-        return new MediaPauser(_engine, _session, _media, () => _settings, isDryRun);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings);
+        _manualLock = new ManualLock(Mock.Of<IWorkstation>(), () => _settings);
+        return new MediaPauser(_engine, _manualLock, _session.Object, _media, () => _settings);
     }
 
     private void Samples(int rssi, int from, int to)
@@ -93,7 +76,7 @@ public class MediaPauserTests
         Samples(-90, 0, 10);
         Assert.Empty(_media.Playing);
 
-        _session.RaiseUnlocked();
+        _session.Raise(s => s.Unlocked += null, EventArgs.Empty);
         Assert.Equal(["Edge", "Spotify"], _media.Resumed);
     }
 
@@ -103,8 +86,8 @@ public class MediaPauserTests
         using var pauser = Create();
         Samples(-90, 0, 10);
 
-        _session.RaiseUnlocked();
-        _session.RaiseUnlocked();
+        _session.Raise(s => s.Unlocked += null, EventArgs.Empty);
+        _session.Raise(s => s.Unlocked += null, EventArgs.Empty);
 
         Assert.Equal(2, _media.Resumed.Count);
     }
@@ -114,7 +97,7 @@ public class MediaPauserTests
     {
         using var pauser = Create();
 
-        _session.RaiseUnlocked();
+        _session.Raise(s => s.Unlocked += null, EventArgs.Empty);
 
         Assert.Empty(_media.Resumed);
     }
@@ -145,7 +128,7 @@ public class MediaPauserTests
     {
         using var pauser = Create();
 
-        pauser.PauseForLock();
+        _manualLock.LockNow();
 
         Assert.Empty(_media.Playing);
     }
@@ -170,7 +153,7 @@ public class MediaPauserTests
         using var pauser = Create();
 
         Samples(-90, 0, 10);
-        _session.RaiseUnlocked();
+        _session.Raise(s => s.Unlocked += null, EventArgs.Empty);
 
         Assert.Empty(_media.Resumed);
     }

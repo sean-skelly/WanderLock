@@ -4,8 +4,8 @@ using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
+using Moq;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.ViewModel;
 
@@ -18,7 +18,7 @@ public class TrayMenuViewModelTests : IDisposable
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
     private readonly FakeLaunchAtLogin _launch = new();
-    private readonly FakeTrayHost _host = new();
+    private readonly Mock<ITrayHost> _host = new();
     private BleService _ble = null!;
     private SettingsService _settings = null!;
     private DeviceViewModel _devices = null!;
@@ -26,50 +26,40 @@ public class TrayMenuViewModelTests : IDisposable
     private ProximityAutomationEngine _engine = null!;
     private AutomationViewModel _automation = null!;
     private TrayMenuViewModel _tray = null!;
+    private SettingsBinding? _binding;
 
     public TrayMenuViewModelTests() => Create(new BleService(TimeSpan.Zero));
 
     private void Create(BleService ble)
     {
         _ble = ble;
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), _ble);
+        _ble.StartWatching(); // as in the app: the host starts scanning at launch
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
         // The simulated tag (-81 dBm) is weaker than the macOS default minimum of -70 dBm; most tests need it listed.
         _settings.Settings.MinimumRssi = null;
         _devices = new DeviceViewModel(_ble, _settings);
         _monitor = new ProximityMonitor(() => _now, _settings.Settings);
         var workstation = new DryRunWorkstation();
-        _engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), workstation, _settings.Settings);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, _settings.Settings);
         _automation = new AutomationViewModel(_monitor, _engine, workstation, _devices, () => _wallClock);
-        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _engine, _automation, _launch, _host);
+        _binding?.Dispose();
+        _binding = new SettingsBinding(_settings, _ble, _engine); // as in the app: changes reach the engine
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object);
     }
 
     public void Dispose()
     {
+        _binding?.Dispose();
         _devices.Dispose();
         _settings.Dispose();
         if (Directory.Exists(_dir))
             Directory.Delete(_dir, recursive: true);
     }
 
-    private sealed class FixedIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
     private sealed class FakeLaunchAtLogin : ILaunchAtLogin
     {
         public bool IsEnabled { get; private set; }
         public void SetEnabled(bool enabled) => IsEnabled = enabled;
-    }
-
-    private sealed class FakeTrayHost : ITrayHost
-    {
-        public readonly List<string> Calls = new();
-        public void ShowStatusWindow() => Calls.Add("status");
-        public void LockScreenNow() => Calls.Add("lock");
-        public void ShowAbout() => Calls.Add("about");
-        public void Quit() => Calls.Add("quit");
-        public void OpenBluetoothSettings() => Calls.Add("bluetooth-settings");
     }
 
     private Guid SimulatedPhone => _ble.CreateDeviceGuid("00:11:22:33:44:55");
@@ -95,11 +85,12 @@ public class TrayMenuViewModelTests : IDisposable
     private void RunSeconds(int seconds)
     {
         _monitor.SetMonitoredDevices(_ble.GetMonitoredUuids());
+        _ble.StartWatching();
         _ble.RssiSampleReceived += Forward;
         for (var i = 0; i < seconds; i++)
         {
             _now += TimeSpan.FromSeconds(1);
-            _ble.EmitSimulatedSamples();
+            _ble.Tick();
             _engine.Tick();
         }
         _ble.RssiSampleReceived -= Forward;
@@ -148,7 +139,9 @@ public class TrayMenuViewModelTests : IDisposable
         Menu("About BLE Unlock Win").Invoke();
         Menu("Quit").Invoke();
 
-        Assert.Equal(["lock", "status", "about", "quit"], _host.Calls);
+        Assert.Equal(
+            [nameof(ITrayHost.LockScreenNow), nameof(ITrayHost.ShowStatusWindow), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
+            _host.Invocations.Select(i => i.Method.Name));
     }
 
     // ----- Keys for live updates -----
@@ -321,7 +314,7 @@ public class TrayMenuViewModelTests : IDisposable
         Assert.True(children[1].IsSeparator);
 
         children[0].Invoke();
-        Assert.Equal(["bluetooth-settings"], _host.Calls);
+        _host.Verify(h => h.OpenBluetoothSettings(), Times.Once());
     }
 
     [Fact]
@@ -691,8 +684,8 @@ public class TrayMenuViewModelTests : IDisposable
     public void Constructor_RejectsNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _engine, _automation, _launch, _host));
+            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _automation, _launch, _host.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _engine, _automation, _launch, null!));
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, null!));
     }
 }

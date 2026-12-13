@@ -37,4 +37,10 @@ public interface IAdvertisementSource
     void Start();
 
     void Stop();
+
+    /// <summary>Called about once a second by the app while scanning; only the simulated source uses it.</summary>
+    void Tick() { }
+
+    /// <summary>True for the simulated source (--simulate).</summary>
+    bool IsSimulated => false;
 }

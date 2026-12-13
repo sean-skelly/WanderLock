@@ -2,7 +2,6 @@ using System.IO;
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
-using BLEUnlockWin.Platform;
 
 namespace BLEUnlockWin.ViewModel;
 
@@ -103,24 +102,22 @@ public sealed class TrayMenuViewModel
     private const string DoNotLockToolTip =
         "Missing advertisements only update device status. Sustained weak signals can still trigger distance-based locking.";
 
-    private readonly BleService _ble;
+    private readonly IBleService _ble;
     private readonly DeviceViewModel _devices;
-    private readonly SettingsService _settings;
+    private readonly ISettingsService _settings;
     private readonly ProximityMonitor _monitor;
-    private readonly ProximityAutomationEngine _engine;
     private readonly AutomationViewModel _automation;
     private readonly ILaunchAtLogin _launchAtLogin;
     private readonly ITrayHost _host;
     private string? _saveError;
 
-    public TrayMenuViewModel(BleService ble, DeviceViewModel devices, SettingsService settings, ProximityMonitor monitor,
-        ProximityAutomationEngine engine, AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host)
+    public TrayMenuViewModel(IBleService ble, DeviceViewModel devices, ISettingsService settings, ProximityMonitor monitor,
+        AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host)
     {
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
         _devices = devices ?? throw new ArgumentNullException(nameof(devices));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
-        _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _automation = automation ?? throw new ArgumentNullException(nameof(automation));
         _launchAtLogin = launchAtLogin ?? throw new ArgumentNullException(nameof(launchAtLogin));
         _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -374,20 +371,14 @@ public sealed class TrayMenuViewModel
     private void SetMonitoring(Guid id, bool monitor) => _saveError = _devices.SetMonitoring(id, monitor);
 
     /// <summary>
-    /// Apply a settings change to the saved settings and the running engine. The menu only offers valid
-    /// combinations, so validation failing here is a bug.
+    /// Change a setting; <see cref="SettingsBinding"/> applies it to the running services. The menu only offers
+    /// valid combinations, so validation failing here is a bug.
     /// </summary>
     private void Change(Action<Settings> change)
     {
-        var updated = _settings.Settings.Clone();
-        change(updated);
-        updated.Validate();
-
-        _settings.UpdateSettings(updated);
-        _engine.Configure(_settings.Settings);
         try
         {
-            _settings.SaveSettings();
+            _settings.Change(change);
             _saveError = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

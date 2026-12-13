@@ -1,6 +1,7 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Platform;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.Model.Proximity;
@@ -11,16 +12,6 @@ namespace BLEUnlockWin.Tests.Model.Proximity;
 /// </summary>
 public class LockScreenTests
 {
-    private sealed class RecordingWorkstation : IWorkstation
-    {
-        public readonly List<string> Actions = new();
-        public bool IsLocked => false;
-        public void Lock() => Actions.Add("lock");
-        public void StartScreensaver() => Actions.Add("screensaver");
-        public void TurnOffDisplay() => Actions.Add("off");
-        public void WakeDisplay() => Actions.Add("wake");
-    }
-
     private readonly RecordingWorkstation _workstation = new();
 
     [Fact]
@@ -66,7 +57,7 @@ public class LockScreenTests
         var now = TimeSpan.FromSeconds(1000);
         var settings = new Settings { DelayToLock = 2000, TurnOffScreenOnLock = true };
         var monitor = new ProximityMonitor(() => now, settings);
-        using var engine = new ProximityAutomationEngine(monitor, new LongIdle(), _workstation, settings);
+        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 
@@ -85,7 +76,7 @@ public class LockScreenTests
         var now = TimeSpan.FromSeconds(1000);
         var settings = new Settings { DelayToLock = 2000 };
         var monitor = new ProximityMonitor(() => now, settings);
-        using var engine = new ProximityAutomationEngine(monitor, new LongIdle(), _workstation, settings);
+        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
         engine.Configure(new Settings { DelayToLock = 2000, UseScreensaverToLock = true });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
@@ -99,8 +90,27 @@ public class LockScreenTests
         Assert.Equal(["screensaver"], _workstation.Actions);
     }
 
-    private sealed class LongIdle : IIdleTimeSource
+    // ----- Lock Screen Now (macOS AppDelegate.lockNow) -----
+
+    [Fact]
+    public void ManualLock_LocksWithTheCurrentOptions_AndRaisesLocked()
     {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
+        var settings = new Settings();
+        var manual = new ManualLock(_workstation, () => settings);
+        var raised = 0;
+        manual.Locked += (_, _) => raised++;
+        settings = new Settings { TurnOffScreenOnLock = true }; // read when locking, not when created
+
+        manual.LockNow();
+
+        Assert.Equal(["lock", "off"], _workstation.Actions);
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void OnlyTheDryRunWorkstation_IsSimulated()
+    {
+        Assert.True(new DryRunWorkstation().IsSimulated);
+        Assert.False(((IWorkstation)_workstation).IsSimulated);
     }
 }

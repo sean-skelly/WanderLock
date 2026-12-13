@@ -90,12 +90,8 @@ Device IDs are a `Guid` derived from a SHA-256 hash of the Bluetooth address, so
 Tracked in PLAN §2 (open items):
 
 - **K2:** fixed for paired devices (saved with the settings); other fixed-address devices don't need it.
-- **K3:** `Mock<BleService>` tests don't actually mock (no virtual members).
-- **K4:** fire-and-forget saves in `SettingsViewModel`.
-- **K5:** `EventManager.Unsubscribe<T>()` removes all handlers. `EventManager` isn't used by the app yet.
-- `NotificationService` is an unused stub; notifications are Windows toasts (`LockNotifier`, `WindowsToastNotifier`).
 
-Test coverage was last measured before Phase 6 (76.9% line, 67.1% branch) and should be re-measured.
+Test coverage: 81.2% line (measured 2026-12-12 with 414 tests). The rest is mostly the WPF shell and Windows-only code, checked by running the app.
 
 ---
 

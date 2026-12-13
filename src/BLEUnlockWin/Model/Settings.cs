@@ -130,21 +130,6 @@ public class Settings
     public bool AutoCheckUpdates { get; set; } = true;
 
     /// <summary>
-    /// Legacy protocol mode (for backwards compatibility)
-    /// </summary>
-    public bool UseLegacyProtocol { get; set; } = false;
-
-    /// <summary>
-    /// Selected operation mode
-    /// </summary>
-    public string SelectedMode { get; set; } = "Default";
-
-    /// <summary>
-    /// Whether to enable auto-connect
-    /// </summary>
-    public bool AutoConnectEnabled { get; set; } = true;
-
-    /// <summary>
     /// Set of monitored UUIDs for the device
     /// </summary>
     public HashSet<Guid> MonitoringUuids { get; set; } = new();

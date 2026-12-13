@@ -46,6 +46,12 @@ public interface IWorkstation
 
     /// <summary>Turn the display back on.</summary>
     void WakeDisplay();
+
+    /// <summary>
+    /// True when actions are only reported, not taken (the dry run). Lock events carry it, so nothing reacts to a
+    /// lock that didn't happen.
+    /// </summary>
+    bool IsSimulated => false;
 }
 
 /// <summary>
@@ -70,5 +76,33 @@ public static class LockScreen
         workstation.Lock();
         if (settings.TurnOffScreenOnLock)
             workstation.TurnOffDisplay();
+    }
+}
+
+/// <summary>
+/// Lock Screen Now (the macOS AppDelegate's lockNow): locks with the current lock options, even during the dry
+/// run, then raises <see cref="Locked"/> so media can be paused (and, with real unlock, the engine can wait for
+/// the device to go away before unlocking again).
+/// </summary>
+public sealed class ManualLock
+{
+    private readonly IWorkstation _workstation;
+    private readonly Func<Settings> _settings;
+
+    /// <param name="workstation">The real workstation: the user asked for this lock.</param>
+    /// <param name="settings">The current settings, read at each lock.</param>
+    public ManualLock(IWorkstation workstation, Func<Settings> settings)
+    {
+        _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
+        _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    }
+
+    /// <summary>Raised after each <see cref="LockNow"/>.</summary>
+    public event EventHandler? Locked;
+
+    public void LockNow()
+    {
+        LockScreen.Perform(_workstation, _settings());
+        Locked?.Invoke(this, EventArgs.Empty);
     }
 }

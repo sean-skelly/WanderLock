@@ -3,7 +3,6 @@ using BLEUnlockWin.Model.Bluetooth;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model.Services;
 
@@ -25,16 +24,6 @@ public class PairedDeviceStoreTests : IDisposable
             Directory.Delete(_dir, recursive: true);
     }
 
-    /// <summary>Reversible but not the identity, so a test can see that only protected bytes are stored.</summary>
-    private sealed class XorProtector : ISecretProtector
-    {
-        public bool Fail;
-        public byte[] Protect(byte[] data) => data.Select(b => (byte)(b ^ 0xA5)).ToArray();
-        public byte[] Unprotect(byte[] data) => Fail
-            ? throw new CryptographicException("cannot decrypt")
-            : data.Select(b => (byte)(b ^ 0xA5)).ToArray();
-    }
-
     private (SettingsService Settings, BleService Ble, FakeAdvertisementSource Source, List<RssiSample> Samples) Open(
         ISecretProtector? protector = null)
     {
@@ -43,7 +32,9 @@ public class PairedDeviceStoreTests : IDisposable
         var samples = new List<RssiSample>();
         ble.RssiSampleReceived += (_, s) => samples.Add(s);
         ble.StartWatching();
-        return (new SettingsService(SettingsPath, ble, protector ?? new XorProtector()), ble, source, samples);
+        var settings = new SettingsService(SettingsPath, protector ?? new XorProtector());
+        _ = new SettingsBinding(settings, ble); // registers saved paired devices now and added ones later
+        return (settings, ble, source, samples);
     }
 
     [Fact]
@@ -128,7 +119,7 @@ public class PairedDeviceStoreTests : IDisposable
         source.Advertise(address, -60);
 
         Assert.Empty(settings.Settings.PairedDevices);
-        Assert.Equal(ble.CreateDeviceGuid(BleService.FormatAddress(address)), Assert.Single(samples).Device);
+        Assert.Equal(ble.CreateDeviceGuid(DeviceIdentity.FormatAddress(address)), Assert.Single(samples).Device);
         settings.Dispose();
     }
 

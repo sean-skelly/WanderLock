@@ -2,8 +2,8 @@ using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
+using Moq;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model;
 
@@ -38,42 +38,15 @@ public class TraySupportTests
         Assert.Single(original.MonitoringUuids);
     }
 
-    [Fact]
-    public void UpdateSettings_CopiesLockAndUnlockEnabled()
-    {
-        var path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
-        using var service = new SettingsService(path, new BleService(TimeSpan.Zero));
-
-        service.UpdateSettings(new Settings { LockEnabled = false, UnlockEnabled = false });
-
-        Assert.False(service.Settings.LockEnabled);
-        Assert.False(service.Settings.UnlockEnabled);
-    }
-
     // ----- Engine -----
 
-    private sealed class FakeWorkstation : IWorkstation
-    {
-        public readonly List<string> Actions = new();
-        public bool IsLocked => false;
-        public void Lock() => Actions.Add("lock");
-        public void StartScreensaver() => Actions.Add("screensaver");
-        public void TurnOffDisplay() => Actions.Add("off");
-        public void WakeDisplay() => Actions.Add("wake");
-    }
-
-    private sealed class FixedIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
-    private static (ProximityMonitor Monitor, ProximityAutomationEngine Engine, FakeWorkstation Workstation, Func<TimeSpan> Advance)
+    private static (ProximityMonitor Monitor, ProximityAutomationEngine Engine, RecordingWorkstation Workstation, Func<TimeSpan> Advance)
         CreateEngine(Settings settings)
     {
         var now = TimeSpan.FromSeconds(1000);
         var monitor = new ProximityMonitor(() => now, settings);
-        var workstation = new FakeWorkstation();
-        var engine = new ProximityAutomationEngine(monitor, new FixedIdle(), workstation, settings);
+        var workstation = new RecordingWorkstation();
+        var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings);
         return (monitor, engine, workstation, () => now += TimeSpan.FromSeconds(1));
     }
 
@@ -135,6 +108,7 @@ public class TraySupportTests
     public void GetNearbyDevices_Simulated_ReturnsTheThreeDevicesStrongestFirst()
     {
         var ble = new BleService(TimeSpan.Zero);
+        ble.StartWatching();
         ble.AddMonitoredDevice(ble.CreateDeviceGuid("12:34:56:78:9A:BC"));
 
         var devices = ble.GetNearbyDevices();
@@ -177,6 +151,7 @@ public class TraySupportTests
     public void GetDeviceName_Simulated()
     {
         var ble = new BleService(TimeSpan.Zero);
+        ble.StartWatching();
 
         Assert.Equal("Simulated Watch", ble.GetDeviceName(ble.CreateDeviceGuid("AA:BB:CC:DD:EE:FF")));
     }
@@ -186,7 +161,8 @@ public class TraySupportTests
     [Fact]
     public void RegistryLaunchAtLogin_WritesAndRemovesTheRunValue()
     {
-        var keyPath = $@"Software\BLEUnlockWin.Tests\{Guid.NewGuid():N}\Run";
+        var root = $@"Software\BLEUnlockWin.Tests\{Guid.NewGuid():N}";
+        var keyPath = $@"{root}\Run";
         try
         {
             var launch = new RegistryLaunchAtLogin(@"""C:\Apps\BLEUnlockWin.exe""", keyPath, "BLEUnlockWin");
@@ -203,7 +179,8 @@ public class TraySupportTests
         }
         finally
         {
-            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(@"Software\BLEUnlockWin.Tests", throwOnMissingSubKey: false);
+            // Only this test's key: other registry tests run in parallel under the same parent.
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
         }
     }
 

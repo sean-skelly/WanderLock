@@ -13,7 +13,7 @@ namespace BLEUnlockWin.Model.Services;
 /// </remarks>
 public sealed class ProximityAutomationHost : IDisposable
 {
-    private readonly BleService _ble;
+    private readonly IBleService _ble;
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
     private readonly ISystemPowerEvents? _power;
@@ -22,7 +22,7 @@ public sealed class ProximityAutomationHost : IDisposable
     private bool _suspended;
 
     /// <param name="power">System sleep/wake notifications; monitoring is suspended while asleep.</param>
-    public ProximityAutomationHost(BleService ble, ProximityMonitor monitor, ProximityAutomationEngine engine,
+    public ProximityAutomationHost(IBleService ble, ProximityMonitor monitor, ProximityAutomationEngine engine,
         ISystemPowerEvents? power = null)
     {
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
@@ -62,8 +62,7 @@ public sealed class ProximityAutomationHost : IDisposable
         if (!_started)
             return;
 
-        _ble.EnsureWatching();
-        _ble.EmitSimulatedSamples();
+        _ble.Tick();
         _engine.Tick();
     }
 

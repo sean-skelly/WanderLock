@@ -1,6 +1,6 @@
 # Testing Instructions - xUnit v3 MTP with .NET 11
 
-This guide covers testing and code coverage setup, execution, and artifact management for BLEUnlockWin using Microsoft Testing Platform (MTP) on .NET 11.
+This guide covers testing and code coverage setup, execution, and artifact management for BLEUnlockWin using Microsoft Testing Platform (MTP) on .NET 11. For how the tests are designed (real logic, Moq, shared fakes), see [`ARCHITECTURE.md`](./ARCHITECTURE.md) § Testing.
 
 ---
 
@@ -43,17 +43,22 @@ dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
 
 **Expected output:**
 ```
-Running tests from .../BLEUnlockWin.Tests.dll (net11.0|x64)
-C:\...\BLEUnlockWin.Tests.dll (net11.0|x64) passed (~3s)
-
 Test run summary: Passed!
-  total: 118
+  total: 414
   failed: 0
-  succeeded: 118
+  succeeded: 414
   skipped: 0
 ```
 
-All tests are expected to pass. This command does not create artifact files.
+All tests are expected to pass (about 5 seconds). This command does not create artifact files.
+
+### Run One Test Class
+
+After a build, the test assembly can be run directly with an xUnit filter:
+
+```bash
+dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll -class "BLEUnlockWin.Tests.Model.Proximity.ProximityMonitorTests"
+```
 
 ### XML Format (Human-Readable)
 
@@ -64,7 +69,7 @@ dotnet test --coverage --coverage-output-format cobertura
 ```
 
 **Output:**
-- **Location:** `TestResults/<uuid>.cobertura.xml`
+- **Location:** `TestResults/<uuid>.cobertura.xml` under the folder the command runs from
 - **Format:** Human-readable Cobertura XML
 - **Includes:** Line and branch coverage per class/method
 
@@ -78,95 +83,59 @@ dotnet test --coverage --coverage-output-format cobertura
 
 ### Troubleshooting: Smart App Control
 
-If Windows Smart App Control is on, it can occasionally block the test host from loading a freshly built, unsigned `BLEUnlockWin.dll` and show a Windows Defender signing warning. The block is logged in **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational** (events 3033/3077). Re-running usually succeeds once Defender has checked the new file.
+If Windows Smart App Control is on, it can block a freshly built, unsigned file. The block is logged in **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational** (events 3033/3077).
+
+- **`dotnet test` reports "total: 0"** with "an Application Control policy has blocked this file": the new test runner `.exe` was blocked. Run the same build through the `dotnet` host instead: `dotnet exec <path>\BLEUnlockWin.Tests.dll`.
+- **`BLEUnlockWin.dll` itself is blocked** (tests fail to load it, or the app exits at startup): rebuilding the same source produces the identical file, which stays blocked. Any source change, even a comment, gives a new file that usually loads.
 
 ---
 
 ## Viewing Coverage
 
-### Option 1: ReportGenerator (Recommended)
+### Option 1: ReportGenerator
 
-Convert binary `.coverage` to readable formats:
+Convert binary `.coverage` to readable formats (a global tool; install it only if you want HTML reports):
 
 ```bash
-# Install the tool
 dotnet tool install -g dotnet-reportgenerator-globaltool
 
-# Convert binary .coverage to Cobertura XML  
 reportgenerator -reports:"src/BLEUnlockWin.Tests/TestResults/*.coverage" `
                  -targetdir:coverage-report `
                  -format:cobertura
 
-# View HTML report
 start coverage-report\index.html
 ```
 
-### Option 2: PowerShell Script (Quick Check)
+### Option 2: PowerShell (Quick Check)
 
 ```powershell
-# Quick line coverage summary from XML
+# Overall line coverage from the latest XML report
 Get-Content TestResults\*.cobertura.xml | Select-String "line-rate"
 ```
 
-Note that Cobertura lists compiler-generated classes (lambdas, async state machines) separately, so one source file can appear on several `<class>` rows. Combine them per file to get per-file coverage.
+Cobertura lists compiler-generated classes (lambdas, async state machines) separately, so one source file can appear on several `<class>` rows. Combine them per file to get per-file coverage.
 
 ---
 
-## Coverage Limitations ⚠️ WPF Architecture Constraint
+## Coverage (2026-12-12, 414 tests)
 
-### Why Overall Coverage is ~77% (Not 90%)
+**Overall: 81.2% line coverage.**
 
-#### 1. **WPF STA Thread Model Blocks UI Testing** 🔴
+| Area | Line coverage | Notes |
+|------|---------------|-------|
+| `Model/Bluetooth`, `Model/Proximity` | 95–100% per file | Pure logic with an injected clock |
+| `Model/Services` | 92–100% per file | `BleService`, `SettingsService`, `ProximityAutomationHost`, `SettingsBinding` at 100% |
+| `ViewModel/` | 92–99% per file | |
+| `DependencyInjection.cs` | 95% | |
+| `Platform/` | 0–100% | Registry, DPAPI and dry-run classes 100%; Win32 70%; Bluetooth watcher 86%; toasts 30%; media sessions 0% |
+| WPF shell: `App.xaml.cs`, `TrayIcon.cs`, `MainWindow.xaml.cs`, `AppTrayHost.cs` | 0–15% | Checked by running the app |
 
-- **Problem:** WPF requires Single-Threaded Apartment (STA) threading model
-- **Test Runner:** xUnit MTP runs tests on Multi-Threaded Apartment (MTA) threads
-- **Result:** Constructing a WPF `Window` in a test throws `InvalidOperationException`
+### Why not 90% overall
 
-**Impact on Coverage:**
-| Component | Testable? | Line coverage |
-|-----------|-----------|---------------|
-| `MainWindow.xaml.cs` | ❌ No (STA) | 0% |
-| `App.xaml.cs` | ❌ No (needs a running `Application`) | 0% |
+1. **WPF needs an STA thread.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` or the WinForms tray menu in a test throws. The shell is therefore kept thin: the whole tray menu is built by `TrayMenuViewModel` (97%) and the open menu is updated by `TrayMenuReconciler` (96%); `TrayIcon` only renders them.
+2. **Some Windows calls must not run in tests.** Locking the PC, turning the display off, the real Bluetooth watcher and pausing real media are behind interfaces (`IWorkstation`, `IAdvertisementSource`, `IMediaSessions`) and are checked by hand.
 
-To keep this gap small, both files contain almost no logic: `App` only builds the DI container and shows `MainWindow`, and `MainWindow` only sets its `DataContext` and triggers the first scan. All behavior is in the view models and services. `DependencyInjectionTests.MainWindow_IsRegistered` checks that `MainWindow` is registered without constructing it.
-
-#### 2. **Non-UI Code**
-
-| Component | Line coverage | Notes |
-|-----------|---------------|-------|
-| DependencyInjection.cs | 100% | |
-| NotificationService.cs | 92% | Stub implementation |
-| SettingsService.cs | 88% | |
-| DeviceViewModel.cs | 88% | |
-| SettingsViewModel.cs | 77% | Mostly the untested fire-and-forget wrappers (`Save()`, `ResetToDefaults()`, `SaveSettings()`) |
-| BleService.cs | 76% | |
-| Device.cs | 72% | |
-| EventManager.cs | 69% | |
-| Settings.cs | 50% | `Validate()` untested |
-
----
-
-## Coverage Target Reality Check
-
-| Metric | Target | Actual (2026-12-12) | Notes |
-|--------|--------|---------------------|-------|
-| Overall Line Coverage | 90% | 76.9% | WPF UI files are 0% |
-| Overall Branch Coverage | 90% | 67.1% | |
-| Non-UI code | 90% | 50–100% per file | See the table above |
-
-### Options for the Target
-
-**Option A: Lower the overall target to ~75%**
-- Accepts the WPF STA limitation
-- Focus on non-UI code quality
-
-**Option B: Split Targets**
-- Non-UI code: 90% line
-- WPF UI code: no target (kept thin instead)
-
-**Option C: Create WPF Test Host** (4-6 hours effort)
-- Significant work to create STA-compliant test environment
-- Not recommended unless strict coverage mandates exist
+The working target is **90% or more for each Model and ViewModel file**, and no target for the WPF shell and the Windows calls above.
 
 ---
 
@@ -176,153 +145,62 @@ To keep this gap small, both files contain almost no logic: `App` only builds th
 
 1. **Run tests with coverage:**
    ```bash
-   dotnet test --coverage
+   dotnet test --coverage --coverage-output-format cobertura
    ```
 
-2. **Check coverage** (via ReportGenerator or PowerShell)
+2. **Check coverage** (ReportGenerator or PowerShell above)
 
-3. **Clean up artifacts** once results are saved/viewed:
+3. **Clean up artifacts** once results are saved or viewed (manual only, see AGENTS.md):
    ```powershell
-   # Delete all TestResults files at root level
-   Remove-Item TestResults\* -Recurse -Force
-   
-   # Also clean test project subfolder if it exists
-   Remove-Item src/BLEUnlockWin.Tests/TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
+   Remove-Item TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
+   Remove-Item src\BLEUnlockWin.Tests\TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
    ```
 
-**Note:** 
-- `TestResults/` should be in `.gitignore` (not committed to git)
-- Binary format persists after test run (manual cleanup recommended)
+Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 
 ---
 
-## Expected Test Results
+## Test Layout
 
-### All 118 Tests Pass ✅
-
-| Test file | Covers |
-|-----------|--------|
-| `DependencyInjectionTests.cs` | Container registrations, shared singletons, settings path, `MainWindow` registration |
-| `Model/DeviceTests.cs` | Device identity and MAC handling |
-| `Model/Services/BleServiceTests.cs` | Monitored set, MAC→UUID map, simulated scan (stable IDs, monitored flags, scan never clears monitoring) |
-| `Model/Services/SettingsServiceTests.cs` | Load/save round-trips, corrupt files, monitored-device persistence, shared vs. owned `BleService`, default path |
-| `Model/Services/NotificationServiceTests.cs` | Stub behavior |
-| `ViewModel/DeviceViewModelTests.cs`, `DeviceViewModelIntegrationTests.cs` | Commands, selection, status text |
-| `ViewModel/DeviceViewModelMonitoringTests.cs` | Scan → select → monitor flow, change notifications, persistence via `SettingsService` |
-| `ViewModel/SettingsViewModelTests.cs` | Loading saved values, saving without clobbering other settings, reset, disposal |
-| `EventManagerTests.cs` | Pub/sub behavior |
+| Folder | Covers |
+|--------|--------|
+| `Model/Bluetooth/` | Address formatting and device IDs, resolvable private addresses (Bluetooth Core sample data), naming rules, the simulated source |
+| `Model/Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), the monitor, the engine, lock strategies, suspend during sleep or Bluetooth off |
+| `Model/Services/` | `BleService` (scanning, samples, names, paired identities), settings load/save/change and binding, the automation host, notifier, media pauser, event script |
+| `Model/` | `Device`, `Settings` validation, tray support (Launch at Login, Lock Screen Now) |
+| `Platform/` | Dry-run workstation, Win32 idle time and clock, session events, toast XML and registration |
+| `ViewModel/` | Tray menu (content, actions, live updates), device list, Status Window texts |
+| `DependencyInjectionTests.cs` | Container registrations and shared instances |
+| `TestDoubles.cs` | Shared hand-written fakes: `FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector` |
 
 ### Test Isolation
 
-Tests that touch settings files use a unique folder under `%TEMP%\BLEUnlockWinTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\BLEUnlockWin\settings.json`. Tests that scan use `new BleService(TimeSpan.Zero)` to skip the simulated scan delay.
-
----
-
-## Stub Method Status
-
-| Search Pattern | Results |
-|----------------|---------|
-| `throw new NotImplementedException()` | 0 matches |
-| Placeholder bodies | `SettingsViewModel.OpenDeviceView()`, `NotificationService.RemoveNotification()`, `NotificationService.Dispose()` |
-
-### ⚠️ Simulated vs Real Operations
-
-| Method | Current Behavior | Replaced in |
-|--------|-----------------|-------------|
-| `BleService.ScanForDevices()` | Configurable delay (default 1.5 s), three fixed devices | Phase 5 |
-| `BleService.Unlock(Guid)` | Logs, `Thread.Sleep(500)`, returns true | Phase 6 |
-| `BleService.Lock(Guid)` | Logs, `Thread.Sleep(300)`, returns true | Phase 6 |
-| `NotificationService.ShowAsync()` | Waits 10 ms, shows nothing | Not yet scheduled |
-
----
-
-## Test Coverage Summary (2026-12-12)
-
-```
-===================================
-BLEUnlockWin Code Coverage Report
-===================================
-
-OVERALL METRICS:
-  Line Coverage:    76.9%  (Target: 90%)
-  Branch Coverage:  67.1%  (Target: 90%)
-
-NON-UI CODE (line coverage):
-  DependencyInjection.cs:    100%
-  NotificationService.cs:     92%
-  SettingsService.cs:         88%
-  DeviceViewModel.cs:         88%
-  SettingsViewModel.cs:       77%
-  BleService.cs:              76%
-  Device.cs:                  72%
-  EventManager.cs:            69%
-  Settings.cs:                50%
-
-WPF UI CODE (not unit-testable):
-  App.xaml.cs, MainWindow.xaml.cs: 0%
-
-TOTAL TESTS: 118
-PASSING:     118 ✅
-FAILING:       0
-```
+- Tests that touch settings files use a unique folder under `%TEMP%\BLEUnlockWinTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\BLEUnlockWin\settings.json`.
+- Registry tests use their own key under `HKCU\Software\BLEUnlockWin.Tests\<guid>` and delete only that key.
+- Time is injected (`Func<TimeSpan>`), so no test waits on a real clock.
 
 ---
 
 ## Testing Best Practices
 
-### For Non-UI Code
-
-Write tests that:
-- Test business logic, not UI behavior
-- Use a unique temp settings path per test, never the default path
-- Verify state changes and side effects
+- **Write the test first** (red, then green), per AGENTS.md.
+- **Use real logic** for the model: the proximity classes and `BleService` are deterministic, so tests run them as they are instead of mocking them.
+- **Use Moq for simple doubles:** `Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.Zero)` for stubs, `Verify` or `Invocations` for calls, `Raise` for events.
+- **Write a fake by hand only when it holds state** the test drives or inspects; put it in `TestDoubles.cs` if more than one test class uses it.
+- **Never construct WPF or WinForms UI** in a test; test the view model that feeds it.
 
 **Example:**
 ```csharp
-// Good: tests view model logic with real, isolated services
-var ble = new BleService(TimeSpan.Zero);
-var viewModel = new DeviceViewModel(ble);
-await viewModel.ScanAsync();
-viewModel.Device = viewModel.Devices[0];
-viewModel.ToggleMonitoringCommand.Execute(null);
-Assert.True(ble.IsMonitoring(viewModel.Devices[0].Uuid));
-
-// Bad: constructs a WPF window (fails on MTA test threads)
-var mainWindow = new MainWindow(viewModel);
-```
-
-### For Simulated Operations
-
-Test the simulation's contract (what callers rely on), not its timing:
-
-```csharp
 [Fact]
-public async Task ScanForDevices_ReturnsStableIdsAcrossScans()
+public void Lock_WhenAwayAndIdle_LocksOnce()
 {
-    var ble = new BleService(TimeSpan.Zero);
-
-    var first = await ble.ScanForDevices();
-    var second = await ble.ScanForDevices();
-
-    Assert.Equal(first.Select(d => d.Uuid), second.Select(d => d.Uuid));
+    var workstation = new Mock<IWorkstation>();
+    var idle = Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromMinutes(5));
+    // ... feed weak samples through the monitor, advance the fake clock, tick the engine ...
+    workstation.Verify(w => w.Lock(), Times.Once());
 }
 ```
 
 ---
 
-## Next Steps After Testing
-
-### Phase 5: Hardware Integration Tests
-Once real BLE hardware is available:
-1. Add tests for real discovery and RSSI paths behind an injectable abstraction
-2. Test timeout scenarios (connection timeouts, device busy)
-3. Verify error handling maps to appropriate exceptions
-
-### Phase 6: Automation Engine
-The proximity engine is pure logic over an RSSI sample stream (PLAN §4 "TDD note"), so it can be developed test-first now against simulated samples.
-
----
-
-**Last updated:** 2026-12-12  
-**Phase Status:** Phases 1–4 complete — simulation mode  
-**Coverage Target Note:** Actual figures measured with `--coverage-output-format cobertura`
+**Last updated:** 2026-12-12

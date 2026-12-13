@@ -3,7 +3,8 @@ namespace BLEUnlockWin.Model.Proximity;
 /// <summary>
 /// An automatic lock (or screen blank) that the engine performed.
 /// </summary>
-public sealed record AutomaticLockEventArgs(ProximityLockReason Reason, UnlockStrategy Strategy, Guid? Device, int? Rssi);
+public sealed record AutomaticLockEventArgs(ProximityLockReason Reason, UnlockStrategy Strategy, Guid? Device, int? Rssi,
+    bool IsSimulated = false);
 
 /// <summary>
 /// Acts on <see cref="ProximityMonitor"/> presence changes: locks the PC (or blanks the screen) when the
@@ -160,7 +161,7 @@ public sealed class ProximityAutomationEngine : IDisposable
             LockScreen.Perform(_workstation, _lockOptions);
 
         _actedWith = _strategy;
-        AutomaticallyLocked?.Invoke(this, new AutomaticLockEventArgs(reason, _strategy, device, rssi));
+        AutomaticallyLocked?.Invoke(this, new AutomaticLockEventArgs(reason, _strategy, device, rssi, _workstation.IsSimulated));
     }
 
     private void OnUserReturned(PresenceUpdate update)

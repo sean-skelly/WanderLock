@@ -1,6 +1,7 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.Model.Services;
@@ -12,7 +13,7 @@ namespace BLEUnlockWin.Tests.Model.Services;
 public class EventScriptTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
-    private readonly FakeLauncher _launcher = new();
+    private readonly Mock<IProcessLauncher> _launcher = new();
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly BleService _ble = new(TimeSpan.Zero); // simulated devices
     private readonly Settings _settings = new() { DelayToLock = 2000, SignalTimeout = 30_000 };
@@ -22,6 +23,7 @@ public class EventScriptTests : IDisposable
     public EventScriptTests()
     {
         Directory.CreateDirectory(_dir);
+        _ble.StartWatching(); // the simulated devices are heard once scanning starts, as in the app
         _monitor = new ProximityMonitor(() => _now, _settings);
         _monitor.SetMonitoredDevices([Tag]);
     }
@@ -36,30 +38,10 @@ public class EventScriptTests : IDisposable
 
     private string ScriptPath => Path.Combine(_dir, "event.ps1");
 
-    private sealed class FakeLauncher : IProcessLauncher
-    {
-        public readonly List<(string File, IReadOnlyList<string> Args)> Started = new();
-        public void Start(string fileName, IReadOnlyList<string> arguments) => Started.Add((fileName, arguments));
-    }
-
-    private sealed class NoWorkstation : IWorkstation
-    {
-        public bool IsLocked => false;
-        public void Lock() { }
-        public void StartScreensaver() { }
-        public void TurnOffDisplay() { }
-        public void WakeDisplay() { }
-    }
-
-    private sealed class LongIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
     private EventScript Create(bool isDryRun = false)
     {
-        _engine = new ProximityAutomationEngine(_monitor, new LongIdle(), new NoWorkstation(), _settings);
-        return new EventScript(_engine, _monitor, _ble, _launcher, ScriptPath, isDryRun);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings);
+        return new EventScript(_engine, _monitor, _ble, _launcher.Object, ScriptPath);
     }
 
     private void WalkAway()
@@ -112,10 +94,10 @@ public class EventScriptTests : IDisposable
 
         script.Run("intruded");
 
-        var (file, args) = Assert.Single(_launcher.Started);
-        Assert.Equal("powershell.exe", file);
+        var call = Assert.Single(_launcher.Invocations);
+        Assert.Equal("powershell.exe", call.Arguments[0]);
         Assert.Equal(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-            "-File", ScriptPath, "intruded"], args);
+            "-File", ScriptPath, "intruded"], Assert.IsAssignableFrom<IReadOnlyList<string>>(call.Arguments[1]));
     }
 
     [Fact]
@@ -125,7 +107,7 @@ public class EventScriptTests : IDisposable
 
         script.Run("intruded");
 
-        Assert.Empty(_launcher.Started);
+        Assert.Empty(_launcher.Invocations);
     }
 
     [Fact]
@@ -136,7 +118,7 @@ public class EventScriptTests : IDisposable
 
         WalkAway();
 
-        var args = Assert.Single(_launcher.Started).Args;
+        var args = Assert.IsAssignableFrom<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1]);
         Assert.Equal(["away", "-90", "Simulated Tag", "12:34:56:78:9A:BC", "-90"], args.Skip(8));
     }
 
@@ -148,23 +130,20 @@ public class EventScriptTests : IDisposable
 
         WalkAway();
 
-        Assert.Empty(_launcher.Started);
+        Assert.Empty(_launcher.Invocations);
     }
 
     [Fact]
     public void LauncherFailure_IsSwallowed()
     {
         File.WriteAllText(ScriptPath, "# test");
-        _engine = new ProximityAutomationEngine(_monitor, new LongIdle(), new NoWorkstation(), _settings);
-        using var script = new EventScript(_engine, _monitor, _ble, new ThrowingLauncher(), ScriptPath, isDryRun: false);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), Mock.Of<IWorkstation>(), _settings);
+        var throwing = new Mock<IProcessLauncher>();
+        throwing.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
+            .Throws(new System.ComponentModel.Win32Exception("not found"));
+        using var script = new EventScript(_engine, _monitor, _ble, throwing.Object, ScriptPath);
 
         script.Run("intruded"); // must not throw
-    }
-
-    private sealed class ThrowingLauncher : IProcessLauncher
-    {
-        public void Start(string fileName, IReadOnlyList<string> arguments) =>
-            throw new System.ComponentModel.Win32Exception("not found");
     }
 
     // ----- Device address for $4 -----

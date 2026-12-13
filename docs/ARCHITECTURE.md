@@ -1,552 +1,193 @@
-﻿# Architecture Document - BLEUnlock Windows Port
+﻿# Architecture - BLEUnlock Windows Port
 
-This document outlines the architecture for the Windows port of macOS BLEUnlock, built using .NET 11, WPF, and MVVM pattern.
+How the Windows port of macOS BLEUnlock is put together today. For what is built and what is next, see [`PLAN.md`](./PLAN.md); for parity with the Mac app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
 
-**Platform:** Windows (.NET 11, WPF, WinForms integration)  
-**Pattern:** MVVM (Model-View-ViewModel)  
-**Test Framework:** xUnit v3 MTP with Microsoft Testing Platform  
+**Platform:** .NET 11, Windows (`net11.0-windows10.0.19041.0`), WPF with a WinForms tray icon
+**Pattern:** MVVM, composed with `Microsoft.Extensions.DependencyInjection`
+**Tests:** xUnit v3 on Microsoft Testing Platform, Moq
 
 ---
 
 ## Overview
 
-The application is a system tray app that monitors Bluetooth Low Energy (BLE) devices and triggers unlock/lock actions based on proximity detection. It follows a layered architecture with clear separation of concerns.
+A tray app. It listens to Bluetooth LE advertisements, smooths each monitored device's signal strength, and decides from the Mac app's rules when the user has walked away (lock the PC, or turn the display off) and come back. Everything is driven from the tray menu; an optional Status Window shows live readings.
 
-> **Current vs. target.** This document describes the target architecture. Today the app is a WPF window with simulated BLE. The tray icon, toast notifications, real Bluetooth APIs, EventManager-driven flows and the unlock trigger flow below are **not built yet** (see [`PLAN.md`](./PLAN.md) §5 for phases and [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) for current status). Sections marked **(current)** describe the code as it is.
+Locking is a **dry run** for automatic locks until the lock threshold has been checked with a real phone: the engine is given `DryRunWorkstation`, which reports what it would do. Lock Screen Now always locks for real. Real unlock (a Windows sign-in plug-in) is Phase 11.
 
-### Original macOS BLEUnlock Reference
-- **Source:** `..\BLEUnlockMac\BLEUnlock`
-- **Core Files:**
-  - `BLE.swift` - Complete BLE scanning, GATT operations, RSSI monitoring, MAC correlation
-  - `AppDelegate.swift` - System tray management, device menu with checkbox states, notifications
-  - `LEDeviceInfo.swift` - Device information handling (UUIDs, services)
-  - `checkUpdate.swift` - Update checking logic (not yet ported)
+The macOS source is at `..\BLEUnlockMac\BLEUnlock`, mainly `AppDelegate.swift` (menu, actions, locking) and `BLE.swift` (scanning, devices, presence).
 
 ---
 
-## Layer Architecture
-
-### 1. Models Layer (Data)
-
-Pure data classes with no dependencies or business logic.
-
-| Class | File | Purpose |
-|-------|------|---------|
-| `Device` | `Model/Device.cs` | BLE device model (UUID, name, MAC address, RSSI) |
-| `Settings` | `Model/Settings.cs` | Application configuration |
-
-**Key Features:**
-- Immutable where possible
-- No framework dependencies
-- Pure POCOs for serialization/persistence
-
-### Cross-Cutting: Device Identity Management
-
-The architecture uses **MAC address correlation** to handle UUID rotations:
+## Layers
 
 ```
-macOS Original Flow:
-1. BLE.swift maintains Set<UUID> monitoredUUIDs
-2. On RSSI update, check if MAC correlates to known device
-3. remapMonitoredUUID() handles UUID→newUUID mapping via IOBluetooth lookups
-4. Caches MAC addresses in Settings (deviceMACs: [String: UUID])
-
-Windows Port Flow:
-1. Device.Id (Guid) ↔ macOS uuid: UUID ✅
-2. Device.Address (string) ↔ macAddr: String ✅
-3. BleService._macToUuidMap ↔ deviceMACs dictionary ⚠️ In memory only (not in Settings, not persisted)
-4. IDeviceService.GetUuidFromMac() ↔ remapMonitoredUUID logic ⚠️ Lookup only; no remapping yet
+src/BLEUnlockWin/
+  Model/Bluetooth/   pure Bluetooth logic: addresses, IDs, paired-address resolution, names, simulated devices
+  Model/Proximity/   pure presence logic and the automation engine, plus the PC-side interfaces
+  Model/Services/    services and the interfaces they depend on
+  ViewModel/         tray menu, status window and device list state
+  Platform/          Windows implementations of the interfaces (WinRT, Win32, registry, DPAPI, SMTC, toasts)
+  App, TrayIcon, MainWindow, AppTrayHost, DependencyInjection   the WPF shell and composition root
 ```
+
+**The rule:** `Model` and `ViewModel` never refer to `Platform`. Each interface lives next to the code that uses it, and `DependencyInjection.cs` is the only place that chooses an implementation. This is what lets every class below the shell be tested without Windows doing anything.
+
+### Model/Bluetooth
+
+| Type | Role |
+|---|---|
+| `DeviceIdentity` | Formats and parses addresses; `IdFor(address)` is the stable device ID used for monitoring |
+| `PairedDeviceResolver` | Recognises a paired device by its identity address or a resolvable private address (cached per address) |
+| `ResolvablePrivateAddress` | The Bluetooth Core `ah()` hash (AES-128) behind address resolution |
+| `PairedIdentity` | A paired device: identity address, name, Identity Resolving Key |
+| `DeviceNaming` | macOS naming rules: temporary-looking names, iBeacon labels |
+| `SimulatedAdvertisementSource` | `--simulate`: three fixed devices advertised on start and every tick |
+
+### Model/Proximity
+
+| Type | Role |
+|---|---|
+| `ProximityEvidence`, `AutomaticLockSafety` | Ported line for line from `ProximityEvidence.swift`: median smoothing, stable-close and weak evidence, the lock decision |
+| `ProximityMonitor` | Per-device presence and the any/all rules; raises `PresenceUpdated`. The Mac's timers are deadlines checked by `Tick()` |
+| `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; raises `AutomaticallyLocked` and `UserReturned` |
+| `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents` | What the engine and services need from Windows. `IWorkstation.IsSimulated` marks the dry run |
+| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off); Lock Screen Now |
+
+### Model/Services
+
+| Type | Role |
+|---|---|
+| `BleService` (`IBleService`) | Scanning lifecycle and retries, devices heard recently, the monitored set, the RSSI sample stream |
+| `IAdvertisementSource` | Where advertisements come from: `WinRtAdvertisementSource` or `SimulatedAdvertisementSource` |
+| `SettingsService` (`ISettingsService`) | Loads and saves `Settings`; `Change()` is the only way to change them |
+| `SettingsBinding` | Applies settings to Bluetooth (monitored and paired devices) and the engine, at startup and after each change |
+| `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
+| `LockNotifier` | Lock toast (removed on return) and the Bluetooth-off warning |
+| `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
+| `EventScript` | Runs `%APPDATA%\BLEUnlockWin\event.ps1` on automatic locks |
+
+`LockNotifier`, `MediaPauser` and `EventScript` only listen to the engine's events; adding another reaction to a lock means adding another listener, not changing the engine.
+
+### ViewModel
+
+| Type | Role |
+|---|---|
+| `TrayMenuViewModel` | Builds the whole tray menu (status, devices, every settings submenu) as `TrayMenuItem` trees; the Mac's `constructMenu` |
+| `TrayMenuReconciler` | Updates an open menu in place by item key, so it can refresh every second without closing submenus |
+| `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
+| `AutomationViewModel` | Status texts: mode, presence, smoothed signal, last lock |
+
+### Shell
+
+`App.xaml.cs` starts a single instance, builds the container, and runs a 1-second `DispatcherTimer` on the UI thread. `TrayIcon` shows the WinForms `NotifyIcon` and context menu; `AppTrayHost` performs the menu's window and process actions (Status Window, About, Quit, Bluetooth settings, Lock Screen Now).
 
 ---
 
-### 2. Services Layer (Business Logic)
+## Runtime flow
 
-Business logic wrapped in interfaces for testability and dependency injection.
+### Startup
 
-#### Services (current)
+1. `DependencyInjection.ConfigureServices` registers everything; `--simulate` swaps in `SimulatedAdvertisementSource`.
+2. `SettingsBinding` registers the saved monitored and paired devices with `BleService`.
+3. `TrayIcon` appears; `LockNotifier`, `MediaPauser` and `EventScript` start listening.
+4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
+5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then the Status Window and tray refresh.
 
-| Type | File | Responsibilities |
-|------|------|------------------|
-| `IDeviceService` / `BleService` | `Model/Services/IDeviceService.cs`, `BleService.cs` | Scanning (simulated), the monitored-device set, MAC→UUID map; unlock/lock stubs |
-| `INotificationService` / `NotificationService` | `Model/Services/INotificationService.cs`, `NotificationService.cs` | Toast/notification delivery (stub) |
-| `SettingsService` | `Model/Services/SettingsService.cs` | Settings persistence; keeps saved monitored devices in sync with `BleService` |
+All of this runs on the UI thread: WinRT and Windows events are posted to it, so the monitor, engine and view models are single-threaded.
 
-#### Planned services
+### From advertisement to lock
 
-| Interface | Phase | Responsibilities |
-|-----------|-------|------------------|
-| Proximity automation engine | 6 | Lock/unlock decisions from an RSSI sample stream |
-| `ITrayIconService` | 7 | System tray icon display and context menu management |
+1. `WinRtAdvertisementSource` raises `Received` with the address, RSSI, name, services and manufacturer data.
+2. `BleService` drops Exposure Notification beacons, resolves a paired device's rotating address to its identity, updates the device list and names, and raises `RssiSampleReceived(deviceId, rssi)`.
+3. `ProximityAutomationHost` passes the sample to `ProximityMonitor.OnSample`, which updates that device's evidence and deadlines.
+4. When the lock rule is met (all or any devices away, or the signal lost), the monitor raises `PresenceUpdated`; the engine checks once a second until a lock is confirmed (idle time, already locked) and then calls `LockScreen.Perform` on its workstation.
+5. The engine raises `AutomaticallyLocked` (reason, strategy, device, RSSI, `IsSimulated`); the notifier, media pauser and event script react, ignoring simulated locks where they would act on the PC.
+6. When the device is stably close again the engine raises `UserReturned`; the lock toast is removed and a turned-off display is woken.
 
-**Key Features:**
-- Wired together by the DI container in `DependencyInjection.cs` (one shared instance of each service)
-- The view models currently depend on the concrete `BleService`, because several members they use are not on `IDeviceService`
-- `BleService`'s monitored set is lock-protected and is the single source of truth for "monitored"
+### Settings changes
 
----
+A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, `SettingsChanged` is raised and the file is saved. `SettingsBinding` reconfigures the engine (and through it the monitor) and re-registers paired devices. Monitoring changes go through `DeviceViewModel.SetMonitoring`, which updates `BleService` and the saved set.
 
-### 3. Event System (Cross-Cutting Concern)
+### Sleep and Bluetooth off
 
-Pub/Sub event management using the EventManager pattern. See detailed usage below.
-
-#### EventManager Interface
-
-```csharp
-public class EventManager : IDisposable
-{
-    // Subscribe to typed events
-    void Subscribe<T>(Action<T> handler);
-    
-    // Subscribe to generic events  
-    void Subscribe(Action<object?> handler);
-    
-    // Publish events
-    void Publish(object? data);
-    
-    // Unsubscribe handlers
-    void Unsubscribe<T>();
-}
-```
-
-**Usage Pattern:**
-```csharp
-// Subscribe to device update events (typed)
-_deviceEventMgr.Subscribe<int>(data => {
-    var rssi = (int)data;
-    UpdateUIWithRSSI(rssi);
-});
-
-// Subscribe to generic events
-_eventMgr.Subscribe(obj => HandleGenericEvent(obj));
-
-// Publish RSSI updates from BLE service
-_bleService.Publish(scanResult.Rssi.Value);
-```
-
-**Benefits:**
-- Loose coupling between services and ViewModels
-- Easy to add new event subscribers without modifying publishers
-- Supports both typed and generic event patterns
+`ProximityAutomationHost` suspends the engine while the system sleeps or Bluetooth is unavailable: pending locks are cancelled, old readings are discarded, and nothing locks until a device has been seen close again. `BleService` retries scanning every 5 seconds.
 
 ---
 
-### 4. ViewModels Layer (UI State)
+## Persistence
 
-MVVM pattern for managing UI state and user interactions.
+- **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`).
+- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; invalid values fall back to the defaults, keeping the monitored and paired devices.
+- **Secrets:** a paired device's Identity Resolving Key is stored encrypted with DPAPI for the current user (`DpapiSecretProtector`).
 
-| ViewModel | File | Responsibilities |
-|-----------|------|------------------|
-| `DeviceViewModel` | `ViewModel/DeviceViewModel.cs` | Device selection, status display, unlock/lock commands |
-| `SettingsViewModel` | `ViewModel/SettingsViewModel.cs` | Settings UI state, configuration management |
-
-**DeviceViewModel Commands:**
-- `UnlockCommand` - Send unlock command to device
-- `LockCommand` - Send lock command to device  
-- `ToggleMonitoringCommand` - Enable/disable device monitoring
-- `ScanForDevicesCommand` - Trigger device scan
-
-**SettingsViewModel Commands:**
-- `SaveCommand` - Persist configuration changes
-- `ResetToDefaultsCommand` - Reset to factory defaults
-- `OpenDeviceViewCommand` - Navigate to device view
+| Setting | Default | Setting | Default |
+|---|---|---|---|
+| `UnlockRssiThreshold` | −60 dBm | `LockEnabled` / `UnlockEnabled` | on |
+| `LockRssiThreshold` | −80 dBm | `MinimumRssi` | −70 dBm (null: none) |
+| `DelayToLock` | 5000 ms | `TurnOffScreenOnLock` | off |
+| `SignalTimeout` | 60000 ms | `UseScreensaverToLock` | off |
+| `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
+| `PreventLockWhileActive` | off | `NotifyOnLock` | on |
+| `UnlockDeviceLogic` | any close | `AutoCheckUpdates` | on (not used yet) |
+| `LockDeviceLogic` | all away | `MonitoringUuids`, `PairedDevices` | empty |
+| `UnlockStrategy` | lock the PC | | |
 
 ---
 
-### 5. Views Layer (User Interface)
+## Mapping from the macOS source
 
-XAML-based WPF user interface components.
+The port keeps the macOS algorithms, rule names and tests; the class layout follows SOLID instead of the Mac's two large files. Windows code points back to the Swift it ports in its comments.
 
-| View | File | Content |
-|------|------|---------|
-| `MainWindow` | `MainWindow.xaml`/`.cs` | Device list, status display, Start/Stop Monitoring and Scan buttons. Bindings only; the code-behind sets `DataContext` and starts the first scan. Tray menu is Phase 7 |
-
----
-
-## Dependency Flow
-
-```
-┌─────────────────────────────────────┐
-│           Views/WPF                 │
-│  (XAML UI Components)               │
-└───────────────┬─────────────────────┘
-                │ uses/view binds to
-                ▼
-┌─────────────────────────────────────┐
-│         ViewModels                  │
-│  (UI State + Commands)              │
-└───────────────┬─────────────────────┘
-                │ depends on/IQueryable of
-                ▼
-┌─────────────────────────────────────┐
-│       Services (Interfaces)         │
-│  (Business Logic - Abstract)        │
-└───────────────┬─────────────────────┘
-                │ concrete implementations
-                ▼
-┌─────────────────────────────────────┐
-│        Models / Data                │
-│  (POCOs, No Dependencies)           │
-└─────────────────────────────────────┘
-```
-
-### Cross-Cutting: Event Manager
-
-All layers subscribe to events for decoupled communication:
-
-```
-Views ───┐
-         ├──► EventManager ◄─── Services
-ViewModels ─┘                     │
-                                   ▼
-                              Models
-```
+| macOS (Swift) | Windows (C#) | Notes |
+|---|---|---|
+| `ProximityEvidence.swift`: `ProximityEvidence`, `AutomaticLockSafety`, `ProximityLockReason` | `Model/Proximity/ProximityEvidence.cs` | Same names and rules |
+| `Tests/main.swift` | `ProximityEvidenceTests.cs` | Same scenarios, order and messages |
+| `BLE.swift`: `BLE` (scanning, device list, monitored set) | `BleService` (`IBleService`) | Advertisements come through `IAdvertisementSource`: `WinRtAdvertisementSource`, or `SimulatedAdvertisementSource` with `--simulate` |
+| `BLE.swift`: `MonitoredDeviceState`, `updatePresence`, `UnlockDeviceLogic`/`LockDeviceLogic` | `ProximityMonitor` | Timers became deadlines checked by `Tick()` |
+| `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `Model/Device.cs`, `DeviceNaming` | |
+| CoreBluetooth's peripheral identifier | `DeviceIdentity`, `PairedDeviceResolver`, `ResolvablePrivateAddress` | Windows doesn't resolve rotating addresses for apps (PLAN §4 Risk 4) |
+| `AppDelegate`: `updatePresence`, `evaluateAutomaticLock` | `ProximityAutomationEngine` | |
+| `AppDelegate.lockOrSaveScreen` | `LockScreen.Perform` | |
+| `AppDelegate.lockNow` | `ManualLock` | |
+| `AppDelegate.constructMenu` and the menu actions | `TrayMenuViewModel` | Shown by `TrayIcon`; `TrayMenuReconciler` updates the open menu |
+| `AppDelegate`: preferences (`UserDefaults`) read at launch and in each action | `SettingsService` (`ISettingsService`), `SettingsBinding` | |
+| `AppDelegate.notifyUser`, `bluetoothPowerWarn` | `LockNotifier` | `WindowsToastNotifier` |
+| `AppDelegate.pauseNowPlaying`, `playNowPlaying` | `MediaPauser` | `SmtcMediaSessions` |
+| `AppDelegate.runScript` | `EventScript` | |
+| `AppDelegate`: `NSWorkspace` sleep/wake observers | `ISystemPowerEvents` → `ProximityAutomationHost` | Suspends and resumes monitoring |
+| `AppDelegate`: `com.apple.screenIsUnlocked` | `ISessionEvents` (`WindowsSessionEvents`) | |
+| `AppDelegate.setLaunchAtLogin` | `ILaunchAtLogin` (`RegistryLaunchAtLogin`) | |
+| `AppDelegate.tryUnlockScreen`, `askPassword`, `wakeDisplay`; `PresenceWakePolicy.swift` | Not ported yet | Phase 11 (real unlock, wake on proximity) |
+| `LEDeviceInfo.swift`, `appleDeviceNames.swift` | Not ported yet | Richer device names |
+| `checkUpdate.swift`, `AboutBox.swift` | Not ported yet (`AppTrayHost.ShowAbout` is a message box) | Phase 12 |
 
 ---
 
-## Platform-Specific Interop Layer
+## Testing
 
-Windows-specific implementations that bridge .NET APIs with platform features.
+All new code is written test-first. Per layer:
 
-### 1. Bluetooth LE API Integration
+- **Pure logic** (`Model/Bluetooth`, `Model/Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
+- **Services and view models:** real `BleService` (simulated, or driven by `FakeAdvertisementSource`), real `SettingsService` on a temporary file with `XorProtector`, and Moq for the Windows-facing interfaces: `Mock.Of` for stubs (idle time, a workstation), `Verify` and `Invocations` for calls (tray host, process launcher), `Raise` for events (sleep, session unlock).
+- **Hand-written fakes** only where a test drives or inspects state: `TestDoubles.cs` (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), plus a few single-use ones (`FakeMedia`, `RecordingToasts`, the engine tests' workstation).
+- **Platform classes:** tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
 
-**Namespace:** `Windows.Devices.Bluetooth`  
-**Key Classes:**
-- `BluetoothLEDevice` - Device abstraction
-- `GattDeviceServices` - Service discovery
-- `GattCharacteristic` - Characteristic read/write operations
-
-**Scanning Operations:**
-```csharp
-// Find all BLE devices in range
-var bleDevice = await BluetoothLEDevice.FindAllAsync(
-    options: new BluetoothConnectionPreFilterOptions { 
-        MaximumReportInterval = TimeSpan.FromSeconds(1)
-    });
-```
-
-**Key Features:**
-- GATT service/characteristic scanning for device identification
-- MAC address resolution for persistent device tracking
-- RSSI (signal strength) monitoring via advertisement data
-
-### 2. System Tray Integration
-
-**Implementation:** WPF with WinForms integration  
-**Namespace:** `System.Windows.Forms`
-
-**Key Components:**
-- `TrayIcon` - Status icon in system tray
-- `ContextMenuStrip` - Right-click menu for actions
-
-**Features:**
-- Left-click: Open main window
-- Context menu: Unlock, Lock, Settings, Exit
-- Tooltip display with status information
-
-### 3. Notification System
-
-**Primary:** Windows Toast Notifications  
-**Namespace:** `Windows.UI.Notifications`  
-**Fallback:** WPF `ToastNotificationManager`
-
-**Supported Formats:**
-- Toast notifications for unlock/lock events
-- Scheduled/delayed notifications
-- Persistent notification history in Settings
-
----
-
-## Cross-Cutting Concerns
-
-### Error Handling Strategies
-
-The architecture implements several error handling patterns:
-
-#### 1. BLE Operation Errors
-
-| Scenario | Handler | Recovery Strategy |
-|----------|---------|-------------------|
-| Scanning disabled | `BluetoothLEDevice.ScanFailedEventArgs` | Retry with exponential backoff |
-| GATT characteristic write failure | Try-catch in `Unlock()`/`Lock()` | Log error, notify user via toast |
-| Device not found | Check `GetMonitoredUuids()` before operation | Re-scan to refresh device list |
-
-#### 2. Network/Permission Errors
-
-| Scenario | Handler | Recovery Strategy |
-|----------|---------|-------------------|
-| Bluetooth permission revoked | Monitor `CBCentralManager` state changes (macOS) / Windows event hooks | Notify user to re-enable Bluetooth permissions |
-| Settings file read failure | Default to factory settings | Log warning, continue with defaults |
-
-#### 3. Event System Error Handling
-
-```csharp
-// Thread-safe event publishing with null handler check
-void Publish(object? data)
-{
-    if (_handlers == null || _handlers.Count == 0) return;
-    
-    try {
-        foreach (var handler in _handlers) {
-            handler(data); // Each handler is invoked on its own thread
-        }
-    } catch (Exception ex) {
-        // Log error but don't crash the publisher
-        ErrorLogger.Log("EventManager error: " + ex.Message);
-    }
-}
-```
-
----
-
-### Data Flow Examples
-
-#### Unlock Trigger Flow (target design — Phase 6; will follow PLAN §4 Risk 1)
-
-```
-1. BLE Service detects RSSI > unlock threshold
-   │
-2. Publishes event via EventManager
-   ▼
-3. DeviceViewModel subscribes to RSSI events
-   │
-4. Updates UI with new RSSI value
-   │
-5. Checks if timeout has passed (Settings.SignalTimeout)
-   │
-6. If yes, calls UnlockCommand
-   ▼
-7. Calls IBleService.Unlock(deviceId)
-   │
-8. IBleService sends unlock command via GATT
-   │
-9. Displays toast notification "Device Unlocked"
-```
-
-#### Device Monitoring Flow (current)
-
-```
-1. MainWindow opens → ScanForDevicesCommand runs
-   │
-2. BleService.ScanForDevices() returns devices (simulated),
-   recording each MAC→UUID pair in BleService
-   │
-3. DeviceViewModel.Devices is replaced; the selection is kept by UUID
-   │
-4. User selects a device (ListBox ↔ DeviceViewModel.Device);
-   selecting does not start monitoring
-   │
-5. User clicks Start Monitoring → ToggleMonitoringCommand
-   ▼
-6. BleService.AddMonitoredDevice(uuid) and
-   SettingsService.AddMonitoredUuid(uuid) + SaveSettings()
-   │
-7. On next startup SettingsService loads MonitoringUuids
-   and registers them with BleService
-```
-
-#### UUID Rotation Handling Flow (target design — not implemented)
-
-```
-1. Device UUID changes (from A to B)
-   │
-2. BLE scans and discovers new UUID (B)
-   │
-3. Checks advertisement MAC address
-   ▼
-4. IBleService.GetUuidFromMac(macAddress) called
-   │
-5. Settings.DeviceMacMappings lookup performed
-   - Returns old UUID (A) if MAC previously cached
-   │
-6. remapMonitoredUUID() equivalent logic executed
-   - Updates monitoring list from A → B
-   │
-7. Persistent tracking maintained across sessions
-```
-
----
-
-### Lifecycle Management
-
-#### Application Startup (current)
-
-```
-1. App.OnStartup calls DependencyInjection.ConfigureServices()
-   (App.xaml has no StartupUri; MainWindow needs constructor injection)
-   │
-2. Resolves MainWindow, which pulls in DeviceViewModel
-   → BleService + SettingsService (singletons)
-   │
-3. SettingsService loads %APPDATA%\BLEUnlockWin\settings.json
-   and registers saved monitored devices with BleService
-   │
-4. Shows MainWindow; on Loaded it starts the first scan
-```
-
-Planned additions: TrayIcon setup (Phase 7) and starting the automation engine (Phase 6).
-
-#### Application Shutdown
-
-Current: `App.OnExit` disposes the DI container, which disposes the singletons. Settings are already saved whenever monitoring changes. Target sequence:
-
-```
-1. User closes app / Exit selected
-   │
-2. Saves settings to file
-   │
-3. Unsubscribes from all events (cleanup)
-   │
-4. Disposes ViewModels (disables commands)
-   │
-5. Stops BLE scanning
-   │
-6. Hides TrayIcon
-   │
-7. Exits process
-```
-
----
-
-### Event System - Detailed Architecture
-
-The EventManager implements a simple pub/sub pattern with typed and generic subscriptions.
-
-**Subscription Types:**
-
-1. **Typed Subscriptions:**
-   ```csharp
-   _eventMgr.Subscribe<int>(rssi => { /* type-safe handling */ });
-   ```
-
-2. **Generic Subscriptions:**
-   ```csharp
-   _eventMgr.Subscribe(obj => { /* handle any object */ });
-   ```
-
-**Thread Safety:**
-- Publishers can call `Publish()` from any thread (BLE scanning, UI events)
-- Handlers are invoked on the thread that publishes
-- ViewModels should use async/await or Dispatcher for UI updates if needed
-
-**Memory Management:**
-```csharp
-// Proper disposal pattern
-public class DeviceViewModel : IDisposable
-{
-    private readonly EventManager _deviceEventMgr;
-    
-    public void SubscribeToEvents(EventManager eventMgr)
-    {
-        _deviceEventMgr = eventMgr;
-        // Register subscriptions
-    }
-    
-    public void Dispose()
-    {
-        // Unsubscribe to prevent memory leaks
-        _deviceEventMgr.Unsubscribe<int>();
-    }
-}
-```
-
----
-
-## Configuration & Persistence
-
-### Settings Structure
-
-| Setting | Property/Field | Type | Default |
-|---------|----------------|------|---------|
-| Unlock RSSI Threshold | `Settings.UnlockRssiThreshold` | int | -60 dBm |
-| Lock RSSI Threshold | `Settings.LockRssiThreshold` | int | -70 dBm |
-| Signal Timeout | `Settings.SignalTimeout` | int | 5000 ms |
-| Monitored devices | `Settings.MonitoringUuids` | HashSet&lt;Guid&gt; | empty |
-| Auto-check Updates | `Settings.AutoCheckUpdates` | bool | true |
-| Legacy Protocol | `Settings.UseLegacyProtocol` | bool | false |
-| Selected Mode | `Settings.SelectedMode` | string | "Default" |
-| Auto-connect | `Settings.AutoConnectEnabled` | bool | true |
-
-The Phase 8 options (Delay to Lock, No-Signal Timeout, unlock strategy toggle, etc.) are not in `Settings` yet.
-
-### Persistence Location (current)
-
-- **File:** `%APPDATA%\BLEUnlockWin\settings.json` (folder created on first save)
-- **Format:** the whole `Settings` object as JSON via `System.Text.Json` (`Newtonsoft.Json` is referenced but unused)
-- **Robustness:** missing properties keep their defaults; an unreadable file falls back to defaults
-
----
-
-## Testing Strategy
-
-See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for complete testing and coverage setup details.
-
-### Unit Tests (Testability Design)
-
-- Model validation and business logic (no mocks needed)
-- Service interface implementations (mocked with Moq)
-- Configuration parsing and validation
-
-**Test Files:** `src/BLEUnlockWin.Tests/` — `DependencyInjectionTests.cs`, `EventManagerTests.cs`, `Model/`, `Model/Services/`, `ViewModel/` (see TESTING_INSTRUCTIONS for what each covers)
-
-### Integration Tests
-
-- Tray icon lifecycle (create/show/hide/dispose)
-- Notification delivery (toast creation)
-- Settings persistence (load/save cycles)
-
-### Test Framework Configuration (xUnit v3 MTP on .NET 11)
-
-**Key Features:**
-- xUnit v3 v4.0.2 with Microsoft Testing Platform runner
-- Mock framework: Moq v4.21.0
-- Code coverage via `Microsoft.Testing.Extensions.CodeCoverage` v18.12.0
-
-**Test Execution:**
 ```bash
-# Run all tests (MTP runner on .NET 11)
 dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
-
-# Run with code coverage
-dotnet test --coverage --coverage-output-format cobertura
 ```
 
-**Test Count:** 118 tests, all passing (2026-12-12)  
-**Code Coverage Target:** 90% line coverage (actual: 76.9% overall; the WPF UI files are not unit-testable)
-
-### What We Skip
-
-- Real BLE device testing (requires hardware)
-- End-to-end user flow testing (UI automation complexity)
+See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smart App Control blocks the freshly built test runner, run `dotnet exec` on `BLEUnlockWin.Tests.dll`.
 
 ---
 
-## Future Considerations
-
-### Planned Features
-
-- Support for multiple monitored devices simultaneously
-- Automatic device re-discovery after UUID rotation (using MAC address correlation)
-- Persistent MAC→UUID mapping via `SettingsService.DeviceMacMappings`
-- Enhanced error handling and retry logic for BLE operations
-- Cross-device synchronization (cloud backup for settings/monitored devices)
-
-### Architecture Enhancements
-
-- Event sourcing pattern for audit trail
-- Async/await best practices across all layers
-- Better separation of scanning vs. monitoring logic
-- Platform abstraction layer for Bluetooth APIs
-
----
-
-## Related Documentation
+## Related documentation
 
 | Document | Focus |
 |----------|-------|
-| [`API-DESIGN.md`](./docs/API-DESIGN.md) | Detailed API mappings (macOS→Windows), interface signatures, property definitions |
-| [`TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Testing setup, code coverage, execution commands |
-| [`FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity |
+| [`PLAN.md`](./PLAN.md) | Phases, parity matrix, risks and decisions |
+| [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) | What works today compared with the Mac app |
+| [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) | Test and coverage commands |
+| [`API-DESIGN.md`](./API-DESIGN.md) | Earlier API mapping notes |
 
 ---
 

@@ -14,6 +14,9 @@ public sealed class DryRunWorkstation : IWorkstation
     /// <summary>Always false: nothing is ever actually locked.</summary>
     public bool IsLocked => false;
 
+    /// <summary>Always true: actions are reported, never taken.</summary>
+    public bool IsSimulated => true;
+
     public void Lock() => ActionSimulated?.Invoke(this, "Lock workstation");
 
     public void StartScreensaver() => ActionSimulated?.Invoke(this, "Start screensaver");

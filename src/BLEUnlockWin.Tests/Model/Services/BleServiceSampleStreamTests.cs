@@ -36,14 +36,6 @@ public class BleServiceSampleStreamTests
     }
 
     [Fact]
-    public void ToggleMonitoring_RaisesChange()
-    {
-        _ble.ToggleMonitoring(Guid.NewGuid());
-
-        Assert.Equal(1, _monitoredChanges);
-    }
-
-    [Fact]
     public void MonitoredDevicesChanged_HandlerCanReadTheNewSet()
     {
         var id = Guid.NewGuid();
@@ -56,24 +48,22 @@ public class BleServiceSampleStreamTests
     }
 
     [Fact]
-    public void EmitSimulatedSamples_SendsFixedRssiForMonitoredSimulatedDevices()
+    public void Tick_WhileScanning_SendsEverySimulatedDevicesFixedRssi()
     {
-        _ble.AddMonitoredDevice(SimulatedPhone);
-        _ble.AddMonitoredDevice(SimulatedTag);
+        _ble.StartWatching();
+        _samples.Clear();
 
-        _ble.EmitSimulatedSamples();
+        _ble.Tick();
 
-        Assert.Equal(2, _samples.Count);
+        Assert.Equal(3, _samples.Count);
         Assert.Contains(new RssiSample(SimulatedPhone, -52), _samples);
         Assert.Contains(new RssiSample(SimulatedTag, -81), _samples);
     }
 
     [Fact]
-    public void EmitSimulatedSamples_SkipsUnmonitoredAndUnknownDevices()
+    public void Tick_BeforeScanning_SendsNothing()
     {
-        _ble.AddMonitoredDevice(Guid.NewGuid()); // monitored, but not a simulated device
-
-        _ble.EmitSimulatedSamples();
+        _ble.Tick();
 
         Assert.Empty(_samples);
     }

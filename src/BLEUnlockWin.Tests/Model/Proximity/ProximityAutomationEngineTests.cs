@@ -39,6 +39,7 @@ public class ProximityAutomationEngineTests
     private sealed class FakeWorkstation : IWorkstation
     {
         public int LockCount, DisplayOffCount, DisplayOnCount;
+        public bool IsSimulated { get; set; }
         public bool IsLocked { get; set; }
         public void Lock() { LockCount++; IsLocked = true; }
         public void StartScreensaver() { }
@@ -76,10 +77,21 @@ public class ProximityAutomationEngineTests
         Assert.Equal(Phone, lockEvent.Device);
         Assert.Equal(-90, lockEvent.Rssi);
         Assert.Equal(UnlockStrategy.LockWorkstation, lockEvent.Strategy);
+        Assert.False(lockEvent.IsSimulated);
 
         Samples(-90, 11, 20);
         TickAt(21);
         Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void SimulatedWorkstation_MarksTheLockSimulated()
+    {
+        _workstation.IsSimulated = true; // the dry run: listeners must not act as if the PC locked
+
+        Samples(-90, 0, 10);
+
+        Assert.True(Assert.Single(_locks).IsSimulated);
     }
 
     [Fact]

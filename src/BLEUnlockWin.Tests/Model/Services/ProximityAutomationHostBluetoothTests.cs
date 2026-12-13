@@ -2,8 +2,8 @@ using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
+using Moq;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model.Services;
 
@@ -16,7 +16,7 @@ public class ProximityAutomationHostBluetoothTests : IDisposable
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeAdvertisementSource _source = new();
-    private readonly FakePowerEvents _power = new();
+    private readonly Mock<ISystemPowerEvents> _power = new();
     private readonly BleService _ble;
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationHost _host;
@@ -28,8 +28,8 @@ public class ProximityAutomationHostBluetoothTests : IDisposable
         _ble = new BleService(TimeSpan.Zero, _source, () => _now);
         var settings = new Settings();
         _monitor = new ProximityMonitor(() => _now, settings);
-        var engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), _workstation, settings);
-        _host = new ProximityAutomationHost(_ble, _monitor, engine, _power);
+        var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
+        _host = new ProximityAutomationHost(_ble, _monitor, engine, _power.Object);
         _workstation.ActionSimulated += (_, a) => _actions.Add(a);
     }
 
@@ -37,19 +37,6 @@ public class ProximityAutomationHostBluetoothTests : IDisposable
     {
         _host.Dispose();
         _ble.Dispose();
-    }
-
-    private sealed class FixedIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
-    private sealed class FakePowerEvents : ISystemPowerEvents
-    {
-        public event EventHandler? Suspending;
-        public event EventHandler? Resumed;
-        public void Sleep() => Suspending?.Invoke(this, EventArgs.Empty);
-        public void Wake() => Resumed?.Invoke(this, EventArgs.Empty);
     }
 
     private Guid Phone => _ble.CreateDeviceGuid("00:11:22:33:44:55");
@@ -135,14 +122,14 @@ public class ProximityAutomationHostBluetoothTests : IDisposable
     public void BluetoothBackWhileAsleep_StaysSuspendedUntilWake()
     {
         _host.Start();
-        _power.Sleep();
+        _power.Raise(p => p.Suspending += null, EventArgs.Empty);
         _source.Fail("RadioNotAvailable");
 
         Wait((int)BleService.RetryInterval.TotalSeconds); // Bluetooth comes back
         Assert.True(_ble.IsBluetoothAvailable);
         Assert.True(_monitor.IsSuspended);
 
-        _power.Wake();
+        _power.Raise(p => p.Resumed += null, EventArgs.Empty);
         Assert.False(_monitor.IsSuspended);
     }
 
@@ -150,10 +137,10 @@ public class ProximityAutomationHostBluetoothTests : IDisposable
     public void WakeWhileBluetoothOff_StaysSuspended()
     {
         _host.Start();
-        _power.Sleep();
+        _power.Raise(p => p.Suspending += null, EventArgs.Empty);
         _source.Fail("RadioNotAvailable");
 
-        _power.Wake();
+        _power.Raise(p => p.Resumed += null, EventArgs.Empty);
 
         Assert.True(_monitor.IsSuspended);
     }

@@ -27,24 +27,24 @@ public class DependencyInjectionTests : IDisposable
     }
 
     [Fact]
+    public void Interfaces_ResolveToTheSameServices()
+    {
+        Assert.Same(_provider.GetRequiredService<BleService>(), _provider.GetRequiredService<IBleService>());
+        Assert.Same(_provider.GetRequiredService<SettingsService>(), _provider.GetRequiredService<ISettingsService>());
+    }
+
+    [Fact]
     public void BleService_IsSingleton()
     {
         Assert.Same(_provider.GetRequiredService<BleService>(), _provider.GetRequiredService<BleService>());
     }
 
     [Fact]
-    public void IDeviceService_ResolvesToTheSameBleService()
-    {
-        Assert.Same(_provider.GetRequiredService<BleService>(), _provider.GetRequiredService<IDeviceService>());
-    }
-
-    [Fact]
-    public void SettingsService_IsSingleton_AndSharesBleService()
+    public void SettingsService_IsSingleton()
     {
         var settings = _provider.GetRequiredService<SettingsService>();
 
         Assert.Same(settings, _provider.GetRequiredService<SettingsService>());
-        Assert.Same(_provider.GetRequiredService<BleService>(), settings.GetBleService());
     }
 
     [Fact]
@@ -53,20 +53,6 @@ public class DependencyInjectionTests : IDisposable
         _provider.GetRequiredService<SettingsService>().SaveSettings();
 
         Assert.True(File.Exists(SettingsPath));
-    }
-
-    [Fact]
-    public void NotificationService_InterfaceAndConcreteAreSameInstance()
-    {
-        Assert.Same(
-            _provider.GetRequiredService<NotificationService>(),
-            _provider.GetRequiredService<INotificationService>());
-    }
-
-    [Fact]
-    public void SettingsViewModel_Resolves()
-    {
-        Assert.NotNull(_provider.GetRequiredService<SettingsViewModel>());
     }
 
     [Fact]

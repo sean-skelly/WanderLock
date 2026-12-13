@@ -22,21 +22,6 @@ public class BleServiceTests
     }
 
     [Fact]
-    public async Task StartScanningAsync_NotThrows()
-    {
-        var act = async () => await _bleService.StartScanningAsync();
-        // Expected to fail without real hardware - catch any exception
-        try
-        {
-            await act();
-        }
-        catch (Exception ex)
-        {
-            Assert.NotNull(ex);
-        }
-    }
-
-    [Fact]
     public void StopScanning_CompletesSuccessfully()
     {
         // Should not throw (may log but shouldn't crash)
@@ -128,48 +113,6 @@ public class BleServiceTests
     }
 
     [Fact]
-    public void GetUuidFromMac_ReturnsNull_WhenNotMapped()
-    {
-        var macAddress = "00:11:22:33:44:55";
-        var result = _bleService.GetUuidFromMac(macAddress);
-        
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public void GetUuidFromMac_ReturnsCorrectGuid_WhenMapped()
-    {
-        var macAddress = "00:11:22:33:44:55";
-        var expectedGuid = Guid.NewGuid();
-        
-        _bleService.UpdateMacToUuidMapping(macAddress, expectedGuid);
-        var result = _bleService.GetUuidFromMac(macAddress);
-        
-        Assert.Equal(expectedGuid, result);
-    }
-
-    [Fact]
-    public void UuidExistsInMacMappings_ReturnsTrue_WhenMapped()
-    {
-        var macAddress = "00:11:22:33:44:55";
-        var guid = Guid.NewGuid();
-        
-        _bleService.UpdateMacToUuidMapping(macAddress, guid);
-        var result = _bleService.UuidExistsInMacMappings(guid);
-        
-        Assert.True(result);
-    }
-
-    [Fact]
-    public void UuidExistsInMacMappings_ReturnsFalse_WhenNotMapped()
-    {
-        var guid = Guid.NewGuid();
-        var result = _bleService.UuidExistsInMacMappings(guid);
-        
-        Assert.False(result);
-    }
-
-    [Fact]
     public void Dispose_Method_CanBeCalled()
     {
         // This test verifies the dispose method exists and doesn't throw
@@ -198,12 +141,12 @@ public class BleServiceTests
     }
 
     [Fact]
-    public async Task StartScanningAsync_DoesNotClearMonitoredDevices()
+    public async Task ScanForDevices_DoesNotClearMonitoredDevices()
     {
         var deviceId = Guid.NewGuid();
         _bleService.AddMonitoredDevice(deviceId);
 
-        await _bleService.StartScanningAsync();
+        await _bleService.ScanForDevices();
 
         Assert.True(_bleService.IsMonitoring(deviceId));
     }
@@ -228,14 +171,6 @@ public class BleServiceTests
         var second = await _bleService.ScanForDevices();
 
         Assert.Equal(first.Select(d => d.Uuid), second.Select(d => d.Uuid));
-    }
-
-    [Fact]
-    public async Task ScanForDevices_RecordsMacToUuidMapping()
-    {
-        var devices = await _bleService.ScanForDevices();
-
-        Assert.All(devices, d => Assert.Equal(d.Uuid, _bleService.GetUuidFromMac(d.Address)));
     }
 
     [Fact]

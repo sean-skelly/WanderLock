@@ -3,6 +3,7 @@ using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using Microsoft.Win32;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.Model.Proximity;
@@ -17,7 +18,7 @@ public class SuspendResumeTests
     private static readonly Guid Phone = Guid.Parse("00000000-0000-0000-0000-000000000001");
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
-    private readonly FakeWorkstation _workstation = new();
+    private readonly Mock<IWorkstation> _workstation = new();
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
     private readonly List<PresenceUpdate> _updates = new();
@@ -26,33 +27,10 @@ public class SuspendResumeTests
     {
         var settings = new Settings(); // 5 s delay, 60 s signal timeout
         _monitor = new ProximityMonitor(() => _now, settings);
-        _engine = new ProximityAutomationEngine(_monitor, new FakeIdle(), _workstation, settings);
+        _engine = new ProximityAutomationEngine(_monitor,
+            Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation.Object, settings);
         _monitor.SetMonitoredDevices([Phone]);
         _monitor.PresenceUpdated += (_, u) => _updates.Add(u);
-    }
-
-    private sealed class FakeIdle : IIdleTimeSource
-    {
-        public TimeSpan Idle { get; set; } = TimeSpan.FromHours(1);
-        public TimeSpan GetIdleTime() => Idle;
-    }
-
-    private sealed class FakeWorkstation : IWorkstation
-    {
-        public int LockCount;
-        public bool IsLocked => false;
-        public void Lock() => LockCount++;
-        public void StartScreensaver() { }
-        public void TurnOffDisplay() { }
-        public void WakeDisplay() { }
-    }
-
-    private sealed class FakePowerEvents : ISystemPowerEvents
-    {
-        public event EventHandler? Suspending;
-        public event EventHandler? Resumed;
-        public void RaiseSuspending() => Suspending?.Invoke(this, EventArgs.Empty);
-        public void RaiseResumed() => Resumed?.Invoke(this, EventArgs.Empty);
     }
 
     private void Samples(int rssi, int seconds)
@@ -147,25 +125,27 @@ public class SuspendResumeTests
     public void Suspend_CancelsAPendingLock()
     {
         _engine.Dispose(); // replaced by an engine that waits for the user to be idle
-        var idle = new FakeIdle { Idle = TimeSpan.Zero };
-        using var engine = new ProximityAutomationEngine(_monitor, idle, _workstation, new Settings { PreventLockWhileActive = true });
+        var idleTime = TimeSpan.Zero;
+        var idle = new Mock<IIdleTimeSource>();
+        idle.Setup(i => i.GetIdleTime()).Returns(() => idleTime);
+        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileActive = true });
         for (var i = 0; i < 6; i++)
         {
             _now += TimeSpan.FromSeconds(1);
             _monitor.OnSample(Phone, -90);
             engine.Tick();
         }
-        Assert.Equal(0, _workstation.LockCount); // away, but the lock waits for idle
+        _workstation.Verify(w => w.Lock(), Times.Never()); // away, but the lock waits for idle
 
         engine.Suspend();
-        idle.Idle = TimeSpan.FromHours(1);
+        idleTime = TimeSpan.FromHours(1);
         for (var i = 0; i < 10; i++)
         {
             _now += TimeSpan.FromSeconds(1);
             engine.Tick();
         }
 
-        Assert.Equal(0, _workstation.LockCount);
+        _workstation.Verify(w => w.Lock(), Times.Never());
     }
 
     [Fact]
@@ -177,7 +157,7 @@ public class SuspendResumeTests
         Samples(-90, 30);
         Wait(600);
 
-        Assert.Equal(0, _workstation.LockCount);
+        _workstation.Verify(w => w.Lock(), Times.Never());
     }
 
     [Fact]
@@ -189,7 +169,7 @@ public class SuspendResumeTests
         Samples(-55, 3);
         Samples(-90, 10);
 
-        Assert.Equal(1, _workstation.LockCount);
+        _workstation.Verify(w => w.Lock(), Times.Once());
     }
 
     // ----- Host -----
@@ -197,26 +177,26 @@ public class SuspendResumeTests
     [Fact]
     public void Host_SuspendsAndResumesEngine_OnPowerEvents()
     {
-        var power = new FakePowerEvents();
-        using var host = new ProximityAutomationHost(new BleService(TimeSpan.Zero), _monitor, _engine, power);
+        var power = new Mock<ISystemPowerEvents>();
+        using var host = new ProximityAutomationHost(new BleService(TimeSpan.Zero), _monitor, _engine, power.Object);
         host.Start();
 
-        power.RaiseSuspending();
+        power.Raise(p => p.Suspending += null, EventArgs.Empty);
         Assert.True(_monitor.IsSuspended);
 
-        power.RaiseResumed();
+        power.Raise(p => p.Resumed += null, EventArgs.Empty);
         Assert.False(_monitor.IsSuspended);
     }
 
     [Fact]
     public void Host_StopsFollowingPowerEvents_WhenDisposed()
     {
-        var power = new FakePowerEvents();
-        var host = new ProximityAutomationHost(new BleService(TimeSpan.Zero), _monitor, _engine, power);
+        var power = new Mock<ISystemPowerEvents>();
+        var host = new ProximityAutomationHost(new BleService(TimeSpan.Zero), _monitor, _engine, power.Object);
         host.Start();
         host.Dispose();
 
-        power.RaiseSuspending();
+        power.Raise(p => p.Suspending += null, EventArgs.Empty);
 
         Assert.False(_monitor.IsSuspended);
     }

@@ -1,15 +1,7 @@
+using BLEUnlockWin.Model.Services;
 using Microsoft.Win32;
 
 namespace BLEUnlockWin.Platform;
-
-/// <summary>
-/// Start the app when the user signs in (macOS "Launch at Login", PLAN §3 O3).
-/// </summary>
-public interface ILaunchAtLogin
-{
-    bool IsEnabled { get; }
-    void SetEnabled(bool enabled);
-}
 
 /// <summary>
 /// Launch at Login through the per-user <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c> key

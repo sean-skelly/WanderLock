@@ -14,7 +14,7 @@ public class SettingsServiceTests : IDisposable
     public SettingsServiceTests()
     {
         _testFilePath = Path.Combine(_testDir, "settings.json");
-        _settingsService = new SettingsService(_testFilePath);
+        _settingsService = new SettingsService(_testFilePath, new XorProtector());
     }
 
     public void Dispose()
@@ -51,8 +51,7 @@ public class SettingsServiceTests : IDisposable
         var uuid = Guid.NewGuid();
         _settingsService.AddMonitoredUuid(uuid);
 
-        // Verify the UUID is in the monitored set via BleService
-        Assert.True(_settingsService.GetBleService().IsMonitoring(uuid));
+        Assert.Contains(uuid, _settingsService.Settings.MonitoringUuids);
     }
 
     [Fact]
@@ -64,36 +63,26 @@ public class SettingsServiceTests : IDisposable
         _settingsService.AddMonitoredUuid(uuid1);
         _settingsService.AddMonitoredUuid(uuid2);
 
-        Assert.True(_settingsService.GetBleService().IsMonitoring(uuid1));
-        Assert.True(_settingsService.GetBleService().IsMonitoring(uuid2));
+        Assert.Contains(uuid1, _settingsService.Settings.MonitoringUuids);
+        Assert.Contains(uuid2, _settingsService.Settings.MonitoringUuids);
 
         _settingsService.RemoveMonitoredUuid(uuid1);
 
-        Assert.False(_settingsService.GetBleService().IsMonitoring(uuid1));
-        Assert.True(_settingsService.GetBleService().IsMonitoring(uuid2));
+        Assert.DoesNotContain(uuid1, _settingsService.Settings.MonitoringUuids);
+        Assert.Contains(uuid2, _settingsService.Settings.MonitoringUuids);
     }
 
     [Fact]
     public void Constructor_CreatesNewService()
     {
-        var service = new SettingsService();
+        var service = new SettingsService(_testFilePath, new XorProtector());
         Assert.NotNull(service);
-    }
-
-    [Fact]
-    public void Instance_Property_ReturnsSameInstance()
-    {
-        // Both calls should return the same singleton instance
-        var instance1 = SettingsService.Instance;
-        var instance2 = SettingsService.Instance;
-
-        Assert.Same(instance1, instance2);
     }
 
     [Fact]
     public void Dispose_MarkDisposed()
     {
-        var service = new SettingsService();
+        var service = new SettingsService(_testFilePath, new XorProtector());
         service.Dispose();
         // Service should not throw on dispose
     }
@@ -105,21 +94,10 @@ public class SettingsServiceTests : IDisposable
     {
         WriteSettingsFile("""{ "UnlockRssiThreshold": -55, "AutoCheckUpdates": false }""");
 
-        using var service = new SettingsService(_testFilePath);
+        using var service = new SettingsService(_testFilePath, new XorProtector());
 
         Assert.Equal(-55, service.Settings.UnlockRssiThreshold);
         Assert.False(service.Settings.AutoCheckUpdates);
-    }
-
-    [Fact]
-    public void LoadSettings_ReturnsSameValuesAsSettingsProperty()
-    {
-        WriteSettingsFile("""{ "LockRssiThreshold": -88 }""");
-
-        using var service = new SettingsService(_testFilePath);
-
-        Assert.Same(service.Settings, service.LoadSettings());
-        Assert.Equal(-88, service.LoadSettings().LockRssiThreshold);
     }
 
     [Fact]
@@ -127,22 +105,11 @@ public class SettingsServiceTests : IDisposable
     {
         WriteSettingsFile("this is not json");
 
-        using var service = new SettingsService(_testFilePath);
+        using var service = new SettingsService(_testFilePath, new XorProtector());
 
         var defaults = SettingsService.GetDefaultSettings();
         Assert.Equal(defaults.UnlockRssiThreshold, service.Settings.UnlockRssiThreshold);
         Assert.Equal(defaults.LockRssiThreshold, service.Settings.LockRssiThreshold);
-    }
-
-    [Fact]
-    public void LoadFromFile_ReloadsChangesMadeOnDisk()
-    {
-        _settingsService.SaveSettings();
-        WriteSettingsFile("""{ "UnlockRssiThreshold": -42 }""");
-
-        _settingsService.LoadFromFile();
-
-        Assert.Equal(-42, _settingsService.Settings.UnlockRssiThreshold);
     }
 
     // ----- Saving -----
@@ -160,72 +127,35 @@ public class SettingsServiceTests : IDisposable
     [Fact]
     public void SaveSettings_RoundTripsAllSettings()
     {
-        _settingsService.UpdateSettings(new Settings
+        _settingsService.Change(s =>
         {
-            UnlockRssiThreshold = -50,
-            LockRssiThreshold = -80,
-            AutoCheckUpdates = false,
-            UseLegacyProtocol = true,
-            SelectedMode = "Custom",
-            AutoConnectEnabled = false,
-            SignalTimeout = 9000
+            s.UnlockRssiThreshold = -50;
+            s.LockRssiThreshold = -80;
+            s.AutoCheckUpdates = false;
+            s.SignalTimeout = 9000;
         });
-        _settingsService.SaveSettings();
 
-        using var reloaded = new SettingsService(_testFilePath);
+        using var reloaded = new SettingsService(_testFilePath, new XorProtector());
         var s = reloaded.Settings;
 
         Assert.Equal(-50, s.UnlockRssiThreshold);
         Assert.Equal(-80, s.LockRssiThreshold);
         Assert.False(s.AutoCheckUpdates);
-        Assert.True(s.UseLegacyProtocol);
-        Assert.Equal("Custom", s.SelectedMode);
-        Assert.False(s.AutoConnectEnabled);
         Assert.Equal(9000, s.SignalTimeout);
-    }
-
-    [Fact]
-    public void UpdateSettings_DoesNotChangeMonitoredDevices()
-    {
-        var uuid = Guid.NewGuid();
-        _settingsService.AddMonitoredUuid(uuid);
-
-        _settingsService.UpdateSettings(new Settings()); // has an empty MonitoringUuids set
-
-        Assert.Contains(uuid, _settingsService.Settings.MonitoringUuids);
-        Assert.True(_settingsService.GetBleService().IsMonitoring(uuid));
-    }
-
-    [Fact]
-    public void ResetToDefaults_RestoresDefaultsButKeepsMonitoredDevices()
-    {
-        var uuid = Guid.NewGuid();
-        _settingsService.AddMonitoredUuid(uuid);
-        _settingsService.UpdateSettings(new Settings { UnlockRssiThreshold = -40, LockRssiThreshold = -90 });
-
-        _settingsService.ResetToDefaults();
-
-        using var reloaded = new SettingsService(_testFilePath);
-        var defaults = SettingsService.GetDefaultSettings();
-        Assert.Equal(defaults.UnlockRssiThreshold, reloaded.Settings.UnlockRssiThreshold);
-        Assert.Equal(defaults.LockRssiThreshold, reloaded.Settings.LockRssiThreshold);
-        Assert.Contains(uuid, reloaded.Settings.MonitoringUuids);
     }
 
     // ----- Monitored devices persistence -----
 
     [Fact]
-    public void AddMonitoredUuid_IsPersistedAndRestoredIntoBleService()
+    public void AddMonitoredUuid_IsPersisted()
     {
         var uuid = Guid.NewGuid();
         _settingsService.AddMonitoredUuid(uuid);
         _settingsService.SaveSettings();
 
-        var freshBle = new BleService();
-        using var reloaded = new SettingsService(_testFilePath, freshBle);
+        using var reloaded = new SettingsService(_testFilePath, new XorProtector());
 
         Assert.Contains(uuid, reloaded.Settings.MonitoringUuids);
-        Assert.True(freshBle.IsMonitoring(uuid));
     }
 
     [Fact]
@@ -238,38 +168,8 @@ public class SettingsServiceTests : IDisposable
         _settingsService.RemoveMonitoredUuid(uuid);
         _settingsService.SaveSettings();
 
-        using var reloaded = new SettingsService(_testFilePath);
+        using var reloaded = new SettingsService(_testFilePath, new XorProtector());
         Assert.DoesNotContain(uuid, reloaded.Settings.MonitoringUuids);
-        Assert.False(reloaded.GetBleService().IsMonitoring(uuid));
-    }
-
-    // ----- Shared BleService -----
-
-    [Fact]
-    public void Constructor_UsesInjectedBleService()
-    {
-        var ble = new BleService();
-        using var service = new SettingsService(_testFilePath, ble);
-        var uuid = Guid.NewGuid();
-
-        service.AddMonitoredUuid(uuid);
-
-        Assert.Same(ble, service.GetBleService());
-        Assert.True(ble.IsMonitoring(uuid));
-    }
-
-    [Fact]
-    public void Dispose_DoesNotDisposeInjectedBleService()
-    {
-        var ble = new BleService();
-        var uuid = Guid.NewGuid();
-        ble.UpdateMacToUuidMapping("AA:BB:CC:DD:EE:FF", uuid);
-        var service = new SettingsService(_testFilePath, ble);
-
-        service.Dispose();
-
-        // BleService.Dispose() clears the MAC map; an injected service must be left alone.
-        Assert.Equal(uuid, ble.GetUuidFromMac("AA:BB:CC:DD:EE:FF"));
     }
 
     // ----- Default location -----

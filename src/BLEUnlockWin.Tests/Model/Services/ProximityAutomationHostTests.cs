@@ -2,6 +2,7 @@ using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
+using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.Model.Services;
@@ -23,17 +24,12 @@ public class ProximityAutomationHostTests : IDisposable
     {
         var settings = new Settings(); // macOS defaults: lock below −80 dBm after 5 s
         _monitor = new ProximityMonitor(() => _now, settings);
-        _engine = new ProximityAutomationEngine(_monitor, new FixedIdle(), _workstation, settings);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
         _host = new ProximityAutomationHost(_ble, _monitor, _engine);
         _workstation.ActionSimulated += (_, action) => _actions.Add(action);
     }
 
     public void Dispose() => _host.Dispose();
-
-    private sealed class FixedIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
 
     private Guid SimulatedPhone => _ble.CreateDeviceGuid("00:11:22:33:44:55");
     private Guid SimulatedTag => _ble.CreateDeviceGuid("12:34:56:78:9A:BC");

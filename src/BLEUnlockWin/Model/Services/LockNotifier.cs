@@ -25,23 +25,20 @@ public sealed class LockNotifier : IDisposable
     public const string BluetoothTag = "bluetooth";
 
     private readonly ProximityAutomationEngine _engine;
-    private readonly BleService _ble;
+    private readonly IBleService _ble;
     private readonly IToastNotifier _toasts;
     private readonly Func<Settings> _settings;
-    private readonly bool _isDryRun;
     private bool _warnedAboutBluetooth;
     private bool _disposed;
 
     /// <param name="settings">The current settings, read at each lock.</param>
-    /// <param name="isDryRun">Locking is simulated: say what would have happened.</param>
-    public LockNotifier(ProximityAutomationEngine engine, BleService ble, IToastNotifier toasts,
-        Func<Settings> settings, bool isDryRun)
+    public LockNotifier(ProximityAutomationEngine engine, IBleService ble, IToastNotifier toasts,
+        Func<Settings> settings)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
         _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _isDryRun = isDryRun;
 
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;
@@ -63,7 +60,7 @@ public sealed class LockNotifier : IDisposable
         if (!_settings().NotifyOnLock)
             return;
         var title = e.Reason == ProximityLockReason.Away ? "Device is away" : "Signal is lost";
-        var text = (_isDryRun, e.Strategy) switch
+        var text = (e.IsSimulated, e.Strategy) switch
         {
             (true, UnlockStrategy.BlankScreen) => "Dry run: the display would have been turned off.",
             (true, _) => "Dry run: this computer would have been locked.",

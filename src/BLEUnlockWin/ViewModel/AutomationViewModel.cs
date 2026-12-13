@@ -1,6 +1,5 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
-using BLEUnlockWin.Platform;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace BLEUnlockWin.ViewModel;
@@ -32,7 +31,7 @@ public sealed class AutomationViewModel : ObservableObject, IDisposable
         _devices = devices ?? throw new ArgumentNullException(nameof(devices));
         _clock = clock ?? (() => DateTime.Now);
 
-        IsDryRun = workstation is DryRunWorkstation;
+        IsDryRun = workstation.IsSimulated;
         _monitor.PresenceUpdated += OnPresenceUpdated;
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;

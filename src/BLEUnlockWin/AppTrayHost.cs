@@ -36,9 +36,7 @@ public sealed class AppTrayHost : ITrayHost
     /// </summary>
     public void LockScreenNow()
     {
-        LockScreen.Perform(_services.GetRequiredService<WindowsWorkstation>(),
-            _services.GetRequiredService<SettingsService>().Settings);
-        _services.GetRequiredService<MediaPauser>().PauseForLock();
+        _services.GetRequiredService<ManualLock>().LockNow();
     }
 
     public void ShowAbout()

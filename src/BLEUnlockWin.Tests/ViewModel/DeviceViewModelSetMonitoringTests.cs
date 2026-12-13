@@ -17,7 +17,7 @@ public class DeviceViewModelSetMonitoringTests : IDisposable
 
     public DeviceViewModelSetMonitoringTests()
     {
-        _settings = new SettingsService(_path, _ble);
+        _settings = new SettingsService(_path, new XorProtector());
         _vm = new DeviceViewModel(_ble, _settings);
     }
 

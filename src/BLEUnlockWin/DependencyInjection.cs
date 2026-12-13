@@ -35,15 +35,11 @@ public static class DependencyInjection
             services.AddSingleton(sp => new BleService(
                 TimeSpan.FromSeconds(4), sp.GetRequiredService<IAdvertisementSource>()));
         }
-        services.AddSingleton<IDeviceService>(sp => sp.GetRequiredService<BleService>());
 
-        services.AddSingleton(sp => new SettingsService(
-            settingsFilePath ?? SettingsService.DefaultFilePath,
-            sp.GetRequiredService<BleService>()));
-
-        services.AddSingleton(_ => new NotificationService(
-            Path.Combine(Path.GetTempPath(), "bleunlock_notifications.json")));
-        services.AddSingleton<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
+        services.AddSingleton(_ => new SettingsService(
+            settingsFilePath ?? SettingsService.DefaultFilePath, new DpapiSecretProtector()));
+        services.AddSingleton<ISettingsService>(sp => sp.GetRequiredService<SettingsService>());
+        services.AddSingleton<IBleService>(sp => sp.GetRequiredService<BleService>());
 
         // Proximity automation (Phase 6)
         services.AddSingleton<IIdleTimeSource, WindowsIdleTimeSource>();
@@ -52,15 +48,21 @@ public static class DependencyInjection
         // DRY RUN: lock actions are reported, not performed, until real readings have been checked on this PC.
         // Switch to WindowsWorkstation (never while simulating: the simulated tag is below the lock threshold).
         services.AddSingleton<IWorkstation, DryRunWorkstation>();
-        services.AddSingleton(sp => new ProximityMonitor(MonotonicClock.Now, AutomationSettings(sp)));
+        services.AddSingleton(sp => new ProximityMonitor(MonotonicClock.Now, sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton(sp => new ProximityAutomationEngine(
             sp.GetRequiredService<ProximityMonitor>(),
             sp.GetRequiredService<IIdleTimeSource>(),
             sp.GetRequiredService<IWorkstation>(),
-            AutomationSettings(sp)));
+            sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton<ProximityAutomationHost>();
+        services.AddSingleton(sp => new SettingsBinding(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<BleService>(),
+            sp.GetRequiredService<ProximityAutomationEngine>()));
         // The real workstation, for the explicit Lock Screen Now command only (automation uses IWorkstation above).
         services.AddSingleton<WindowsWorkstation>();
+        services.AddSingleton(sp => new ManualLock(
+            sp.GetRequiredService<WindowsWorkstation>(), () => sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton<ILaunchAtLogin>(_ => new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()));
 
         // What happens around a lock (Phase 9): notifications, pausing media, the user's event script.
@@ -70,17 +72,16 @@ public static class DependencyInjection
         services.AddSingleton<IProcessLauncher, ProcessLauncher>();
         services.AddSingleton(sp => new MediaPauser(
             sp.GetRequiredService<ProximityAutomationEngine>(),
+            sp.GetRequiredService<ManualLock>(),
             sp.GetRequiredService<ISessionEvents>(),
             sp.GetRequiredService<IMediaSessions>(),
-            () => sp.GetRequiredService<SettingsService>().Settings,
-            IsDryRun(sp)));
+            () => sp.GetRequiredService<SettingsService>().Settings));
         services.AddSingleton(sp => new EventScript(
             sp.GetRequiredService<ProximityAutomationEngine>(),
             sp.GetRequiredService<ProximityMonitor>(),
             sp.GetRequiredService<BleService>(),
             sp.GetRequiredService<IProcessLauncher>(),
-            EventScript.DefaultPath,
-            IsDryRun(sp)));
+            EventScript.DefaultPath));
         // Toasts, with the tray balloon as the fallback (the tray icon is only resolved if a toast fails).
         services.AddSingleton<IToastNotifier>(sp =>
             new WindowsToastNotifier((title, text) => sp.GetRequiredService<TrayIcon>().Notify(title, text)));
@@ -88,12 +89,10 @@ public static class DependencyInjection
             sp.GetRequiredService<ProximityAutomationEngine>(),
             sp.GetRequiredService<BleService>(),
             sp.GetRequiredService<IToastNotifier>(),
-            () => sp.GetRequiredService<SettingsService>().Settings,
-            IsDryRun(sp)));
+            () => sp.GetRequiredService<SettingsService>().Settings));
 
         // View models
         services.AddSingleton<DeviceViewModel>();
-        services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<AutomationViewModel>();
         services.AddSingleton<ITrayHost>(sp => new AppTrayHost(sp));
         services.AddSingleton<TrayMenuViewModel>();
@@ -103,26 +102,5 @@ public static class DependencyInjection
         services.AddSingleton<MainWindow>();
 
         return services.BuildServiceProvider();
-    }
-
-    /// <summary>Automatic locks are simulated: nothing real may happen around them either.</summary>
-    private static bool IsDryRun(IServiceProvider sp) => sp.GetRequiredService<IWorkstation>() is DryRunWorkstation;
-
-    /// <summary>
-    /// The saved settings, reset to the defaults (keeping the monitored devices) if they are invalid,
-    /// so a bad settings file can't stop the app and the tray menu edits the settings actually in use.
-    /// </summary>
-    private static Settings AutomationSettings(IServiceProvider sp)
-    {
-        var service = sp.GetRequiredService<SettingsService>();
-        try
-        {
-            service.Settings.Validate();
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            service.UpdateSettings(new Settings());
-        }
-        return service.Settings;
     }
 }

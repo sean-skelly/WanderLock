@@ -1,54 +1,32 @@
-using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace BLEUnlockWin.Model;
 
 /// <summary>
-/// Represents a BLE device discovered during scanning
+/// A BLE device as listed in the Devices menu and the Status Window (the macOS app's <c>Device</c>).
+/// Equal by <see cref="Uuid"/>. <see cref="Rssi"/> raises <see cref="PropertyChanged"/>, so lists show live readings.
 /// </summary>
-public class Device : IEqualityComparer<object>, System.ComponentModel.INotifyPropertyChanged
+public sealed class Device : INotifyPropertyChanged
 {
-    private readonly string _statusText;
-    private int _rssi;
+    private int _rssi = -90;
 
-    /// <summary>Raised when <see cref="Rssi"/> changes, so the device list shows live readings.</summary>
-    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
-
-    public Device() : this(Guid.NewGuid()) { }
-
-    public Device(Guid uuid) : this(uuid, null) { }
-
-    /// <summary>
-    /// Create device with UUID and optional name or MAC address
-    /// </summary>
-    public Device(Guid uuid, string? additionalInfo = null)
+    /// <summary>Create a device with its stable ID and, if known, its Bluetooth address.</summary>
+    public Device(Guid uuid, string address = "")
     {
-        Id = uuid;
-        
-        // Try to determine if this is a name or MAC address
-        bool isMacAddress = !string.IsNullOrWhiteSpace(additionalInfo) && 
-                            AdditionalInfoLooksLikeMacAddress(additionalInfo);
-        
-        Name = isMacAddress ? "" : (additionalInfo ?? "");
-        Address = string.IsNullOrWhiteSpace(additionalInfo) ? GenerateAddressFromUuid(uuid) : additionalInfo;
-        
-        Rssi = -90; // Default RSSI value
-        IsMonitored = false;
-        IsVisible = true;
-        _statusText = $"Found: {Name ?? Uuid.ToString()}";
-        
-        // If MAC address is provided, add to historical UUIDs
-        if (isMacAddress && !string.IsNullOrWhiteSpace(Address))
-            HistoricalUuids.Add(uuid);
+        Uuid = uuid;
+        Address = address;
     }
 
-    /// <summary>
-    /// Collection of historical UUIDs associated with this device (for MAC reassignments, etc.)
-    /// </summary>
-    public List<Guid> HistoricalUuids { get; } = new();
+    public event PropertyChangedEventHandler? PropertyChanged;
 
-    public Guid Id { get; set; }
+    /// <summary>The stable ID used for monitoring (derived from the identity address).</summary>
+    public Guid Uuid { get; }
+
+    /// <summary>The Bluetooth address as AA:BB:CC:DD:EE:FF, or empty when unknown.</summary>
+    public string Address { get; }
+
     public string Name { get; set; } = "";
-    public string Address { get; set; } = "";
+
     public int Rssi
     {
         get => _rssi;
@@ -57,11 +35,11 @@ public class Device : IEqualityComparer<object>, System.ComponentModel.INotifyPr
             if (_rssi == value)
                 return;
             _rssi = value;
-            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Rssi)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Rssi)));
         }
     }
+
     public bool IsMonitored { get; set; }
-    public bool IsVisible { get; set; }
 
     /// <summary>
     /// False while the device advertises from rotating random addresses that aren't recognised (listed in grey,
@@ -69,83 +47,10 @@ public class Device : IEqualityComparer<object>, System.ComponentModel.INotifyPr
     /// </summary>
     public bool HasStableAddress { get; set; } = true;
 
-    /// <summary>
-    /// Gets the Uuid property (alias for Id)
-    /// </summary>
-    public Guid Uuid => Id;
+    public override bool Equals(object? obj) => obj is Device other && Uuid == other.Uuid;
 
-    /// <summary>
-    /// Status text based on device state
-    /// </summary>
-    public string StatusText => _statusText;
+    public override int GetHashCode() => Uuid.GetHashCode();
 
-    /// <summary>
-    /// Check if device is present (monitored AND visible)
-    /// </summary>
-    public bool IsPresent() => IsMonitored && IsVisible;
-
-    private static string GenerateAddressFromUuid(Guid uuid)
-    {
-        // Generate a realistic MAC-like address from GUID
-        var bytes = uuid.ToByteArray();
-        return $"00:{bytes[5].ToString("x2")}:{bytes[6].ToString("x2")}:33:44:55";
-    }
-
-    /// <summary>
-    /// Check if a string looks like a MAC address
-    /// </summary>
-    private static bool AdditionalInfoLooksLikeMacAddress(string? s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return false;
-        
-        // MAC addresses have 17 characters with colons (e.g., AA:BB:CC:DD:EE:FF)
-        return s.Length == 17 && s.Contains(":");
-    }
-
-    /// <summary>
-    /// Equals based on Uuid (ID)
-    /// </summary>
-    public override bool Equals(object? obj)
-    {
-        if (obj is null)
-            return false;
-        if (ReferenceEquals(this, obj))
-            return true;
-        if (obj.GetType() != GetType())
-            return false;
-
-        var other = (Device)obj;
-        return Uuid == other.Uuid;
-    }
-
-    /// <summary>
-    /// Hash code based on Uuid
-    /// </summary>
-    public override int GetHashCode() => Id.GetHashCode();
-
-    /// <summary>
-    /// Returns the Name if set, otherwise returns the UUID as string
-    /// </summary>
+    /// <summary>The name if set, otherwise the UUID in braces.</summary>
     public override string ToString() => !string.IsNullOrWhiteSpace(Name) ? Name : $"{{{Uuid}}}";
-
-    /// <summary>
-    /// Custom comparer that compares devices by UUID
-    /// </summary>
-    bool IEqualityComparer<object>.Equals(object? x, object? y)
-    {
-        if (x is null && y is null)
-            return true;
-        if (x is null || y is null)
-            return false;
-
-        var deviceX = x as Device;
-        var deviceY = y as Device;
-
-        if (deviceX == null || deviceY == null)
-            return false;
-
-        return deviceX.Uuid == deviceY.Uuid;
-    }
-
-    int IEqualityComparer<object>.GetHashCode(object obj) => ((Device)obj).Id.GetHashCode();
 }

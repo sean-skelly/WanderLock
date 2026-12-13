@@ -187,7 +187,7 @@ public class DeviceViewModelMonitoringTests : IDisposable
     [Fact]
     public async Task ToggleMonitoringCommand_PersistsThroughSettingsService()
     {
-        using var settings = new SettingsService(SettingsPath, _ble);
+        using var settings = new SettingsService(SettingsPath, new XorProtector());
         var viewModel = new DeviceViewModel(_ble, settings);
         await viewModel.ScanAsync();
         var device = viewModel.Devices[0];
@@ -195,13 +195,12 @@ public class DeviceViewModelMonitoringTests : IDisposable
 
         viewModel.ToggleMonitoringCommand.Execute(null);
 
-        var freshBle = new BleService(TimeSpan.Zero);
-        using var reloaded = new SettingsService(SettingsPath, freshBle);
-        Assert.True(freshBle.IsMonitoring(device.Uuid));
+        using var reloaded = new SettingsService(SettingsPath, new XorProtector());
+        Assert.Contains(device.Uuid, reloaded.Settings.MonitoringUuids);
 
         viewModel.ToggleMonitoringCommand.Execute(null);
 
-        using var reloadedAgain = new SettingsService(SettingsPath, new BleService(TimeSpan.Zero));
+        using var reloadedAgain = new SettingsService(SettingsPath, new XorProtector());
         Assert.DoesNotContain(device.Uuid, reloadedAgain.Settings.MonitoringUuids);
     }
 }

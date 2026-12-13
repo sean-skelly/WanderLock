@@ -54,29 +54,6 @@ public class SettingsTests
     }
 
     [Fact]
-    public void UpdateSettings_CopiesPhase9Settings()
-    {
-        var path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
-        using var service = new SettingsService(path, new BleService(TimeSpan.Zero));
-
-        service.UpdateSettings(new Settings
-        {
-            MinimumRssi = null,
-            TurnOffScreenOnLock = true,
-            UseScreensaverToLock = true,
-            PauseMediaWhileLocked = true,
-            NotifyOnLock = false,
-        });
-
-        var s = service.Settings;
-        Assert.Null(s.MinimumRssi);
-        Assert.True(s.TurnOffScreenOnLock);
-        Assert.True(s.UseScreensaverToLock);
-        Assert.True(s.PauseMediaWhileLocked);
-        Assert.False(s.NotifyOnLock);
-    }
-
-    [Fact]
     public void NoMinimumRssi_RoundTripsThroughJson()
     {
         var loaded = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(new Settings { MinimumRssi = null }))!;
@@ -155,30 +132,5 @@ public class SettingsTests
 
         Assert.Equal(UnlockDeviceLogic.AllClose, loaded.UnlockDeviceLogic);
         Assert.Equal(LockDeviceLogic.AnyAway, loaded.LockDeviceLogic);
-    }
-
-    [Fact]
-    public void UpdateSettings_CopiesAutomationSettings()
-    {
-        var path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
-        using var service = new SettingsService(path, new BleService(TimeSpan.Zero));
-
-        service.UpdateSettings(new Settings
-        {
-            DelayToLock = 1234,
-            LockOnSignalLoss = false,
-            PreventLockWhileActive = true,
-            UnlockDeviceLogic = UnlockDeviceLogic.AllClose,
-            LockDeviceLogic = LockDeviceLogic.AnyAway,
-            UnlockStrategy = UnlockStrategy.BlankScreen,
-        });
-
-        var s = service.Settings;
-        Assert.Equal(UnlockStrategy.BlankScreen, s.UnlockStrategy);
-        Assert.Equal(1234, s.DelayToLock);
-        Assert.False(s.LockOnSignalLoss);
-        Assert.True(s.PreventLockWhileActive);
-        Assert.Equal(UnlockDeviceLogic.AllClose, s.UnlockDeviceLogic);
-        Assert.Equal(LockDeviceLogic.AnyAway, s.LockDeviceLogic);
     }
 }

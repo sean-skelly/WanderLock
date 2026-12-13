@@ -4,8 +4,8 @@ using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Platform;
 using BLEUnlockWin.ViewModel;
+using Moq;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.ViewModel;
 
@@ -97,7 +97,7 @@ public class LiveRssiTests
         var now = TimeSpan.FromSeconds(1000);
         var monitor = new ProximityMonitor(() => now, new Settings());
         var workstation = new DryRunWorkstation();
-        var engine = new ProximityAutomationEngine(monitor, new ZeroIdle(), workstation, new Settings());
+        var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.Zero), workstation, new Settings());
         var automation = new AutomationViewModel(monitor, engine, workstation, _vm);
         var phone = _ble.CreateDeviceGuid("00:11:22:33:44:55");
         Assert.Equal("Signal: none", automation.SignalText);
@@ -111,10 +111,5 @@ public class LiveRssiTests
         automation.Refresh();
 
         Assert.Equal("Signal: -62 dBm (smoothed)", automation.SignalText);
-    }
-
-    private sealed class ZeroIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.Zero;
     }
 }

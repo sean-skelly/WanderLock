@@ -38,6 +38,8 @@ public partial class App : Application
         }
 
         _services = DependencyInjection.ConfigureServices(simulateBluetooth: e.Args.Contains("--simulate"));
+        // First: registers the saved monitored and paired devices with Bluetooth.
+        _services.GetRequiredService<SettingsBinding>();
 
         var tray = _services.GetRequiredService<TrayIcon>();
         StartAutomation(_services, tray);

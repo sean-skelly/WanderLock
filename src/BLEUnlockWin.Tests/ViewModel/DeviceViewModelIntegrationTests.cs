@@ -1,16 +1,16 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.ViewModel;
-using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.ViewModel;
 
 public class DeviceViewModelIntegrationTests
 {
-    private readonly Mock<BleService> _mockBleService = new();
+    // The simulated service: deterministic, so no mock is needed.
+    private readonly BleService _ble = new(TimeSpan.Zero);
     
-    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_mockBleService.Object);
+    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_ble);
 
     [Fact]
     public void Constructor_CreatesViewModel_WithDefaultStatus()
@@ -30,11 +30,10 @@ public class DeviceViewModelIntegrationTests
         {
             Name = "TestDevice",
             Rssi = -45,
-            IsMonitored = true,
-            IsVisible = true
+            IsMonitored = true
         };
         // The BleService's monitored set is the source of truth for IsMonitored
-        _mockBleService.Object.AddMonitoredDevice(device.Uuid);
+        _ble.AddMonitoredDevice(device.Uuid);
 
         // Act
         viewModel.SetDevice(device);
@@ -93,40 +92,6 @@ public class DeviceViewModelIntegrationTests
         // Execute scan (runs in background)
         command.Execute(null);
         // Can't verify mock directly - method is async static
-    }
-
-    [Fact]
-    public void Device_IsPresent_ReturnsTrue_WhenMonitoredAndVisible()
-    {
-        var device = new Device(Guid.NewGuid());
-        device.IsMonitored = true;
-        device.IsVisible = true;
-        
-        Assert.True(device.IsPresent());
-    }
-
-    [Fact]
-    public void Device_IsPresent_ReturnsFalse_WhenNotMonitored()
-    {
-        var device = new Device(Guid.NewGuid())
-        {
-            IsMonitored = false,
-            IsVisible = true
-        };
-        
-        Assert.False(device.IsPresent());
-    }
-
-    [Fact]
-    public void Device_IsPresent_ReturnsFalse_WhenNotVisible()
-    {
-        var device = new Device(Guid.NewGuid())
-        {
-            IsMonitored = true,
-            IsVisible = false
-        };
-        
-        Assert.False(device.IsPresent());
     }
 
     [Fact]

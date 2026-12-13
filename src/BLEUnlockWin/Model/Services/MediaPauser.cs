@@ -23,34 +23,32 @@ public interface IMediaSessions
 public sealed class MediaPauser : IDisposable
 {
     private readonly ProximityAutomationEngine _engine;
+    private readonly ManualLock _manualLock;
     private readonly ISessionEvents _session;
     private readonly IMediaSessions _media;
     private readonly Func<Settings> _settings;
-    private readonly bool _isDryRun;
     private readonly HashSet<string> _paused = new();
     private UnlockStrategy? _lastStrategy;
     private bool _disposed;
 
     /// <param name="settings">The current settings, read at each lock.</param>
-    /// <param name="isDryRun">Locking is simulated, so nothing is paused for automatic locks.</param>
-    public MediaPauser(ProximityAutomationEngine engine, ISessionEvents session, IMediaSessions media,
-        Func<Settings> settings, bool isDryRun)
+    public MediaPauser(ProximityAutomationEngine engine, ManualLock manualLock, ISessionEvents session, IMediaSessions media,
+        Func<Settings> settings)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+        _manualLock = manualLock ?? throw new ArgumentNullException(nameof(manualLock));
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _media = media ?? throw new ArgumentNullException(nameof(media));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _isDryRun = isDryRun;
 
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
         _engine.UserReturned += OnUserReturned;
         _session.Unlocked += OnUnlocked;
+        _manualLock.Locked += OnManualLock;
     }
 
-    /// <summary>
-    /// Pause for a lock the user asked for (Lock Screen Now), if the setting is on.
-    /// </summary>
-    public void PauseForLock()
+    // A lock the user asked for (Lock Screen Now) is always real.
+    private void OnManualLock(object? sender, EventArgs e)
     {
         _lastStrategy = UnlockStrategy.LockWorkstation;
         _ = PauseAsync();
@@ -64,11 +62,12 @@ public sealed class MediaPauser : IDisposable
         _engine.AutomaticallyLocked -= OnAutomaticallyLocked;
         _engine.UserReturned -= OnUserReturned;
         _session.Unlocked -= OnUnlocked;
+        _manualLock.Locked -= OnManualLock;
     }
 
     private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
     {
-        if (_isDryRun)
+        if (e.IsSimulated)
             return;
         _lastStrategy = e.Strategy;
         _ = PauseAsync();

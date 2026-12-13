@@ -1,16 +1,16 @@
 using BLEUnlockWin.Model.Services;
 using BLEUnlockWin.Model;
 using BLEUnlockWin.ViewModel;
-using Moq;
 using Xunit;
 
 namespace BLEUnlockWin.Tests.ViewModel;
 
 public class DeviceViewModelTests
 {
-    private readonly Mock<BleService> _mockBleService = new();
+    // The simulated service: deterministic, so no mock is needed.
+    private readonly BleService _ble = new(TimeSpan.Zero);
     
-    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_mockBleService.Object);
+    private DeviceViewModel CreateViewModel() => new DeviceViewModel(_ble);
 
     [Fact]
     public void Constructor_CreatesNewViewModel()
@@ -29,8 +29,7 @@ public class DeviceViewModelTests
         {
             Name = "TestDevice",
             Rssi = -45,
-            IsMonitored = true,
-            IsVisible = true
+            IsMonitored = true
         };
         
         viewModel.SetDevice(device);

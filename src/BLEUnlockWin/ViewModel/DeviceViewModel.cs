@@ -14,8 +14,8 @@ namespace BLEUnlockWin.ViewModel;
 /// </summary>
 public partial class DeviceViewModel : ObservableObject, IDisposable
 {
-    private readonly BleService _bleService;
-    private readonly SettingsService? _settingsService;
+    private readonly IBleService _bleService;
+    private readonly ISettingsService? _settingsService;
     private Device? _device;
     private string _statusText = "Waiting for device...";
     private bool _isScanning;
@@ -26,7 +26,7 @@ public partial class DeviceViewModel : ObservableObject, IDisposable
     /// <summary>
     /// Create the view model. When a settings service is supplied, monitoring changes are persisted through it.
     /// </summary>
-    public DeviceViewModel(BleService bleService, SettingsService? settingsService = null)
+    public DeviceViewModel(IBleService bleService, ISettingsService? settingsService = null)
     {
         _bleService = bleService ?? throw new ArgumentNullException(nameof(bleService));
         _settingsService = settingsService;

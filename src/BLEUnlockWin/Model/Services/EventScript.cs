@@ -22,26 +22,23 @@ public sealed class EventScript : IDisposable
 {
     private readonly ProximityAutomationEngine _engine;
     private readonly ProximityMonitor _monitor;
-    private readonly BleService _ble;
+    private readonly IBleService _ble;
     private readonly IProcessLauncher _launcher;
     private readonly string _scriptPath;
-    private readonly bool _isDryRun;
     private bool _disposed;
 
     /// <summary><c>%APPDATA%\BLEUnlockWin\event.ps1</c>, next to the settings file.</summary>
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "event.ps1");
 
-    /// <param name="isDryRun">Locking is simulated, so automatic locks don't run the script.</param>
-    public EventScript(ProximityAutomationEngine engine, ProximityMonitor monitor, BleService ble,
-        IProcessLauncher launcher, string scriptPath, bool isDryRun)
+    public EventScript(ProximityAutomationEngine engine, ProximityMonitor monitor, IBleService ble,
+        IProcessLauncher launcher, string scriptPath)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _ble = ble ?? throw new ArgumentNullException(nameof(ble));
         _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
         _scriptPath = scriptPath ?? throw new ArgumentNullException(nameof(scriptPath));
-        _isDryRun = isDryRun;
         _engine.AutomaticallyLocked += OnAutomaticallyLocked;
     }
 
@@ -104,7 +101,7 @@ public sealed class EventScript : IDisposable
 
     private void OnAutomaticallyLocked(object? sender, AutomaticLockEventArgs e)
     {
-        if (_isDryRun)
+        if (e.IsSimulated)
             return;
         Run(e.Reason == ProximityLockReason.Away ? "away" : "lost", e.Device, e.Rssi);
     }

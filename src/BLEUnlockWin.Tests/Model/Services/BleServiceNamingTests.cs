@@ -1,7 +1,6 @@
 using BLEUnlockWin.Model.Bluetooth;
 using BLEUnlockWin.Model.Services;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model.Services;
 

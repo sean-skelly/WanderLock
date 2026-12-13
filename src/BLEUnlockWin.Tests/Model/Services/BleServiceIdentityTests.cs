@@ -1,7 +1,6 @@
 using BLEUnlockWin.Model.Bluetooth;
 using BLEUnlockWin.Model.Services;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model.Services;
 
@@ -79,7 +78,7 @@ public class BleServiceIdentityTests : IDisposable
 
         _source.Advertise(stranger, -70);
 
-        Assert.Equal(_ble.CreateDeviceGuid(BleService.FormatAddress(stranger)), Assert.Single(_samples).Device);
+        Assert.Equal(_ble.CreateDeviceGuid(DeviceIdentity.FormatAddress(stranger)), Assert.Single(_samples).Device);
     }
 
     [Fact]
@@ -91,7 +90,7 @@ public class BleServiceIdentityTests : IDisposable
 
         _source.Advertise(address, -60);
 
-        Assert.Equal(_ble.CreateDeviceGuid(BleService.FormatAddress(address)), Assert.Single(_samples).Device);
+        Assert.Equal(_ble.CreateDeviceGuid(DeviceIdentity.FormatAddress(address)), Assert.Single(_samples).Device);
         Assert.False(_ble.IsPaired(PhoneId));
     }
 

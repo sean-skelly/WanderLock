@@ -1,8 +1,8 @@
 using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Proximity;
 using BLEUnlockWin.Model.Services;
+using Moq;
 using Xunit;
-using FakeAdvertisementSource = BLEUnlockWin.Tests.Model.Services.BleServiceAdvertisementTests.FakeAdvertisementSource;
 
 namespace BLEUnlockWin.Tests.Model.Services;
 
@@ -37,24 +37,12 @@ public class LockNotifierTests
         public void Remove(string tag) => Shown.Remove(tag);
     }
 
-    private sealed class NoWorkstation : IWorkstation
-    {
-        public bool IsLocked => false;
-        public void Lock() { }
-        public void StartScreensaver() { }
-        public void TurnOffDisplay() { }
-        public void WakeDisplay() { }
-    }
-
-    private sealed class LongIdle : IIdleTimeSource
-    {
-        public TimeSpan GetIdleTime() => TimeSpan.FromHours(1);
-    }
-
     private LockNotifier Create(bool isDryRun = false)
     {
-        _engine = new ProximityAutomationEngine(_monitor, new LongIdle(), new NoWorkstation(), _settings);
-        return new LockNotifier(_engine, _ble, _toasts, () => _settings, isDryRun);
+        _engine = new ProximityAutomationEngine(_monitor,
+            Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings);
+        return new LockNotifier(_engine, _ble, _toasts, () => _settings);
     }
 
     private void Samples(int rssi, int seconds)
@@ -155,7 +143,7 @@ public class LockNotifierTests
 
         source.StartException = null;
         _now += TimeSpan.FromSeconds(10);
-        _ble.EnsureWatching(); // available again
+        _ble.Tick(); // available again
         Assert.True(_ble.IsBluetoothAvailable);
         Assert.Empty(_toasts.Shown);
 

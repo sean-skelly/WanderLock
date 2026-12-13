@@ -6,17 +6,25 @@ namespace BLEUnlockWin.Tests.Model;
 public class DeviceTests
 {
     [Fact]
-    public void Constructor_CreatesNewDevice()
+    public void Constructor_SetsIdAndAddress()
     {
-        var device = new Device(Guid.NewGuid());
-        // Guid is a value type and cannot be null, so Uuid will always have a value
+        var id = Guid.NewGuid();
+
+        var device = new Device(id, "AA:BB:CC:DD:EE:FF");
+
+        Assert.Equal(id, device.Uuid);
+        Assert.Equal("AA:BB:CC:DD:EE:FF", device.Address);
+        Assert.Equal("", device.Name);
     }
 
     [Fact]
-    public void Constructor_GeneratesUuid_IfNotProvided()
+    public void Constructor_WithoutAddress_LeavesItEmpty()
     {
-        var device = new Device();
-        Assert.NotEqual(Guid.Empty, device.Uuid);
+        var device = new Device(Guid.NewGuid());
+
+        Assert.Equal("", device.Address);
+        Assert.True(device.HasStableAddress);
+        Assert.False(device.IsMonitored);
     }
 
     [Fact]
@@ -30,18 +38,24 @@ public class DeviceTests
     }
 
     [Fact]
-    public void HistoricalUuids_Added_WhenMacAddressProvided()
+    public void Equality_IsByUuid()
     {
-        var uuid = Guid.NewGuid();
-        var device = new Device(uuid, "AA:BB:CC:DD:EE:FF");
-        Assert.Single(device.HistoricalUuids);
-        Assert.Contains(uuid, device.HistoricalUuids);
+        var id = Guid.NewGuid();
+
+        Assert.Equal(new Device(id) { Name = "A" }, new Device(id) { Name = "B" });
+        Assert.NotEqual(new Device(id), new Device(Guid.NewGuid()));
     }
 
     [Fact]
-    public void HistoricalUuids_Empty_WhenNoMacAddress()
+    public void Rssi_RaisesPropertyChanged_OnlyWhenItChanges()
     {
-        var device = new Device(Guid.NewGuid());
-        Assert.Empty(device.HistoricalUuids);
+        var device = new Device(Guid.NewGuid()) { Rssi = -60 };
+        var raised = new List<string?>();
+        device.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        device.Rssi = -60;
+        device.Rssi = -61;
+
+        Assert.Equal(new[] { nameof(Device.Rssi) }, raised);
     }
 }

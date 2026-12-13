@@ -1,3 +1,4 @@
+using BLEUnlockWin.Model.Bluetooth;
 using BLEUnlockWin.Model.Services;
 using Xunit;
 
@@ -26,33 +27,6 @@ public class BleServiceAdvertisementTests : IDisposable
 
     public void Dispose() => _ble.Dispose();
 
-    internal sealed class FakeAdvertisementSource : IAdvertisementSource
-    {
-        public int StartCount;
-        public int StopCount;
-        public Exception? StartException;
-
-        public event EventHandler<BleAdvertisement>? Received;
-        public event EventHandler<string>? Failed;
-
-        public void Start()
-        {
-            StartCount++;
-            if (StartException != null)
-                throw StartException;
-        }
-
-        public void Stop() => StopCount++;
-
-        public void Advertise(ulong address, int rssi, string? name = null, IReadOnlyList<Guid>? services = null,
-            IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified) =>
-            Received?.Invoke(this, new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType));
-
-        public void Fail(string error) => Failed?.Invoke(this, error);
-
-        public bool HasSubscribers => Received != null || Failed != null;
-    }
-
     private Guid Phone => _ble.CreateDeviceGuid("00:11:22:33:44:55");
 
     [Theory]
@@ -61,7 +35,7 @@ public class BleServiceAdvertisementTests : IDisposable
     [InlineData(0x000000000001UL, "00:00:00:00:00:01")]
     public void FormatAddress_IsBigEndianUpperHex(ulong address, string expected)
     {
-        Assert.Equal(expected, BleService.FormatAddress(address));
+        Assert.Equal(expected, DeviceIdentity.FormatAddress(address));
     }
 
     [Fact]
@@ -72,12 +46,11 @@ public class BleServiceAdvertisementTests : IDisposable
     }
 
     [Fact]
-    public void Advertisement_RaisesSampleForTheDeviceGuid_AndMapsTheAddress()
+    public void Advertisement_RaisesSampleForTheDeviceGuid()
     {
         _source.Advertise(PhoneAddress, -63);
 
         Assert.Equal([new RssiSample(Phone, -63)], _samples);
-        Assert.Equal(Phone, _ble.GetUuidFromMac("00:11:22:33:44:55"));
     }
 
     [Fact]
@@ -155,11 +128,11 @@ public class BleServiceAdvertisementTests : IDisposable
         Assert.Equal(1, _availabilityChanges);
 
         _now += BleService.RetryInterval - TimeSpan.FromSeconds(1);
-        _ble.EnsureWatching();
+        _ble.Tick();
         Assert.Equal(1, _source.StartCount);
 
         _now += TimeSpan.FromSeconds(1);
-        _ble.EnsureWatching();
+        _ble.Tick();
         Assert.Equal(2, _source.StartCount);
         Assert.True(_ble.IsBluetoothAvailable);
         Assert.Null(_ble.LastBluetoothError);
@@ -175,7 +148,7 @@ public class BleServiceAdvertisementTests : IDisposable
 
         _source.StartException = null;
         _now += BleService.RetryInterval;
-        _ble.EnsureWatching();
+        _ble.Tick();
 
         Assert.True(_ble.IsBluetoothAvailable);
     }
@@ -183,23 +156,13 @@ public class BleServiceAdvertisementTests : IDisposable
     [Fact]
     public void EnsureWatching_DoesNothingBeforeStartOrWhileWatching()
     {
-        _ble.EnsureWatching();
+        _ble.Tick();
         Assert.Equal(0, _source.StartCount);
 
         _ble.StartWatching();
         _now += TimeSpan.FromMinutes(5);
-        _ble.EnsureWatching();
+        _ble.Tick();
         Assert.Equal(1, _source.StartCount);
-    }
-
-    [Fact]
-    public void EmitSimulatedSamples_DoesNothingWithARealSource()
-    {
-        _ble.AddMonitoredDevice(_ble.CreateDeviceGuid("12:34:56:78:9A:BC")); // the simulated tag's MAC
-
-        _ble.EmitSimulatedSamples();
-
-        Assert.Empty(_samples);
     }
 
     [Fact]
@@ -209,7 +172,7 @@ public class BleServiceAdvertisementTests : IDisposable
 
         _ble.StopScanning();
         _now += TimeSpan.FromMinutes(5);
-        _ble.EnsureWatching();
+        _ble.Tick();
 
         Assert.Equal(1, _source.StopCount);
         Assert.Equal(1, _source.StartCount);
@@ -232,7 +195,7 @@ public class BleServiceAdvertisementTests : IDisposable
         var simulated = new BleService(TimeSpan.Zero);
 
         simulated.StartWatching();
-        simulated.EnsureWatching();
+        simulated.Tick();
 
         Assert.True(simulated.IsBluetoothAvailable);
     }

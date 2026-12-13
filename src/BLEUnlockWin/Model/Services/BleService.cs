@@ -2,8 +2,6 @@ using BLEUnlockWin.Model;
 using BLEUnlockWin.Model.Bluetooth;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace BLEUnlockWin.Model.Services;
@@ -15,14 +13,14 @@ public readonly record struct RssiSample(Guid Device, int Rssi);
 
 /// <summary>
 /// Service for handling Bluetooth Low Energy operations: device discovery, the monitored set, and the RSSI
-/// sample stream. With an <see cref="IAdvertisementSource"/> it uses real Bluetooth; without one it simulates
-/// three fixed devices.
+/// sample stream (the macOS app's BLE class, minus presence, which is <see cref="Proximity.ProximityMonitor"/>).
+/// Advertisements come from an <see cref="IAdvertisementSource"/>: real Bluetooth, or the simulated devices.
 /// </summary>
 /// <remarks>
 /// The advertisement source raises its events on the UI thread, and the automation host ticks there too,
 /// so <see cref="RssiSampleReceived"/> and <see cref="BluetoothAvailabilityChanged"/> are raised on that thread.
 /// </remarks>
-public class BleService : IDeviceService
+public sealed class BleService : IBleService, IDisposable
 {
     /// <summary>How long after its last advertisement a device still appears in scan results.</summary>
     public static readonly TimeSpan DiscoveryWindow = TimeSpan.FromSeconds(30);
@@ -32,10 +30,10 @@ public class BleService : IDeviceService
 
     private readonly object _lock = new();
     private readonly HashSet<Guid> _monitoredDevices = new();
-    private readonly Dictionary<string, Guid> _macToUuidMap = new();
     private readonly Dictionary<Guid, SeenDevice> _seenDevices = new();
     private readonly TimeSpan _scanDuration;
-    private readonly IAdvertisementSource? _source;
+    private readonly IAdvertisementSource _source;
+    private readonly PairedDeviceResolver _paired = new();
     private readonly Func<TimeSpan> _clock;
 
     private bool _wantWatching;
@@ -49,22 +47,9 @@ public class BleService : IDeviceService
     /// <summary>The 16-bit service FD6F (Exposure Notification) as a full UUID.</summary>
     private static readonly Guid ExposureNotificationService = Guid.Parse("0000fd6f-0000-1000-8000-00805f9b34fb");
 
-    private List<PairedIdentity> _paired = new();
-    private readonly Dictionary<ulong, PairedIdentity?> _resolved = new();
 
     /// <summary>
-    /// Devices returned by the simulated scan (SIMULATION MODE, used when there is no advertisement source).
-    /// Address is a static MAC; RSSI is a fixed sample.
-    /// </summary>
-    private static readonly (string Mac, string Name, int Rssi)[] SimulatedDevices =
-    {
-        ("00:11:22:33:44:55", "Simulated Phone", -52),
-        ("AA:BB:CC:DD:EE:FF", "Simulated Watch", -67),
-        ("12:34:56:78:9A:BC", "Simulated Tag", -81)
-    };
-
-    /// <summary>
-    /// Create a simulated BLE service with the default simulated scan duration (1.5 s)
+    /// Create a simulated BLE service (<see cref="SimulatedAdvertisementSource"/>) with a 1.5 s scan
     /// </summary>
     public BleService() : this(TimeSpan.FromMilliseconds(1500)) { }
 
@@ -72,33 +57,29 @@ public class BleService : IDeviceService
     /// Create a BLE service.
     /// </summary>
     /// <param name="scanDuration">How long <see cref="ScanForDevices"/> waits (use TimeSpan.Zero in tests).</param>
-    /// <param name="source">Real advertisements; null simulates Bluetooth.</param>
+    /// <param name="source">Where advertisements come from; null simulates Bluetooth.</param>
     /// <param name="clock">Monotonic time; defaults to <see cref="Stopwatch"/>.</param>
     public BleService(TimeSpan scanDuration, IAdvertisementSource? source = null, Func<TimeSpan>? clock = null)
     {
         _scanDuration = scanDuration;
-        _source = source;
+        _source = source ?? new SimulatedAdvertisementSource();
         _clock = clock ?? (() => Stopwatch.GetElapsedTime(0));
 
-        if (_source != null)
-        {
-            _source.Received += OnAdvertisementReceived;
-            _source.Failed += OnSourceFailed;
-        }
+        _source.Received += OnAdvertisementReceived;
+        _source.Failed += OnSourceFailed;
     }
 
-    /// <summary>True when there is no real advertisement source.</summary>
-    public bool IsSimulated => _source is null;
+    /// <summary>True with the simulated devices.</summary>
+    public bool IsSimulated => _source.IsSimulated;
 
-    /// <summary>Whether Bluetooth scanning works (always true when simulated).</summary>
+    /// <summary>Whether Bluetooth scanning works.</summary>
     public bool IsBluetoothAvailable => _available;
 
     /// <summary>Why Bluetooth is unavailable, or null.</summary>
     public string? LastBluetoothError { get; private set; }
 
     /// <summary>
-    /// Raised for every RSSI reading of a device: from advertisements, or in simulation mode from
-    /// <see cref="EmitSimulatedSamples"/>.
+    /// Raised for every RSSI reading of a device, from its advertisements.
     /// </summary>
     public event EventHandler<RssiSample>? RssiSampleReceived;
 
@@ -111,21 +92,13 @@ public class BleService : IDeviceService
     public event EventHandler? BluetoothAvailabilityChanged;
 
     /// <summary>
-    /// Start BLE scanning
-    /// </summary>
-    public async Task StartScanningAsync()
-    {
-        await ScanForDevices();
-    }
-
-    /// <summary>
-    /// Start continuous scanning (no-op when simulated or already scanning). Failures are recorded in
+    /// Start continuous scanning (no-op when already scanning). Failures are recorded in
     /// <see cref="IsBluetoothAvailable"/> and retried by <see cref="EnsureWatching"/>.
     /// </summary>
     public void StartWatching()
     {
         _wantWatching = true;
-        if (_source is null || _watching)
+        if (_watching)
             return;
 
         _lastStartAttempt = _clock();
@@ -142,12 +115,15 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// Called once a second: restart scanning after a failure, at most every <see cref="RetryInterval"/>.
+    /// Called once a second: restart scanning after a failure, at most every <see cref="RetryInterval"/>, and
+    /// let the source act (the simulated source advertises).
     /// </summary>
-    public void EnsureWatching()
+    public void Tick()
     {
         if (_wantWatching && !_watching && _clock() - _lastStartAttempt >= RetryInterval)
             StartWatching();
+        if (_watching)
+            _source.Tick();
     }
 
     /// <summary>
@@ -156,7 +132,7 @@ public class BleService : IDeviceService
     public void StopScanning()
     {
         _wantWatching = false;
-        if (_source is null || !_watching)
+        if (!_watching)
             return;
 
         _watching = false;
@@ -192,24 +168,6 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// SIMULATION MODE: send one reading, at its fixed RSSI, for each monitored simulated device.
-    /// The automation host calls this once a second. Does nothing with a real advertisement source.
-    /// </summary>
-    public void EmitSimulatedSamples()
-    {
-        if (!IsSimulated)
-            return;
-
-        var monitored = GetMonitoredUuids();
-        foreach (var (mac, _, rssi) in SimulatedDevices)
-        {
-            var id = CreateDeviceGuid(mac);
-            if (monitored.Contains(id))
-                RssiSampleReceived?.Invoke(this, new RssiSample(id, rssi));
-        }
-    }
-
-    /// <summary>
     /// Check if a device is being monitored
     /// </summary>
     public bool IsMonitoring(Guid deviceId)
@@ -231,78 +189,8 @@ public class BleService : IDeviceService
         }
     }
 
-    /// <summary>
-    /// Format a 48-bit Bluetooth address as AA:BB:CC:DD:EE:FF.
-    /// </summary>
-    public static string FormatAddress(ulong address) =>
-        string.Join(":", Enumerable.Range(0, 6).Select(i => ((address >> (40 - 8 * i)) & 0xFF).ToString("X2")));
-
-    /// <summary>
-    /// Create a Guid from MAC address using SHA256 hash
-    /// </summary>
-    public Guid CreateDeviceGuid(string macAddress)
-    {
-        // Remove colons and use first 12 bytes of SHA256 hash
-        var cleanMac = macAddress.Replace(":", string.Empty);
-        byte[] data = Encoding.UTF8.GetBytes(cleanMac);
-        using (SHA256 sha256 = SHA256.Create())
-        {
-            byte[] hash = sha256.ComputeHash(data);
-            return new Guid(hash.Take(16).ToArray());
-        }
-    }
-
-    /// <summary>
-    /// Update MAC to UUID mapping
-    /// </summary>
-    public void UpdateMacToUuidMapping(string macAddress, Guid guid)
-    {
-        lock (_lock)
-        {
-            _macToUuidMap[macAddress] = guid;
-        }
-    }
-
-    /// <summary>
-    /// Get UUID from MAC address mapping, or null if not found
-    /// </summary>
-    public Guid? GetUuidFromMac(string macAddress)
-    {
-        lock (_lock)
-        {
-            return _macToUuidMap.TryGetValue(macAddress, out var guid) ? guid : null;
-        }
-    }
-
-    /// <summary>
-    /// Check if a GUID exists in MAC mappings
-    /// </summary>
-    public bool UuidExistsInMacMappings(Guid guid)
-    {
-        lock (_lock)
-        {
-            foreach (var pair in _macToUuidMap)
-            {
-                if (pair.Value == guid) return true;
-            }
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Toggle monitoring status for a device
-    /// </summary>
-    public void ToggleMonitoring(Guid deviceId)
-    {
-        if (IsMonitoring(deviceId))
-        {
-            RemoveMonitoredDevice(deviceId);
-        }
-        else
-        {
-            AddMonitoredDevice(deviceId);
-        }
-    }
+    /// <summary>The stable device ID for an address (<see cref="DeviceIdentity.IdFor"/>).</summary>
+    public Guid CreateDeviceGuid(string address) => DeviceIdentity.IdFor(address);
 
     /// <summary>
     /// Scan for devices and return those discovered. With real Bluetooth this starts continuous scanning if
@@ -312,9 +200,6 @@ public class BleService : IDeviceService
     /// <exception cref="InvalidOperationException">Bluetooth is unavailable.</exception>
     public async Task<List<Device>> ScanForDevices()
     {
-        if (IsSimulated)
-            return await SimulatedScan();
-
         StartWatching();
         if (!_watching)
             throw new InvalidOperationException($"Bluetooth unavailable: {LastBluetoothError}");
@@ -326,23 +211,10 @@ public class BleService : IDeviceService
     }
 
     /// <summary>
-    /// The devices heard within <see cref="DiscoveryWindow"/>, strongest first, without waiting
-    /// (the three fixed devices when simulated). Used by the tray menu's device list.
+    /// The devices heard within <see cref="DiscoveryWindow"/>, strongest first, without waiting. Used by the tray menu's device list.
     /// </summary>
     public List<Device> GetNearbyDevices()
     {
-        if (IsSimulated)
-        {
-            return SimulatedDevices
-                .OrderByDescending(d => d.Rssi)
-                .Select(d =>
-                {
-                    var id = CreateDeviceGuid(d.Mac);
-                    return new Device(id, d.Mac) { Name = d.Name, Rssi = d.Rssi, IsMonitored = IsMonitoring(id) };
-                })
-                .ToList();
-        }
-
         var since = _clock() - DiscoveryWindow;
         List<(Guid Id, SeenDevice Seen)> recent;
         lock (_lock)
@@ -367,40 +239,20 @@ public class BleService : IDeviceService
     /// <summary>
     /// The paired devices whose rotating addresses are resolved (PLAN §4 Risk 4); replaces any set before.
     /// </summary>
-    public void SetPairedDevices(IEnumerable<PairedIdentity> devices)
-    {
-        ArgumentNullException.ThrowIfNull(devices);
-        lock (_lock)
-        {
-            _paired = devices.Select(d => d with { IdentityAddress = d.IdentityAddress.ToUpperInvariant() }).ToList();
-            _resolved.Clear();
-        }
-    }
-
-    // Call with _lock held.
-    private PairedIdentity? PairedWithId(Guid id) => _paired.FirstOrDefault(p => CreateDeviceGuid(p.IdentityAddress) == id);
+    public void SetPairedDevices(IEnumerable<PairedIdentity> devices) => _paired.SetPairedDevices(devices);
 
     /// <summary>True for a paired device, identified by its identity address.</summary>
-    public bool IsPaired(Guid id)
-    {
-        lock (_lock)
-        {
-            return PairedWithId(id) != null;
-        }
-    }
+    public bool IsPaired(Guid id) => _paired.FindById(id) != null;
 
     /// <summary>
-    /// The Bluetooth address of a device heard at any time this session (or a simulated one); null if never heard.
+    /// The Bluetooth address of a device heard at any time this session; null if never heard.
     /// For a paired device, its identity address.
     /// </summary>
     public string? GetDeviceAddress(Guid id)
     {
-        if (IsSimulated)
-            return SimulatedDevices.Select(d => d.Mac).FirstOrDefault(mac => CreateDeviceGuid(mac) == id);
-
         lock (_lock)
         {
-            return _seenDevices.TryGetValue(id, out var seen) ? seen.Mac : PairedWithId(id)?.IdentityAddress;
+            return _seenDevices.TryGetValue(id, out var seen) ? seen.Mac : _paired.FindById(id)?.IdentityAddress;
         }
     }
 
@@ -409,47 +261,12 @@ public class BleService : IDeviceService
     /// </summary>
     public string? GetDeviceName(Guid id)
     {
-        if (IsSimulated)
-        {
-            foreach (var (mac, name, _) in SimulatedDevices)
-            {
-                if (CreateDeviceGuid(mac) == id)
-                    return name;
-            }
-            return null;
-        }
-
         lock (_lock)
         {
             if (_seenDevices.TryGetValue(id, out var seen))
                 return string.IsNullOrWhiteSpace(seen.Name) ? seen.Mac : seen.Name;
-            return PairedWithId(id)?.Name;
+            return _paired.FindById(id)?.Name;
         }
-    }
-
-    private async Task<List<Device>> SimulatedScan()
-    {
-        Console.WriteLine("[BLE] Starting device scan (simulated)...");
-
-        if (_scanDuration > TimeSpan.Zero)
-            await Task.Delay(_scanDuration);
-
-        var discovered = new List<Device>();
-        foreach (var (mac, name, rssi) in SimulatedDevices)
-        {
-            var uuid = CreateDeviceGuid(mac);
-            UpdateMacToUuidMapping(mac, uuid);
-
-            discovered.Add(new Device(uuid, mac)
-            {
-                Name = name,
-                Rssi = rssi,
-                IsMonitored = IsMonitoring(uuid)
-            });
-        }
-
-        Console.WriteLine($"[BLE] Scan complete. Discovered {discovered.Count} device(s).");
-        return discovered;
     }
 
     private void OnAdvertisementReceived(object? sender, BleAdvertisement advertisement)
@@ -459,8 +276,8 @@ public class BleService : IDeviceService
             return;
 
         // A paired device is known by its identity address, whichever address it advertises from.
-        var paired = Resolve(advertisement.Address);
-        var mac = paired?.IdentityAddress ?? FormatAddress(advertisement.Address);
+        var paired = _paired.Resolve(advertisement.Address);
+        var mac = paired?.IdentityAddress ?? DeviceIdentity.FormatAddress(advertisement.Address);
         var id = CreateDeviceGuid(mac);
         var now = _clock();
 
@@ -471,7 +288,6 @@ public class BleService : IDeviceService
 
         lock (_lock)
         {
-            _macToUuidMap[mac] = id;
             _seenDevices.TryGetValue(id, out var previous);
             var (name, isWeak) = ChooseName(advertisement, previous, paired);
             _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now, stable, isWeak);
@@ -506,31 +322,6 @@ public class BleService : IDeviceService
         return (previous?.Name ?? "", true);
     }
 
-    /// <summary>
-    /// The paired device this address belongs to: its identity address, or a resolvable private address made
-    /// with its key. Results are cached per address, since a phone keeps one address for many minutes.
-    /// </summary>
-    private PairedIdentity? Resolve(ulong address)
-    {
-        lock (_lock)
-        {
-            if (_paired.Count == 0)
-                return null;
-            if (_resolved.TryGetValue(address, out var cached))
-                return cached;
-
-            var mac = FormatAddress(address);
-            var match = _paired.FirstOrDefault(p => p.IdentityAddress == mac)
-                ?? (ResolvablePrivateAddress.IsResolvable(address)
-                    ? _paired.FirstOrDefault(p => ResolvablePrivateAddress.Resolves(p.Irk, address))
-                    : null);
-            if (_resolved.Count >= 4096) // bound the cache: strangers' addresses rotate too
-                _resolved.Clear();
-            _resolved[address] = match;
-            return match;
-        }
-    }
-
     private void OnSourceFailed(object? sender, string error)
     {
         _watching = false;
@@ -550,15 +341,11 @@ public class BleService : IDeviceService
     public void Dispose()
     {
         StopScanning();
-        if (_source != null)
-        {
-            _source.Received -= OnAdvertisementReceived;
-            _source.Failed -= OnSourceFailed;
-        }
+        _source.Received -= OnAdvertisementReceived;
+        _source.Failed -= OnSourceFailed;
         lock (_lock)
         {
             _monitoredDevices.Clear();
-            _macToUuidMap.Clear();
             _seenDevices.Clear();
         }
         GC.SuppressFinalize(this);
