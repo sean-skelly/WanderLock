@@ -1,4 +1,4 @@
-# Reads and writes the app's string files (src/BLEUnlockWin/Localization/Strings*.resx).
+# Reads and writes the app's string files (src/BLEUnlock/Lib/Localization/Strings*.resx).
 # Used by Export-Strings.ps1 and Import-Strings.ps1.
 
 Set-StrictMode -Version Latest
@@ -7,7 +7,7 @@ Set-StrictMode -Version Latest
 $script:SourcePrefix = 'en: '
 
 function Get-StringsFolder {
-    Join-Path $PSScriptRoot '..\src\BLEUnlockWin\Localization' | Resolve-Path | Select-Object -ExpandProperty Path
+    Join-Path $PSScriptRoot '..\src\BLEUnlock\Lib\Localization' | Resolve-Path | Select-Object -ExpandProperty Path
 }
 
 function Get-StringsPath([string] $Language) {
@@ -74,13 +74,23 @@ function Get-Placeholders([string] $Text) {
     ([regex]::Matches($Text, '\{(\d+)(?:[,:][^}]*)?\}') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique) -join ','
 }
 
-function New-SourceComment([string] $English) { $script:SourcePrefix + $English }
+# A draft (machine or AI translation not yet checked by a speaker of the language) ends its comment with this line.
+$script:DraftMarker = "`n[draft]"
+
+function New-SourceComment([string] $English, [switch] $Draft) {
+    $script:SourcePrefix + $English + $(if ($Draft) { $script:DraftMarker } else { '' })
+}
+
+# Whether a translation is a draft that still needs checking.
+function Test-Draft($Entry) { [bool] ($Entry.Comment -and $Entry.Comment.EndsWith($script:DraftMarker)) }
 
 # The English a translation was made from, or $null.
 function Get-SourceEnglish($Entry) {
-    if ($Entry.Comment -and $Entry.Comment.StartsWith($script:SourcePrefix)) { $Entry.Comment.Substring($script:SourcePrefix.Length) }
-    else { $null }
+    if (-not ($Entry.Comment -and $Entry.Comment.StartsWith($script:SourcePrefix))) { return $null }
+    $source = $Entry.Comment.Substring($script:SourcePrefix.Length)
+    if ($source.EndsWith($script:DraftMarker)) { $source = $source.Substring(0, $source.Length - $script:DraftMarker.Length) }
+    $source
 }
 
 Export-ModuleMember -Function Get-StringsFolder, Get-StringsPath, Get-TranslatedLanguages, Read-StringsResx,
-    Write-StringsResx, Get-Placeholders, New-SourceComment, Get-SourceEnglish
+    Write-StringsResx, Get-Placeholders, New-SourceComment, Get-SourceEnglish, Test-Draft

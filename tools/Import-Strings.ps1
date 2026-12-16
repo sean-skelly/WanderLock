@@ -3,7 +3,7 @@
     Brings translations from a CSV (made by Export-Strings.ps1) into the app's Strings.<language>.resx.
 
 .DESCRIPTION
-    For each row with a Translation, sets that string in src/BLEUnlockWin/Localization/Strings.<language>.resx,
+    For each row with a Translation, sets that string in src/BLEUnlock/Lib/Localization/Strings.<language>.resx,
     creating the file for a new language, and records the English it was translated from so a later change to
     the English shows as "outdated". Rows with an empty Translation leave the file as it is.
 
@@ -18,7 +18,11 @@
     The language, such as de or fr. Taken from a file name like Strings.de.csv when omitted.
 
 .PARAMETER StringsFolder
-    The folder holding Strings*.resx; src/BLEUnlockWin/Localization by default.
+    The folder holding Strings*.resx; src/BLEUnlock/Lib/Localization by default.
+
+.PARAMETER Draft
+    Marks every imported translation as a draft (a machine or AI translation nobody has checked yet). Without it,
+    a row is a draft only if its Status column says "draft"; a reviewer changes that to "done" once checked.
 
 .EXAMPLE
     ./tools/Import-Strings.ps1 ./Strings.fr.csv
@@ -28,7 +32,8 @@
 param(
     [Parameter(Mandatory, Position = 0)] [string] $Path,
     [string] $Language,
-    [string] $StringsFolder
+    [string] $StringsFolder,
+    [switch] $Draft
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,7 +77,8 @@ foreach ($row in $rows) {
     }
 
     # Records the English the translator saw, so a later change to it shows as outdated.
-    $entries[$row.Key] = [pscustomobject] @{ Value = $translation; Comment = (New-SourceComment $row.English) }
+    $isDraft = $Draft -or ($row.PSObject.Properties['Status'] -and $row.Status -eq 'draft')
+    $entries[$row.Key] = [pscustomobject] @{ Value = $translation; Comment = (New-SourceComment $row.English -Draft:$isDraft) }
     $imported++
 }
 

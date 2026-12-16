@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="BLEUnlock/Lib/BLEUnlock.csproj" />
+  <Project Path="BLEUnlock/Test/BLEUnlock.Test.csproj" />
+  <Project Path="BLEUnlock.ViewModel/Lib/BLEUnlock.ViewModel.csproj" />
+  <Project Path="BLEUnlock.ViewModel/Test/BLEUnlock.ViewModel.Test.csproj" />
+  <Project Path="BLEUnlock.Windows/Lib/BLEUnlock.Windows.csproj" />
+  <Project Path="BLEUnlock.Windows/Test/BLEUnlock.Windows.Test.csproj" />
+  <Project Path="BLEUnlock.Windows.CredentialProvider/Lib/BLEUnlock.Windows.CredentialProvider.csproj" />
+  <Project Path="BLEUnlock.Windows.CredentialProvider/Test/BLEUnlock.Windows.CredentialProvider.Test.csproj" />
+  <Project Path="BLEUnlock.Wpf/Lib/BLEUnlock.Wpf.csproj" />
+  <Project Path="BLEUnlock.Wpf/Test/BLEUnlock.Wpf.Test.csproj" />
+</Solution>

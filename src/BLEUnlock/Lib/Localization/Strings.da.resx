@@ -1,0 +1,651 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="about" xml:space="preserve">
+    <value>Om BLE Unlock Win</value>
+    <comment>en: About BLE Unlock Win</comment>
+  </data>
+  <data name="about_credit" xml:space="preserve">
+    <value>En Windows-version af macOS-appen:</value>
+    <comment>en: A Windows port of the macOS app:
+[draft]</comment>
+  </data>
+  <data name="about_description" xml:space="preserve">
+    <value>Låser denne pc, når din Bluetooth-enhed bevæger sig væk.</value>
+    <comment>en: Locks this PC when your Bluetooth device moves away.
+[draft]</comment>
+  </data>
+  <data name="about_fork" xml:space="preserve">
+    <value>macOS-fork af Skyearn</value>
+    <comment>en: macOS fork by Skyearn
+[draft]</comment>
+  </data>
+  <data name="about_original" xml:space="preserve">
+    <value>BLEUnlock af Takeshi Sone</value>
+    <comment>en: BLEUnlock by Takeshi Sone
+[draft]</comment>
+  </data>
+  <data name="about_version" xml:space="preserve">
+    <value>BLE Unlock Win version {0}</value>
+    <comment>en: BLE Unlock Win version {0}</comment>
+  </data>
+  <data name="action_locked" xml:space="preserve">
+    <value>Låste pc'en</value>
+    <comment>en: Locked the PC
+[draft]</comment>
+  </data>
+  <data name="action_turned_off_display" xml:space="preserve">
+    <value>Slukkede skærmen</value>
+    <comment>en: Turned the display off
+[draft]</comment>
+  </data>
+  <data name="action_unlock_requested" xml:space="preserve">
+    <value>Bad om at låse pc'en op ({0})</value>
+    <comment>en: Asked to unlock the PC ({0})
+[draft]</comment>
+  </data>
+  <data name="action_would_lock" xml:space="preserve">
+    <value>Ville låse pc'en</value>
+    <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_turn_off_display" xml:space="preserve">
+    <value>Ville slukke skærmen</value>
+    <comment>en: Would turn the display off
+[draft]</comment>
+  </data>
+  <data name="action_would_unlock" xml:space="preserve">
+    <value>Ville låse pc'en op ({0})</value>
+    <comment>en: Would unlock the PC ({0})
+[draft]</comment>
+  </data>
+  <data name="all_short" xml:space="preserve">
+    <value>Alle</value>
+    <comment>en: All</comment>
+  </data>
+  <data name="already_running" xml:space="preserve">
+    <value>BLE Unlock Win kører allerede. Ikonet findes i meddelelsesområdet på proceslinjen.</value>
+    <comment>en: BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.
+[draft]</comment>
+  </data>
+  <data name="any_short" xml:space="preserve">
+    <value>En</value>
+    <comment>en: Any</comment>
+  </data>
+  <data name="automatically_check_for_updates" xml:space="preserve">
+    <value>Søg automatisk efter opdateringer</value>
+    <comment>en: Automatically Check for Updates
+[draft]</comment>
+  </data>
+  <data name="bluetooth_error_disabled_by_policy" xml:space="preserve">
+    <value>Bluetooth er slået fra af din organisation</value>
+    <comment>en: Bluetooth is turned off by your organization
+[draft]</comment>
+  </data>
+  <data name="bluetooth_error_disabled_by_user" xml:space="preserve">
+    <value>Adgang til Bluetooth er slået fra i Windows-indstillinger</value>
+    <comment>en: Bluetooth access is turned off in Windows Settings
+[draft]</comment>
+  </data>
+  <data name="bluetooth_error_in_use" xml:space="preserve">
+    <value>Bluetooth er optaget</value>
+    <comment>en: Bluetooth is busy
+[draft]</comment>
+  </data>
+  <data name="bluetooth_error_not_supported" xml:space="preserve">
+    <value>Denne pc's Bluetooth understøtter ikke Bluetooth LE</value>
+    <comment>en: This PC's Bluetooth doesn't support Bluetooth LE
+[draft]</comment>
+  </data>
+  <data name="bluetooth_error_radio_not_available" xml:space="preserve">
+    <value>Bluetooth er slået fra, eller denne pc har ikke Bluetooth</value>
+    <comment>en: Bluetooth is off, or this PC has no Bluetooth
+[draft]</comment>
+  </data>
+  <data name="bluetooth_off_title" xml:space="preserve">
+    <value>Bluetooth er slået fra</value>
+    <comment>en: Bluetooth is off
+[draft]</comment>
+  </data>
+  <data name="bluetooth_power_warn" xml:space="preserve">
+    <value>Bluetooth er slået fra. Du skal slå den til for at få BLE Unlock Win til at virke.</value>
+    <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
+  </data>
+  <data name="bluetooth_unavailable" xml:space="preserve">
+    <value>Bluetooth er ikke tilgængelig: {0}</value>
+    <comment>en: Bluetooth unavailable: {0}
+[draft]</comment>
+  </data>
+  <data name="cancel" xml:space="preserve">
+    <value>Annuller</value>
+    <comment>en: Cancel</comment>
+  </data>
+  <data name="changing_address" xml:space="preserve">
+    <value>skiftende adresse</value>
+    <comment>en: changing address
+[draft]</comment>
+  </data>
+  <data name="check_for_updates" xml:space="preserve">
+    <value>Søg efter opdateringer…</value>
+    <comment>en: Check for Updates…
+[draft]</comment>
+  </data>
+  <data name="closer" xml:space="preserve">
+    <value>⬆Nærmere</value>
+    <comment>en: ⬆Closer</comment>
+  </data>
+  <data name="could_not_save" xml:space="preserve">
+    <value>{0} (kunne ikke gemme indstillingerne: {1})</value>
+    <comment>en: {0} (could not save settings: {1})
+[draft]</comment>
+  </data>
+  <data name="device" xml:space="preserve">
+    <value>Enhed</value>
+    <comment>en: Device</comment>
+  </data>
+  <data name="device_kind_apple_airplay" xml:space="preserve">
+    <value>Apple TV, HomePod eller Mac</value>
+    <comment>en: Apple TV, HomePod or Mac
+[draft]</comment>
+  </data>
+  <data name="device_kind_apple_audio" xml:space="preserve">
+    <value>AirPods eller Beats</value>
+    <comment>en: AirPods or Beats
+[draft]</comment>
+  </data>
+  <data name="device_kind_apple_nearby" xml:space="preserve">
+    <value>Apple iPhone, iPad eller Mac</value>
+    <comment>en: Apple iPhone, iPad or Mac
+[draft]</comment>
+  </data>
+  <data name="device_kind_fast_pair" xml:space="preserve">
+    <value>Fast Pair-tilbehør</value>
+    <comment>en: Fast Pair accessory
+[draft]</comment>
+  </data>
+  <data name="device_kind_find_my" xml:space="preserve">
+    <value>Find-tilbehør</value>
+    <comment>en: Find My accessory
+[draft]</comment>
+  </data>
+  <data name="device_kind_heart_rate" xml:space="preserve">
+    <value>Pulsmåler</value>
+    <comment>en: Heart rate monitor
+[draft]</comment>
+  </data>
+  <data name="device_kind_input" xml:space="preserve">
+    <value>Tastatur eller mus</value>
+    <comment>en: Keyboard or mouse
+[draft]</comment>
+  </data>
+  <data name="device_kind_maker" xml:space="preserve">
+    <value>{0}-enhed</value>
+    <comment>en: {0} device
+[draft]</comment>
+  </data>
+  <data name="device_kind_tile" xml:space="preserve">
+    <value>Tile-tracker</value>
+    <comment>en: Tile tracker
+[draft]</comment>
+  </data>
+  <data name="device_name_default" xml:space="preserve">
+    <value>Denne enhed oplyser kun navnet "{0}", så den kan ikke skelnes fra andre. Par den med denne pc i Bluetooth-indstillingerne, og vælg den derefter igen.</value>
+    <comment>en: This device only gives the name "{0}", so it can't be told apart from others. Pair it with this PC in Bluetooth settings, then select it again.
+[draft]</comment>
+  </data>
+  <data name="device_name_unreadable" xml:space="preserve">
+    <value>Kunne ikke læse navnet på {0}. Bring den tættere på pc'en, og prøv igen.</value>
+    <comment>en: Couldn't read the name of {0}. Bring it closer to the PC and try again.
+[draft]</comment>
+  </data>
+  <data name="device_not_set" xml:space="preserve">
+    <value>Enheden er ikke valgt</value>
+    <comment>en: Device not selected</comment>
+  </data>
+  <data name="device_unnamed" xml:space="preserve">
+    <value>Enhed {0}</value>
+    <comment>en: Device {0}
+[draft]</comment>
+  </data>
+  <data name="disabled" xml:space="preserve">
+    <value>Deaktivere</value>
+    <comment>en: Disable</comment>
+  </data>
+  <data name="display_last_turned_off" xml:space="preserve">
+    <value>Skærm sidst slukket</value>
+    <comment>en: Display last turned off
+[draft]</comment>
+  </data>
+  <data name="do_not_lock" xml:space="preserve">
+    <value>Lås ikke</value>
+    <comment>en: Do Not Lock
+[draft]</comment>
+  </data>
+  <data name="do_not_lock_help" xml:space="preserve">
+    <value>Manglende signaler opdaterer kun enhedens status. Vedvarende svage signaler kan stadig udløse låsning baseret på afstand.</value>
+    <comment>en: Missing advertisements only update device status. Sustained weak signals can still trigger distance-based locking.
+[draft]</comment>
+  </data>
+  <data name="download_update" xml:space="preserve">
+    <value>Hent</value>
+    <comment>en: Download
+[draft]</comment>
+  </data>
+  <data name="dry_run_display_off" xml:space="preserve">
+    <value>Prøvekørsel: Skærmen ville være blevet slukket.</value>
+    <comment>en: Dry run: the display would have been turned off.
+[draft]</comment>
+  </data>
+  <data name="dry_run_label" xml:space="preserve">
+    <value>Prøvekørsel: Låsning simuleres</value>
+    <comment>en: Dry run: locking is simulated
+[draft]</comment>
+  </data>
+  <data name="dry_run_locked" xml:space="preserve">
+    <value>Prøvekørsel: Denne computer ville være blevet låst.</value>
+    <comment>en: Dry run: this computer would have been locked.
+[draft]</comment>
+  </data>
+  <data name="dry_run_tag" xml:space="preserve">
+    <value>prøvekørsel</value>
+    <comment>en: dry run
+[draft]</comment>
+  </data>
+  <data name="enter_password" xml:space="preserve">
+    <value>Indtast adgangskode for at låse låseskærmen op.</value>
+    <comment>en: Enter password to unlock the lock screen.</comment>
+  </data>
+  <data name="farther" xml:space="preserve">
+    <value>⬇Længere væk</value>
+    <comment>en: ⬇Farther</comment>
+  </data>
+  <data name="install_unlock_support" xml:space="preserve">
+    <value>Installer understøttelse af oplåsning…</value>
+    <comment>en: Install Unlock Support…
+[draft]</comment>
+  </data>
+  <data name="last_lock" xml:space="preserve">
+    <value>Seneste låsning</value>
+    <comment>en: Last lock
+[draft]</comment>
+  </data>
+  <data name="launch_at_login" xml:space="preserve">
+    <value>Start ved login</value>
+    <comment>en: Launch at Login</comment>
+  </data>
+  <data name="license" xml:space="preserve">
+    <value>Licens</value>
+    <comment>en: License
+[draft]</comment>
+  </data>
+  <data name="lock_delay" xml:space="preserve">
+    <value>Forsinkelse til låsning</value>
+    <comment>en: Delay to Lock</comment>
+  </data>
+  <data name="lock_now" xml:space="preserve">
+    <value>Lås skærm nu</value>
+    <comment>en: Lock Screen Now</comment>
+  </data>
+  <data name="lock_settings" xml:space="preserve">
+    <value>Lock Settings</value>
+    <comment>en: Lock Settings</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>Minimum RSSI</value>
+    <comment>en: Minimum RSSI
+[draft]</comment>
+  </data>
+  <data name="minute" xml:space="preserve">
+    <value>minut</value>
+    <comment>en: minute</comment>
+  </data>
+  <data name="minutes" xml:space="preserve">
+    <value>minutter</value>
+    <comment>en: minutes</comment>
+  </data>
+  <data name="monitor_status_device_detected" xml:space="preserve">
+    <value>{0}: {1}dBm{2}</value>
+    <comment>en: {0}: {1}dBm{2}
+[draft]</comment>
+  </data>
+  <data name="monitor_status_device_not_detected" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>en: {0}: {1}
+[draft]</comment>
+  </data>
+  <data name="monitor_status_not_detected" xml:space="preserve">
+    <value>Fundet {0}/{1}, intet signal</value>
+    <comment>en: Detected {0}/{1}, no signal
+[draft]</comment>
+  </data>
+  <data name="monitor_status_strongest_detected" xml:space="preserve">
+    <value>Fundet {0}/{1}, stærkeste {2}dBm</value>
+    <comment>en: Detected {0}/{1}, strongest {2}dBm
+[draft]</comment>
+  </data>
+  <data name="monitoring_device" xml:space="preserve">
+    <value>Overvåger {0}</value>
+    <comment>en: Monitoring {0}
+[draft]</comment>
+  </data>
+  <data name="no_minimum" xml:space="preserve">
+    <value>Intet minimum</value>
+    <comment>en: No Minimum
+[draft]</comment>
+  </data>
+  <data name="not_detected" xml:space="preserve">
+    <value>Signal ikke fundet</value>
+    <comment>en: Signal not detected</comment>
+  </data>
+  <data name="notification_device_away" xml:space="preserve">
+    <value>Enheden er væk</value>
+    <comment>en: Device is away</comment>
+  </data>
+  <data name="notification_display_off" xml:space="preserve">
+    <value>Skærmen er blevet slukket af BLE Unlock Win.</value>
+    <comment>en: The display has been turned off by BLE Unlock Win.
+[draft]</comment>
+  </data>
+  <data name="notification_locked" xml:space="preserve">
+    <value>Denne computer er blevet låst af BLE Unlock Win</value>
+    <comment>en: This computer has been locked by BLE Unlock Win</comment>
+  </data>
+  <data name="notification_lost_signal" xml:space="preserve">
+    <value>Signalet er tabt</value>
+    <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_update_available" xml:space="preserve">
+    <value>Opdatering er tilgængelig.</value>
+    <comment>en: Update is available.</comment>
+  </data>
+  <data name="notify_on_lock" xml:space="preserve">
+    <value>Giv besked ved låsning</value>
+    <comment>en: Notify on Lock
+[draft]</comment>
+  </data>
+  <data name="ok" xml:space="preserve">
+    <value>OK</value>
+    <comment>en: OK</comment>
+  </data>
+  <data name="open_release_page" xml:space="preserve">
+    <value>Vil du åbne udgivelsessiden?</value>
+    <comment>en: Open the release page?
+[draft]</comment>
+  </data>
+  <data name="open_releases" xml:space="preserve">
+    <value>Åbn udgivelser</value>
+    <comment>en: Open Releases
+[draft]</comment>
+  </data>
+  <data name="other_lock_after_delay" xml:space="preserve">
+    <value>Lås op efter {0} sekunder</value>
+    <comment>en: Unlock After {0} Seconds
+[draft]</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>Lås kun op efter at have været væk og tilbage</value>
+    <comment>en: Unlock Only After Walking Away and Back
+[draft]</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>Lås op, når skærmen vækkes</value>
+    <comment>en: Unlock When the Screen Is Woken
+[draft]</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>Låsning med Win+L og ved inaktivitet</value>
+    <comment>en: Win+L and Idle Locks
+[draft]</comment>
+  </data>
+  <data name="pair_for_mac_hint" xml:space="preserve">
+    <value>Pair to stabilize random address tracking →</value>
+    <comment>en: Pair to stabilize random address tracking →</comment>
+  </data>
+  <data name="password_empty" xml:space="preserve">
+    <value>Angiv en adgangskode.</value>
+    <comment>en: Enter a password.
+[draft]</comment>
+  </data>
+  <data name="password_info" xml:space="preserve">
+    <value>Brug adgangskoden til din Windows-konto, ikke din pinkode. Den gemmes krypteret til din Windows-konto.</value>
+    <comment>en: Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.
+[draft]</comment>
+  </data>
+  <data name="password_not_set" xml:space="preserve">
+    <value>Der er ikke indstillet et kodeord.</value>
+    <comment>en: Password is not set.</comment>
+  </data>
+  <data name="password_rejected" xml:space="preserve">
+    <value>Den gemte adgangskode virkede ikke. Hvis din Windows-adgangskode er ændret, skal du bruge Indstil adgangskode…</value>
+    <comment>en: The stored password didn't work. If your Windows password changed, use Set Password…
+[draft]</comment>
+  </data>
+  <data name="password_save_failed" xml:space="preserve">
+    <value>Adgangskoden kunne ikke gemmes: {0}</value>
+    <comment>en: The password could not be saved: {0}
+[draft]</comment>
+  </data>
+  <data name="pause_media" xml:space="preserve">
+    <value>Sæt medier på pause under låsning</value>
+    <comment>en: Pause Media While Locked
+[draft]</comment>
+  </data>
+  <data name="presence_away" xml:space="preserve">
+    <value>Væk</value>
+    <comment>en: Away
+[draft]</comment>
+  </data>
+  <data name="presence_not_all" xml:space="preserve">
+    <value>Ikke alle til stede</value>
+    <comment>en: Not all present
+[draft]</comment>
+  </data>
+  <data name="presence_paused" xml:space="preserve">
+    <value>Sat på pause</value>
+    <comment>en: Paused
+[draft]</comment>
+  </data>
+  <data name="presence_present" xml:space="preserve">
+    <value>Til stede</value>
+    <comment>en: Present
+[draft]</comment>
+  </data>
+  <data name="prevent_lock_while_pc_active" xml:space="preserve">
+    <value>Lås ikke, mens pc'en er i brug</value>
+    <comment>en: Prevent Locking While PC Is in Use
+[draft]</comment>
+  </data>
+  <data name="quit" xml:space="preserve">
+    <value>Afslut BLE Unlock Win</value>
+    <comment>en: Quit BLE Unlock Win</comment>
+  </data>
+  <data name="reason_away" xml:space="preserve">
+    <value>væk</value>
+    <comment>en: away
+[draft]</comment>
+  </data>
+  <data name="reason_lost" xml:space="preserve">
+    <value>mistet</value>
+    <comment>en: lost
+[draft]</comment>
+  </data>
+  <data name="release_notes" xml:space="preserve">
+    <value>Versionsnoter</value>
+    <comment>en: Release Notes</comment>
+  </data>
+  <data name="remove_unlock_support" xml:space="preserve">
+    <value>Fjern understøttelse af oplåsning…</value>
+    <comment>en: Remove Unlock Support…
+[draft]</comment>
+  </data>
+  <data name="returned" xml:space="preserve">
+    <value>Vendt tilbage: {0}</value>
+    <comment>en: Returned: {0}
+[draft]</comment>
+  </data>
+  <data name="running_hint_text" xml:space="preserve">
+    <value>Klik på dette ikon for at vælge den enhed, der skal overvåges.</value>
+    <comment>en: Click this icon to choose the device to monitor.
+[draft]</comment>
+  </data>
+  <data name="running_hint_title" xml:space="preserve">
+    <value>BLE Unlock Win kører</value>
+    <comment>en: BLE Unlock Win is running
+[draft]</comment>
+  </data>
+  <data name="save_failed" xml:space="preserve">
+    <value>Kunne ikke gemme indstillingerne: {0}</value>
+    <comment>en: Could not save settings: {0}
+[draft]</comment>
+  </data>
+  <data name="scanning" xml:space="preserve">
+    <value>Scanning…</value>
+    <comment>en: Scanning…</comment>
+  </data>
+  <data name="seconds" xml:space="preserve">
+    <value>seconder</value>
+    <comment>en: seconds</comment>
+  </data>
+  <data name="set_password" xml:space="preserve">
+    <value>Indstil adgangskode…</value>
+    <comment>en: Set Password…</comment>
+  </data>
+  <data name="sleep_display" xml:space="preserve">
+    <value>Slå skærmen fra ved låsning</value>
+    <comment>en: Turn Off Screen on Lock</comment>
+  </data>
+  <data name="timeout" xml:space="preserve">
+    <value>Timeout for manglende signal</value>
+    <comment>en: No-Signal Timeout</comment>
+  </data>
+  <data name="unknown_device" xml:space="preserve">
+    <value>ukendt enhed</value>
+    <comment>en: unknown device
+[draft]</comment>
+  </data>
+  <data name="unlock_settings" xml:space="preserve">
+    <value>Unlock Settings</value>
+    <comment>en: Unlock Settings</comment>
+  </data>
+  <data name="unlock_support_install_failed" xml:space="preserve">
+    <value>Understøttelse af oplåsning kunne ikke installeres: {0}</value>
+    <comment>en: Unlock support could not be installed: {0}
+[draft]</comment>
+  </data>
+  <data name="unlock_support_installed" xml:space="preserve">
+    <value>Understøttelse af oplåsning er installeret. Den bruges, næste gang denne pc låses.</value>
+    <comment>en: Unlock support was installed. It is used the next time this PC is locked.
+[draft]</comment>
+  </data>
+  <data name="unlock_support_not_found" xml:space="preserve">
+    <value>Log på-tilføjelsesprogrammet blev ikke fundet i {0}.</value>
+    <comment>en: The sign-in plug-in wasn't found at {0}.
+[draft]</comment>
+  </data>
+  <data name="unlock_support_not_included" xml:space="preserve">
+    <value>Denne version indeholder ikke log på-tilføjelsesprogrammet.</value>
+    <comment>en: This build doesn't include the sign-in plug-in.
+[draft]</comment>
+  </data>
+  <data name="unlock_support_remove_failed" xml:space="preserve">
+    <value>Understøttelse af oplåsning kunne ikke fjernes: {0}</value>
+    <comment>en: Unlock support could not be removed: {0}
+[draft]</comment>
+  </data>
+  <data name="unlock_support_removed" xml:space="preserve">
+    <value>Understøttelse af oplåsning er fjernet.</value>
+    <comment>en: Unlock support was removed.
+[draft]</comment>
+  </data>
+  <data name="update_available_message" xml:space="preserve">
+    <value>BLE Unlock Win {0} er tilgængelig.</value>
+    <comment>en: BLE Unlock Win {0} is available.
+[draft]</comment>
+  </data>
+  <data name="update_available_title" xml:space="preserve">
+    <value>Opdatering tilgængelig</value>
+    <comment>en: Update Available
+[draft]</comment>
+  </data>
+  <data name="update_check_failed" xml:space="preserve">
+    <value>Kunne ikke søge efter opdateringer</value>
+    <comment>en: Failed to Check for Updates
+[draft]</comment>
+  </data>
+  <data name="update_invalid_response" xml:space="preserve">
+    <value>Ugyldigt svar om udgivelsen fra GitHub</value>
+    <comment>en: Invalid GitHub release response
+[draft]</comment>
+  </data>
+  <data name="update_up_to_date" xml:space="preserve">
+    <value>BLE Unlock Win er opdateret.</value>
+    <comment>en: BLE Unlock Win is up to date.
+[draft]</comment>
+  </data>
+  <data name="updates" xml:space="preserve">
+    <value>Opdateringer</value>
+    <comment>en: Updates
+[draft]</comment>
+  </data>
+  <data name="updates_available" xml:space="preserve">
+    <value>Opdateringer (tilgængelig)</value>
+    <comment>en: Updates (Available)
+[draft]</comment>
+  </data>
+  <data name="use_screensaver_to_lock" xml:space="preserve">
+    <value>Brug screensaver til at låse</value>
+    <comment>en: Use Screensaver to Lock</comment>
+  </data>
+  <data name="visit_homepage" xml:space="preserve">
+    <value>Besøg hjemmesiden</value>
+    <comment>en: Visit Homepage</comment>
+  </data>
+  <data name="wake_on_proximity" xml:space="preserve">
+    <value>Vågn op på nærhed</value>
+    <comment>en: Wake on Proximity</comment>
+  </data>
+  <data name="wake_settings" xml:space="preserve">
+    <value>Vågnindstillinger</value>
+    <comment>en: Wake Settings</comment>
+  </data>
+  <data name="wake_without_unlocking" xml:space="preserve">
+    <value>Vågn op uden at låse op</value>
+    <comment>en: Wake without Unlocking</comment>
+  </data>
+  <data name="when_away" xml:space="preserve">
+    <value>Når væk</value>
+    <comment>en: When Away
+[draft]</comment>
+  </data>
+  <data name="when_away_display_off" xml:space="preserve">
+    <value>Sluk kun skærmen</value>
+    <comment>en: Turn Off the Display Only
+[draft]</comment>
+  </data>
+  <data name="when_away_lock" xml:space="preserve">
+    <value>Lås pc'en</value>
+    <comment>en: Lock the PC
+[draft]</comment>
+  </data>
+  <data name="woke_display" xml:space="preserve">
+    <value>Vækkede skærmen (vendt tilbage: {0})</value>
+    <comment>en: Woke the display (returned: {0})
+[draft]</comment>
+  </data>
+  <data name="would_wake_display" xml:space="preserve">
+    <value>Ville vække skærmen (vendt tilbage: {0})</value>
+    <comment>en: Would wake the display (returned: {0})
+[draft]</comment>
+  </data>
+</root>

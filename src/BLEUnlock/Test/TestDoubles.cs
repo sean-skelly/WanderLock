@@ -1,0 +1,97 @@
+namespace BLEUnlock.Test;
+
+// Hand-written test doubles shared by several test classes. They hold state the tests drive or inspect;
+// simple stubs and call checks use Moq instead (Mock.Of, Verify, Raise, Invocations).
+
+/// <summary>Real Bluetooth stand-in: tests inject advertisements and failures.</summary>
+internal sealed class FakeAdvertisementSource : IAdvertisementSource
+{
+    public int StartCount;
+    public int StopCount;
+    public Exception? StartException { get; set; }
+
+    private readonly SingleListener<(Action<BleAdvertisement> Received, Action<string> Failed)> _listener = new();
+
+    public IDisposable Listen(Action<BleAdvertisement> received, Action<string> failed) =>
+        _listener.Listen((received, failed));
+
+    public void Start()
+    {
+        StartCount++;
+        if (StartException is not null)
+            throw StartException;
+    }
+
+    public void Stop() => StopCount++;
+
+    public void Advertise(ulong address, int rssi, string name = "", IReadOnlyList<Guid>? services = null,
+        IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified) =>
+        _listener.Current.Received?.Invoke(new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType));
+
+    public void Fail(string error) => _listener.Current.Failed?.Invoke(error);
+
+    public bool HasListener => _listener.Current.Received is not null;
+}
+
+/// <summary>Records the workstation actions in order ("lock", "screensaver", "off", "wake").</summary>
+internal sealed class RecordingWorkstation : IWorkstation
+{
+    public readonly List<string> Actions = [];
+    public bool IsLocked => false;
+    public void Lock() => Actions.Add("lock");
+    public void StartScreensaver() => Actions.Add("screensaver");
+    public void TurnOffDisplay() => Actions.Add("off");
+    public void WakeDisplay() => Actions.Add("wake");
+}
+
+/// <summary>Reversible but not the identity, so a test can see that only protected bytes are stored.</summary>
+internal sealed class XorProtector : ISecretProtector
+{
+    public bool Fail { get; set; }
+
+    public byte[] Protect(byte[] data) => [.. data.Select(b => (byte)(b ^ 0xA5))];
+
+    public byte[] Unprotect(byte[] data) => Fail
+        ? throw new System.Security.Cryptography.CryptographicException("cannot decrypt")
+        : [.. data.Select(b => (byte)(b ^ 0xA5))];
+}
+
+/// <summary>An automation engine for tests that need one but don't look at it: no devices, dry run.</summary>
+internal static class TestEngine
+{
+    public static ProximityAutomationEngine Create(Settings settings) =>
+        new(new ProximityMonitor(() => TimeSpan.Zero, settings), Mock.Of<IIdleTimeSource>(), new DryRunWorkstation(), settings);
+}
+
+/// <summary>Reads device names over a connection; each test completes the reads by hand.</summary>
+internal sealed class FakeNameReader : IDeviceNameReader
+{
+    private readonly Dictionary<ulong, TaskCompletionSource<DeviceNameRead?>> _pending = [];
+
+    public List<ulong> Calls { get; } = [];
+
+    /// <summary>Whether each call asked for the model too.</summary>
+    public List<bool> ModelRequested { get; } = [];
+
+    public Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel,
+        CancellationToken token)
+    {
+        Calls.Add(address);
+        ModelRequested.Add(includeModel);
+        var read = new TaskCompletionSource<DeviceNameRead?>();
+        _pending[address] = read;
+        return read.Task;
+    }
+
+    public void Complete(ulong address, string? name, string model = "") =>
+        Take(address).SetResult(name is null ? null : new DeviceNameRead(name, model));
+
+    public void Fail(ulong address, Exception error) => Take(address).SetException(error);
+
+    private TaskCompletionSource<DeviceNameRead?> Take(ulong address)
+    {
+        var read = _pending[address];
+        _pending.Remove(address);
+        return read;
+    }
+}

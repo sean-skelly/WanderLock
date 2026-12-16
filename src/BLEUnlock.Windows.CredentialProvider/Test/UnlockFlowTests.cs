@@ -1,0 +1,410 @@
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.Marshalling;
+using BLEUnlock.Windows.CredentialProvider.Interop;
+using BLEUnlock.Windows.CredentialProvider.Protocol;
+
+namespace BLEUnlock.Windows.CredentialProvider.Test;
+
+/// <summary>
+/// From the app's request to LogonUI's sign-in: the provider offers one credential with automatic sign-in,
+/// the credential returns the packed unlock logon once, and everything else fails closed.
+/// </summary>
+public sealed unsafe partial class UnlockFlowTests
+{
+    private const string UserSid = "S-1-5-21-1-2-3-1001";
+    private const uint Negotiate = 42;
+
+    private TimeSpan _now = TimeSpan.FromSeconds(100);
+    private readonly Mock<ICredentialProviderEvents> _events = new();
+    private readonly BleUnlockCredentialProvider _provider;
+
+    public UnlockFlowTests()
+    {
+        _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>())).Returns(HResults.S_OK);
+        _provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null);
+    }
+
+    // The user and user array stay hand-written: their methods take raw pointers, which Moq can't set up.
+    // [GeneratedComClass] lets them be handed to native code as COM objects, as LogonUI's own ones are.
+    [GeneratedComClass]
+    private sealed partial class FakeUser(string sid, string qualifiedName) : ICredentialProviderUser
+    {
+        public int GetSid(out nint value) { value = Marshal.StringToCoTaskMemUni(sid); return HResults.S_OK; }
+        public int GetProviderID(out Guid providerId) { providerId = Guid.Empty; return HResults.S_OK; }
+        public int GetStringValue(PropertyKey* key, out nint value)
+        {
+            var asked = *key;
+            var wanted = PropertyKey.QualifiedUserName;
+            value = asked.FormatId == wanted.FormatId && asked.PropertyId == wanted.PropertyId
+                ? Marshal.StringToCoTaskMemUni(qualifiedName) : 0;
+            return value == 0 ? HResults.E_INVALIDARG : HResults.S_OK;
+        }
+        public int GetValue(PropertyKey* key, nint propVariant) => HResults.E_NOTIMPL;
+    }
+
+    [GeneratedComClass]
+    private sealed partial class FakeUsers(params ICredentialProviderUser[] users) : ICredentialProviderUserArray
+    {
+        public int SetProviderFilter(Guid* providerToFilterTo) => HResults.S_OK;
+        public int GetAccountOptions(out int options) { options = 0; return HResults.S_OK; }
+        public int GetCount(out uint count) { count = (uint)users.Length; return HResults.S_OK; }
+        public int GetAt(uint index, out ICredentialProviderUser? user) { user = users[index]; return HResults.S_OK; }
+    }
+
+    private void LockScreen(params ICredentialProviderUser[] users) => LockScreen(_provider, users);
+
+    private void LockScreen(BleUnlockCredentialProvider provider, params ICredentialProviderUser[] users)
+    {
+        Assert.Equal(HResults.S_OK, provider.SetUsageScenario(CredentialProviderUsageScenario.UnlockWorkstation, 0));
+        Assert.Equal(HResults.S_OK, provider.SetUserArray(new FakeUsers(users.Length == 0
+            ? [new FakeUser(UserSid, @"MicrosoftAccount\alex@example.com")] : users)));
+        Assert.Equal(HResults.S_OK, provider.Advise(_events.Object, 7));
+    }
+
+    private static UnlockReply Request(BleUnlockCredentialProvider provider, string password) =>
+        provider.RequestUnlock(password.ToCharArray());
+
+    private ICredentialProviderCredential2 OfferedCredential()
+    {
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out var defaultIndex, out var autoLogon));
+        Assert.Equal(1u, count);
+        Assert.Equal(0u, defaultIndex);
+        Assert.Equal(1, autoLogon);
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialAt(0, out var credential));
+        return Assert.IsType<ICredentialProviderCredential2>(credential, exactMatch: false);
+    }
+
+    private static (CredentialProviderGetSerializationResponse Response, CredentialProviderCredentialSerialization Serialization, byte[] Bytes)
+        Serialize(ICredentialProviderCredential credential)
+    {
+        Assert.Equal(HResults.S_OK, credential.GetSerialization(out var response, out var serialization, out var status, out _));
+        Assert.Equal(0, status);
+        var bytes = new byte[serialization.SerializationSize];
+        if (serialization.Serialization != 0)
+        {
+            Marshal.Copy(serialization.Serialization, bytes, 0, bytes.Length);
+            Marshal.FreeCoTaskMem(serialization.Serialization);
+        }
+        return (response, serialization, bytes);
+    }
+
+    [Fact]
+    public void Request_OnTheLockScreen_IsAccepted_AndLogonUIIsTold()
+    {
+        LockScreen();
+
+        Assert.Equal(UnlockReply.Accepted, Request(_provider, "pw"));
+
+        _events.Verify(e => e.CredentialsChanged(7), Times.Once());
+        _events.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public void TheCredential_SignsTheUserIn_Once()
+    {
+        LockScreen();
+        Request(_provider, "pw!");
+        var credential = OfferedCredential();
+
+        var (response, serialization, bytes) = Serialize(credential);
+
+        Assert.Equal(CredentialProviderGetSerializationResponse.ReturnCredentialFinished, response);
+        Assert.Equal(Negotiate, serialization.AuthenticationPackage);
+        Assert.Equal(Exports.ProviderClsid, serialization.CredentialProvider);
+        Assert.Equal(KerbUnlockLogon.Pack("MicrosoftAccount", "alex@example.com", "pw!"), bytes);
+        var (Response, _, Bytes) = Serialize(credential);
+        Assert.Equal(CredentialProviderGetSerializationResponse.NoCredentialFinished, Response);
+        Assert.Empty(Bytes);
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+    }
+
+    [Fact]
+    public void AFailedPackageLookup_OffersNoCredential_AndUsesUpThePassword()
+    {
+        // The lookup comes before the password is packed, so nothing packed is left behind in unmanaged memory.
+        var provider = new BleUnlockCredentialProvider(() => _now, () => throw new InvalidOperationException("LSA"), "THISPC",
+            startServer: _ => null);
+        LockScreen(provider);
+        Request(provider, "pw");
+        Assert.Equal(HResults.S_OK, provider.GetCredentialAt(0, out var credential));
+
+        var (response, serialization, _) = Serialize(credential!);
+
+        Assert.Equal(CredentialProviderGetSerializationResponse.NoCredentialFinished, response);
+        Assert.Equal(0, serialization.Serialization);
+        Assert.Null(provider.TakePassword());
+    }
+
+    [Fact]
+    public void TheCredential_BelongsToTheLockedUser()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+
+        Assert.Equal(HResults.S_OK, OfferedCredential().GetUserSid(out var sid));
+        Assert.Equal(UserSid, Marshal.PtrToStringUni(sid));
+        Marshal.FreeCoTaskMem(sid);
+    }
+
+    [Fact]
+    public void ALocalAccount_UsesTheComputerName()
+    {
+        LockScreen(new FakeUser(UserSid, "alex"));
+        Request(_provider, "pw");
+
+        Assert.Equal(KerbUnlockLogon.Pack("THISPC", "alex", "pw"), Serialize(OfferedCredential()).Bytes);
+    }
+
+    [Fact]
+    public void ARequest_ExpiresIfLogonUIDoesNotTakeIt()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+
+        _now += BleUnlockCredentialProvider.RequestLifetime + TimeSpan.FromSeconds(1);
+
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+    }
+
+    [Fact]
+    public void AFailedSignIn_DropsTheCredential()
+    {
+        LockScreen();
+        Request(_provider, "wrong");
+        var credential = OfferedCredential();
+        Serialize(credential);
+
+        Assert.Equal(HResults.S_OK, credential.ReportResult(unchecked((int)0xC000006D), 0, out var text, out _)); // STATUS_LOGON_FAILURE
+        Assert.Equal(0, text);
+
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+        _events.Verify(e => e.CredentialsChanged(7), Times.Exactly(2)); // offered, then withdrawn
+    }
+
+    [Fact]
+    public void AfterAFailedSignIn_FurtherRequestsAreRefused_UntilTheNextLock()
+    {
+        // One wrong password only: Windows locks local accounts out after 10 by default.
+        LockScreen();
+        Request(_provider, "old password");
+        OfferedCredential().ReportResult(unchecked((int)0xC000006D), 0, out _, out _);
+
+        Assert.Equal(UnlockReply.PasswordRejected, Request(_provider, "old password"));
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+    }
+
+    [Fact]
+    public void ARequestNobodyTakes_IsWipedByTheTimer()
+    {
+        var expiries = new List<Action>();
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+            schedule: (delay, action) =>
+            {
+                Assert.Equal(BleUnlockCredentialProvider.RequestLifetime, delay);
+                expiries.Add(action);
+                return new NoOpDisposable();
+            });
+        LockScreen(provider);
+        Request(provider, "pw");
+
+        Assert.Single(expiries)();
+
+        Assert.Equal(HResults.S_OK, provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+        Assert.Null(provider.TakePassword());
+    }
+
+    private sealed class NoOpDisposable : IDisposable
+    {
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public void NotAdvised_OrAnotherScenario_IsNotLocked()
+    {
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+
+        _provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0);
+        _provider.SetUserArray(new FakeUsers(new FakeUser(UserSid, "alex")));
+        _provider.Advise(_events.Object, 1);
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+
+        LockScreen();
+        _provider.UnAdvise();
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void SeveralUsers_FailClosed()
+    {
+        LockScreen(new FakeUser(UserSid, "a"), new FakeUser("S-1-5-21-1-2-3-1002", "b"));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void TheServer_StartsForTheLockedUser_AndStopsOnUnadvise()
+    {
+        var started = new List<string>();
+        var stopped = 0;
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: sid =>
+        {
+            started.Add(sid.Value);
+            return new Disposable(() => stopped++);
+        });
+
+        provider.SetUsageScenario(CredentialProviderUsageScenario.UnlockWorkstation, 0);
+        provider.SetUserArray(new FakeUsers(new FakeUser(UserSid, "alex")));
+        Assert.Empty(started); // not before Advise
+        provider.Advise(_events.Object, 1);
+        Assert.Equal([UserSid], started);
+
+        provider.UnAdvise();
+        Assert.Equal(1, stopped);
+    }
+
+    private sealed class Disposable(Action onDispose) : IDisposable
+    {
+        public void Dispose() => onDispose();
+    }
+
+    [Fact]
+    public void TheTile_HasOneLabel()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+        var credential = OfferedCredential();
+
+        Assert.Equal(HResults.S_OK, _provider.GetFieldDescriptorCount(out var count));
+        Assert.Equal(1u, count);
+        CredentialProviderFieldDescriptor* descriptor;
+        Assert.Equal(HResults.S_OK, _provider.GetFieldDescriptorAt(0, &descriptor));
+        Assert.Equal(CredentialProviderFieldType.LargeText, descriptor->Type);
+        Assert.Equal("BLE Unlock Win", Marshal.PtrToStringUni(descriptor->Label));
+        Marshal.FreeCoTaskMem(descriptor->Label);
+        Marshal.FreeCoTaskMem((nint)descriptor);
+
+        Assert.Equal(HResults.S_OK, credential.GetStringValue(0, out var label));
+        Assert.Equal("BLE Unlock Win", Marshal.PtrToStringUni(label));
+        Marshal.FreeCoTaskMem(label);
+        Assert.Equal(HResults.S_OK, credential.GetFieldState(0, out var state, out _));
+        Assert.Equal(CredentialProviderFieldState.DisplayInBoth, state);
+        Assert.Equal(HResults.E_INVALIDARG, credential.GetStringValue(1, out _));
+    }
+
+    // ----- LogonUI's notification, and several threads at once -----
+
+    [Theory]
+    [InlineData(unchecked((int)0x8001010E))] // RPC_E_WRONG_THREAD
+    [InlineData(HResults.E_FAIL)]
+    public void IfLogonUICannotBeTold_TheRequestIsNotAccepted_AndNothingIsLeftWaiting(int failure)
+    {
+        // Otherwise the app hears "accepted" while the lock screen never asks for the credential.
+        _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>())).Returns(failure);
+        LockScreen();
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+        Assert.Null(_provider.TakePassword());
+    }
+
+    [Fact]
+    public void IfTellingLogonUIThrows_TheRequestIsNotAccepted()
+    {
+        _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>())).Throws(new COMException("gone", HResults.E_FAIL));
+        LockScreen();
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+        Assert.Null(_provider.TakePassword());
+    }
+
+    [Fact]
+    public void LogonUI_MaySignIn_FromInsideTheNotification()
+    {
+        // LogonUI may enumerate and sign in before CredentialsChanged returns: no lock may be held across it.
+        byte[]? signedInWith = null;
+        _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>()))
+            .Callback(() => signedInWith = Serialize(OfferedCredential()).Bytes)
+            .Returns(HResults.S_OK);
+        LockScreen();
+
+        var reply = Deadline.Run(TimeSpan.FromSeconds(10), "a request signed in during its notification",
+            () => Request(_provider, "pw"));
+
+        Assert.Equal(UnlockReply.Accepted, reply);
+        Assert.Equal(KerbUnlockLogon.Pack("MicrosoftAccount", "alex@example.com", "pw"), signedInWith);
+        Assert.Null(_provider.TakePassword()); // used once
+    }
+
+    [Fact]
+    public void RequestsTimersSignInsAndUnadvise_AtOnce_NeverDeadlock_AndUseEachPasswordOnce()
+    {
+        // The pipe thread, the expiry timers and LogonUI's thread all reach the provider at once.
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+            schedule: (_, action) => new Timer(_ => action(), null, TimeSpan.FromMilliseconds(Random.Shared.Next(0, 3)),
+                Timeout.InfiniteTimeSpan));
+        LockScreen(provider);
+        const int rounds = 2000;
+        var accepted = 0;
+        var signIns = 0;
+        var errors = new List<Exception>();
+
+        void Loop(Action round) => Enumerable.Range(0, rounds).ToList().ForEach(_ =>
+        {
+            try
+            {
+                round();
+            }
+            catch (Exception ex)
+            {
+                lock (errors)
+                    errors.Add(ex);
+            }
+        });
+
+        Deadline.Run(TimeSpan.FromSeconds(30), "requests, timers, sign-ins and UnAdvise at once", () =>
+        {
+            var threads = new[]
+            {
+                new Thread(() => Loop(() => // the pipe thread
+                {
+                    if (Request(provider, "pw") == UnlockReply.Accepted)
+                        Interlocked.Increment(ref accepted);
+                })),
+                new Thread(() => Loop(() => // LogonUI: enumerate and sign in
+                {
+                    provider.GetCredentialCount(out var count, out _, out _);
+                    if (count == 0 || provider.GetCredentialAt(0, out var credential) != HResults.S_OK || credential is null)
+                        return;
+                    credential.GetSerialization(out var response, out var serialization, out _, out _);
+                    if (response == CredentialProviderGetSerializationResponse.ReturnCredentialFinished)
+                    {
+                        Interlocked.Increment(ref signIns);
+                        Marshal.FreeCoTaskMem(serialization.Serialization);
+                    }
+                })),
+                new Thread(() => Loop(() => // LogonUI: the lock screen goes and comes back
+                {
+                    provider.UnAdvise();
+                    provider.Advise(_events.Object, 7);
+                })),
+            };
+            foreach (var thread in threads)
+            {
+                thread.IsBackground = true; // a hung one must not keep the test run alive
+                thread.Start();
+            }
+            foreach (var thread in threads)
+                thread.Join();
+        });
+
+        Assert.Empty(errors);
+        Assert.InRange(signIns, 0, accepted);
+    }
+}

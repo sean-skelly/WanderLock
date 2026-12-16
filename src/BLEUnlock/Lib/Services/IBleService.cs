@@ -1,0 +1,41 @@
+namespace BLEUnlock.Services;
+
+/// <summary>
+/// Bluetooth as the rest of the app sees it: devices heard nearby, the monitored set, and the stream of RSSI
+/// readings (the macOS app's BLE class). Implemented by <see cref="BleService"/>. A class that only needs device
+/// names or Bluetooth's availability takes <see cref="IDeviceDirectory"/> or <see cref="IBluetoothStatus"/> instead.
+/// </summary>
+public interface IBleService : IDeviceDirectory, IBluetoothStatus
+{
+    /// <summary>
+    /// Report every RSSI reading of a device to <paramref name="sampleReceived"/>, and each change of the monitored
+    /// set to <paramref name="monitoredDevicesChanged"/>, until the returned handle is disposed. The one listener is
+    /// the automation host, which feeds the proximity monitor.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Someone already listens.</exception>
+    IDisposable Listen(Action<RssiSample> sampleReceived, Action monitoredDevicesChanged);
+
+    /// <summary>Start continuous scanning.</summary>
+    void StartWatching();
+
+    /// <summary>Called once a second: retries scanning after a failure.</summary>
+    void Tick();
+
+    /// <summary>The devices heard recently, strongest first, without waiting.</summary>
+    List<Device> GetNearbyDevices();
+
+    void AddMonitoredDevice(Guid deviceId);
+
+    void RemoveMonitoredDevice(Guid deviceId);
+
+    HashSet<Guid> GetMonitoredUuids();
+
+    /// <summary>The paired devices whose rotating addresses are recognised; replaces any set before.</summary>
+    void SetPairedDevices(IEnumerable<PairedIdentity> devices);
+
+    /// <summary>The devices followed by the name they give; replaces any set before.</summary>
+    void SetFollowedDevices(IEnumerable<FollowedIdentity> devices);
+
+    /// <summary>Read the name a listed device gives over a brief connection; null if it can't be read.</summary>
+    Task<IdentifiedName?> ReadDeviceNameAsync(Guid id);
+}

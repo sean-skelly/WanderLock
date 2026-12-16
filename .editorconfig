@@ -1,0 +1,66 @@
+root = true
+
+[*.cs]
+indent_style = space
+indent_size = 4
+
+# ----- Report every code-style (IDExxxx) rule as a suggestion -----
+# Suggestions show in Visual Studio's Error List under Messages, and in the build (EnforceCodeStyleInBuild).
+# Rules below that state this codebase's own conventions take precedence.
+dotnet_analyzer_diagnostic.category-Style.severity = suggestion
+dotnet_analyzer_diagnostic.category-CodeQuality.severity = suggestion
+
+# ----- This codebase's conventions -----
+
+# var everywhere (IDE0007 flags an explicit type where var would do)
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
+dotnet_diagnostic.IDE0008.severity = none
+
+# File-scoped namespaces (IDE0161 flags a block-scoped one)
+csharp_style_namespace_declarations = file_scoped
+dotnet_diagnostic.IDE0160.severity = none
+
+# Braces: optional for a single statement; the code mixes both on purpose
+csharp_prefer_braces = when_multiline
+dotnet_diagnostic.IDE0011.severity = none
+
+# Expression bodies (=>) for one-liners, block bodies otherwise; mixed on purpose, so not reported
+csharp_style_expression_bodied_methods = when_on_single_line
+csharp_style_expression_bodied_constructors = false
+csharp_style_expression_bodied_operators = when_on_single_line
+csharp_style_expression_bodied_properties = when_on_single_line
+csharp_style_expression_bodied_indexers = when_on_single_line
+csharp_style_expression_bodied_accessors = when_on_single_line
+csharp_style_expression_bodied_lambdas = when_on_single_line
+csharp_style_expression_bodied_local_functions = when_on_single_line
+dotnet_diagnostic.IDE0021.severity = none
+dotnet_diagnostic.IDE0022.severity = none
+dotnet_diagnostic.IDE0023.severity = none
+dotnet_diagnostic.IDE0024.severity = none
+dotnet_diagnostic.IDE0025.severity = none
+dotnet_diagnostic.IDE0026.severity = none
+dotnet_diagnostic.IDE0027.severity = none
+dotnet_diagnostic.IDE0053.severity = none
+dotnet_diagnostic.IDE0061.severity = none
+
+# Parentheses only where needed: operator precedence is relied on (IDE0048 would add them "for clarity")
+dotnet_diagnostic.IDE0048.severity = none
+
+# An ignored return value is fine without a discard (IDE0058); unused results that matter are CA1806
+csharp_style_unused_value_expression_statement_preference = discard_variable
+dotnet_diagnostic.IDE0058.severity = none
+
+# if/return is fine where it reads better than ?: (IDE0046); ?: is still welcome where it reads well
+dotnet_style_prefer_conditional_expression_over_return = false
+dotnet_diagnostic.IDE0046.severity = none
+
+# Switches needn't name every enum value (IDE0072 for expressions, IDE0010 for statements): a _ arm or
+# default is a deliberate choice here, and enums from Windows or read from the pipe can hold any value
+dotnet_diagnostic.IDE0072.severity = none
+dotnet_diagnostic.IDE0010.severity = none
+
+# "Could be static" (CA1822) only for private and internal members: public ones may be used where the
+# analyzer can't see, such as WPF bindings in XAML, which can't find a static property
+dotnet_code_quality.CA1822.api_surface = private, internal

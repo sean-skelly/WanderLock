@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Windows implementations of the model's interfaces: Bluetooth (WinRT), lock, idle time, sleep and wake,
+    the display, toasts, launch at login, media sessions, secrets (DPAPI), the sign-in pipe and its installer.
+    Any Windows front end (WPF today) uses it.
+
+    Inside BLEUnlock.* namespaces a bare "Windows.Devices..." would mean BLEUnlock.Windows.Devices: reach WinRT
+    through using lines at the top of the file (or global::Windows...).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Code-style (IDExxxx) rules are reported by the build too, not only in the editor -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- For the code [LibraryImport] generates for the Win32 calls; no hand-written unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WinForms only for WindowsDisplayEvents' message window -->
+    <UseWindowsForms>true</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WinForms and System.Drawing are imported explicitly where used -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <!-- The model's namespaces, for every file -->
+    <Using Include="BLEUnlock.Bluetooth" />
+    <Using Include="BLEUnlock.Localization" />
+    <Using Include="BLEUnlock.Proximity" />
+    <Using Include="BLEUnlock.Services" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BLEUnlock\Lib\BLEUnlock.csproj" />
+    <!-- The pipe protocol and CLSID shared with the sign-in plug-in -->
+    <ProjectReference Include="..\..\BLEUnlock.Windows.CredentialProvider\Lib\BLEUnlock.Windows.CredentialProvider.csproj" />
+  </ItemGroup>
+
+</Project>

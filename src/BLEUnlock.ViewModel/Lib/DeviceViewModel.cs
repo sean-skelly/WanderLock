@@ -1,0 +1,138 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace BLEUnlock.ViewModel;
+
+/// <summary>
+/// Starting and stopping monitoring of a device, for the tray menu's Devices list, and following a device with
+/// changing addresses by its name. The BLE service's monitored set is the single source of truth.
+/// </summary>
+/// <remarks>
+/// Monitoring changes are saved through the settings service.
+/// </remarks>
+/// <param name="toasts">Reports the result of following a device by name, which ends after the menu has closed.</param>
+public partial class DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService,
+    IToastNotifier toasts) : ObservableObject
+{
+    private readonly IBleService _bleService = bleService ?? throw new ArgumentNullException(nameof(bleService));
+    private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
+    private readonly ISettingsService _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
+    private readonly IToastNotifier _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
+
+    /// <summary>
+    /// The outcome of the latest start ("Monitoring …") or name read, shown as a notification after a name read;
+    /// empty before either, and after a device is stopped.
+    /// </summary>
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = string.Empty;
+
+    /// <summary>The tag of the notification reporting the result of following a device by name.</summary>
+    public const string FollowTag = "follow";
+
+    /// <summary>The name read started by the last <see cref="SetMonitoring"/> of a rotating device (tests wait for it).</summary>
+    public Task Following { get; private set; } = Task.CompletedTask;
+
+    /// <summary>
+    /// Start or stop monitoring a device and save the change: the tray menu's Devices list. False if it
+    /// couldn't be saved; it still applies until the app closes.
+    /// </summary>
+    /// <param name="error">Why it couldn't be saved, or empty.</param>
+    /// <remarks>
+    /// A device advertising from rotating addresses (listed in grey) is followed by the name it gives instead
+    /// (<see cref="FollowByNameAsync"/>, PLAN §4 Risk 4 step 4); stopping a followed device stops following it.
+    /// </remarks>
+    public bool SetMonitoring(Guid id, bool monitor, out string error)
+    {
+        if (monitor && IsRotating(id))
+        {
+            Following = FollowByNameAsync(id);
+            error = "";
+            return true;
+        }
+
+        if (monitor)
+            _bleService.AddMonitoredDevice(id);
+        else
+            _bleService.RemoveMonitoredDevice(id);
+
+        var name = _bleService.GetDeviceName(id) ?? id.ToString();
+        StatusText = monitor ? _strings.Format(Text.MonitoringDevice, name) : string.Empty;
+
+        var saved = TrySave(() => _settingsService.Change(settings =>
+        {
+            if (monitor)
+            {
+                settings.MonitoringUuids.Add(id);
+                return;
+            }
+            settings.MonitoringUuids.Remove(id);
+            if (FollowedNameOf(id) is { } followedName)
+                settings.Unfollow(followedName);
+        }), out error);
+        if (!saved && monitor)
+            StatusText = _strings.Format(Text.CouldNotSave, StatusText, error);
+
+        return saved;
+    }
+
+    /// <summary>
+    /// Follow a device with rotating addresses by the name it gives: read it over a brief connection; a name of
+    /// its own is saved and monitored, a default name ("iPhone": the phone isn't paired with this PC) or a failed
+    /// read is reported, as a notification.
+    /// </summary>
+    public async Task FollowByNameAsync(Guid id)
+    {
+        var label = _bleService.GetDeviceName(id) ?? id.ToString();
+
+        var found = await _bleService.ReadDeviceNameAsync(id);
+        if (found is null)
+        {
+            Report(_strings.Format(Text.DeviceNameUnreadable, label));
+            return;
+        }
+        if (DeviceNaming.IsDefaultName(found.Name))
+        {
+            Report(_strings.Format(Text.DeviceNameDefault, found.Name));
+            return;
+        }
+
+        if (!TrySave(() => _settingsService.Change(s => s.Follow(found.Name, found.CompanyId, found.Model)), out var error))
+        {
+            Report(_strings.Format(Text.CouldNotSave, label, error));
+            return;
+        }
+        if (SetMonitoring(DeviceIdentity.IdForName(found.Name), true, out _)
+            && AppleModelNames.Describe(found.Model) is { Length: > 0 } model)
+            StatusText = _strings.Format(Text.MonitoringDevice, $"{found.Name} ({model})");
+        _toasts.Show(FollowTag, AppInfo.Name, StatusText);
+    }
+
+    private void Report(string message)
+    {
+        StatusText = message;
+        _toasts.Show(FollowTag, AppInfo.Name, message);
+    }
+
+    /// <summary>A nearby device heard from rotating addresses that aren't recognised.</summary>
+    private bool IsRotating(Guid id) =>
+        _bleService.GetNearbyDevices().FirstOrDefault(d => d.Uuid == id) is { HasStableAddress: false };
+
+    /// <summary>The name a device is followed by, if this ID is a followed device's.</summary>
+    private string? FollowedNameOf(Guid id) =>
+        _settingsService.Settings.FollowedDevices.FirstOrDefault(f => f.Id == id)?.Name;
+
+    /// <summary>Run a save; false, with the error's message, if the file couldn't be written.</summary>
+    private static bool TrySave(Action save, out string error)
+    {
+        try
+        {
+            save();
+            error = "";
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+}

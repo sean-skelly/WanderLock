@@ -3,7 +3,7 @@
     Lists the app's UI strings for translators: one CSV per language.
 
 .DESCRIPTION
-    Reads src/BLEUnlockWin/Localization/Strings.resx (English) and Strings.<language>.resx, and writes
+    Reads src/BLEUnlock/Lib/Localization/Strings.resx (English) and Strings.<language>.resx, and writes
     Strings.<language>.csv with one row per English string:
 
         Key          the string's key (don't change it)
@@ -11,7 +11,9 @@
         Translation  the current translation; fill in or correct this column
         Status       missing  - not translated yet (the app shows English)
                      outdated - the English has changed since it was translated
-                     done     - translated from the current English
+                     draft    - a machine or AI translation nobody has checked yet; correct it if
+                                needed and change the status to done
+                     done     - translated from the current English and checked
         Note         where the string appears and what {0}, {1}… stand for
 
     Keep {0}, {1}… in the translation; the import rejects a translation whose placeholders differ.
@@ -25,10 +27,10 @@
     Where to write the CSV files; the current folder by default.
 
 .PARAMETER ToDo
-    Only list the strings that are missing or outdated.
+    Only list the strings that are missing, outdated or drafts.
 
 .PARAMETER StringsFolder
-    The folder holding Strings*.resx; src/BLEUnlockWin/Localization by default.
+    The folder holding Strings*.resx; src/BLEUnlock/Lib/Localization by default.
 
 .EXAMPLE
     ./tools/Export-Strings.ps1 -Language fr
@@ -67,6 +69,7 @@ $summary = foreach ($lang in $Language) {
         $status =
             if (-not $entry) { 'missing' }
             elseif ((Get-SourceEnglish $entry) -ne $source.Value) { 'outdated' }
+            elseif (Test-Draft $entry) { 'draft' }
             else { 'done' }
         [pscustomobject] @{
             Key         = $key
@@ -86,6 +89,7 @@ $summary = foreach ($lang in $Language) {
         Language = $lang
         Done     = if ($counts -and $counts['done']) { $counts['done'].Count } else { 0 }
         Outdated = if ($counts -and $counts['outdated']) { $counts['outdated'].Count } else { 0 }
+        Draft    = if ($counts -and $counts['draft']) { $counts['draft'].Count } else { 0 }
         Missing  = if ($counts -and $counts['missing']) { $counts['missing'].Count } else { 0 }
         File     = $path
     }

@@ -1,0 +1,77 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The WPF front end: the tray icon and windows (View/), startup, and the wiring of everything (AppServices). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The shipped file names stay BLEUnlockWin.exe / BLEUnlockWin.dll -->
+    <AssemblyName>BLEUnlockWin</AssemblyName>
+    <RootNamespace>BLEUnlock.Wpf</RootNamespace>
+    <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Code-style (IDExxxx) rules are reported by the build too, not only in the editor -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <!-- For the code [LibraryImport] generates for the Win32 calls; no hand-written unsafe code -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseWPF>true</UseWPF>
+    <!-- WinForms only for the tray icon (NotifyIcon, PLAN Risk 2) -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- The .exe's icon; made by tools/MakeAppIcon.cs from the same drawing as the tray icon -->
+    <ApplicationIcon>Assets\BLEUnlockWin.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Keep WPF names unambiguous: WinForms and System.Drawing are imported explicitly where used -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <!-- The libraries' namespaces, for every file -->
+    <Using Include="BLEUnlock.Bluetooth" />
+    <Using Include="BLEUnlock.Localization" />
+    <Using Include="BLEUnlock.Proximity" />
+    <Using Include="BLEUnlock.Services" />
+    <Using Include="BLEUnlock.ViewModel" />
+    <Using Include="BLEUnlock.Windows" />
+    <Using Include="BLEUnlock.Wpf.View" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BLEUnlock\Lib\BLEUnlock.csproj" />
+    <ProjectReference Include="..\..\BLEUnlock.ViewModel\Lib\BLEUnlock.ViewModel.csproj" />
+    <ProjectReference Include="..\..\BLEUnlock.Windows\Lib\BLEUnlock.Windows.csproj" />
+    <!-- The sign-in plug-in: its CLSID is shared from its source (its native build is embedded on publish, below) -->
+    <ProjectReference Include="..\..\BLEUnlock.Windows.CredentialProvider\Lib\BLEUnlock.Windows.CredentialProvider.csproj" />
+  </ItemGroup>
+
+  <!--
+    Release as one self-contained exe (PLAN decision 13):
+      dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64
+    gives src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/BLEUnlockWin.exe, with no .NET install needed.
+    WPF can't be compiled with Native AOT, so the exe is normal .NET packed into one file.
+  -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- WPF's DirectWriteForwarder.dll (mixed native/.NET) can't load from inside the bundle, so the exe
+         unpacks its contents on first run (to %TEMP%\.net) and runs from there -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <!-- NETSDK1244 recommends in-memory loading, which is exactly what fails for WPF here -->
+    <NoWarn>$(NoWarn);NETSDK1244</NoWarn>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+
+  <!--
+    The exe carries the sign-in plug-in's native build (Native AOT, needs the Visual Studio C++ build tools),
+    which Install Unlock Support… writes to Program Files (BundledUnlockSupport.cs). Only when building
+    for a runtime, so normal builds and the tests stay fast.
+  -->
+  <Target Name="BundleUnlockSupport" BeforeTargets="AssignTargetPaths" Condition="'$(RuntimeIdentifier)' != ''">
+    <PropertyGroup>
+      <UnlockSupportDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)unlock-support'))</UnlockSupportDir>
+    </PropertyGroup>
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\..\BLEUnlock.Windows.CredentialProvider\Lib\BLEUnlock.Windows.CredentialProvider.csproj&quot; -c Release -r $(RuntimeIdentifier) -o &quot;$(UnlockSupportDir)&quot; -nologo -v q" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(UnlockSupportDir)\BLEUnlockWin.CredentialProvider.dll" LogicalName="BLEUnlockWin.CredentialProvider.native.dll" />
+    </ItemGroup>
+  </Target>
+
+</Project>

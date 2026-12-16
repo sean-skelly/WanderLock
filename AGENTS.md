@@ -19,7 +19,7 @@ This ensures agents have the latest project information before proceeding with a
 
 ## 1. Consult Task-Specific Documentation
 
-For detailed technical guidance, consult specific files in `docs/`:
+For detailed technical guidance, consult specific files in `docs/` (the whole app) or `src/<project>/Docs/` (one project):
 
 | Topic | Document | Use When... |
 |-------|----------|-------------|
@@ -27,8 +27,10 @@ For detailed technical guidance, consult specific files in `docs/`:
 | API Design & Mapping | [`docs/API-DESIGN.md`](./docs/API-DESIGN.md) | Understanding device models, interfaces, ViewModels |
 | Architecture | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | System design patterns, component relationships |
 | Feature Comparison | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity |
+| Localization | [`src/BLEUnlock/Docs/LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) | Adding or changing UI text, translations |
+| Sign-in plug-in | [`src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | Changing the plug-in, its installation, or testing unlock |
 
-**Rule:** When working on a specific task, first consult the relevant `docs/` file before implementing changes.
+**Rule:** When working on a specific task, first consult the relevant `docs/` or `src/<project>/Docs/` file before implementing changes.
 
 ---
 
@@ -36,7 +38,7 @@ For detailed technical guidance, consult specific files in `docs/`:
 
 These technology and architecture decisions are locked-in and should never be altered:
 
-- **Platform**: `.NET 11`, Windows (`net11.0-windows`)
+- **Platform**: `.NET 11`, Windows (`net11.0-windows`). Exception, approved 2026-12-15: the model and view models (`BLEUnlock`, `BLEUnlock.ViewModel`) and their tests (`BLEUnlock.Test`, `BLEUnlock.ViewModel.Test`) target plain `net11.0`, so another front end (MAUI, macOS) can use them; everything Windows-specific stays `net11.0-windows`
 - **UI Framework**: WPF (Windows Presentation Foundation) for the UI component
 - **Architecture Pattern**: MVVM (Model-View-ViewModel) design pattern
 - **Test Framework**: xUnit v3 MTP with Microsoft Testing Platform
@@ -61,7 +63,7 @@ All new code changes must be accompanied by corresponding tests before being con
 ### When Adding New Code
 
 **For new classes/methods in source files:**
-- Write test first in `src/BLEUnlockWin.Tests/` folder
+- Write test first in the project's `Test` folder, beside its `Lib` folder (for example `src/BLEUnlock/Test/` for code in `src/BLEUnlock/Lib/`)
 - Test must fail before implementing functionality
 - Implement minimum code to pass test
 - Refactor while maintaining green tests
@@ -91,7 +93,7 @@ These files can be modified by agents:
 
 ### User Approval Required Before Editing
 - `.gitignore` - version control configuration
-- `docs/` folder - documentation is collaborative
+- `docs/` and `src/<project>/Docs/` folders - documentation is collaborative
 - **`.csproj` files** - ONLY for adding/removing package references or major configuration changes
 
 ### No Approval Needed (Safe to Edit)
@@ -211,7 +213,7 @@ edit({"path": "file.md", "oldString": "<exact string from read output>", "newStr
 - Output format: Cobertura XML (human-readable, no external tools needed)
 
 ### Test Execution
-- Standard command: `dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal`
+- Standard command: `dotnet test --solution src\BLEUnlock.slnx --verbosity minimal` (all test projects; or `dotnet test <project>.csproj` for one)
 - This runs tests without creating persistent artifact files
 
 ---
@@ -249,7 +251,7 @@ If an agent encounters uncertainty about whether to make a change:
 |--------|------------------|-------|
 | Edit source code (`.cs`, `.xaml`) | ❌ No | Safe to edit directly |
 | Add/remove NuGet package in `.csproj` | ✅ Yes | Ask before modifying dependencies |
-| Modify docs/ folder | ✅ Yes | Get user approval |
+| Modify `docs/` or `src/<project>/Docs/` | ✅ Yes | Get user approval |
 | Update `.gitignore` | ✅ Yes | Ask before changes |
 | Change immutable decisions | ❌ No (don't do) | Never modify without explicit request |
 | Clean `TestResults/` | ✅ Manual only | User controls cleanup |

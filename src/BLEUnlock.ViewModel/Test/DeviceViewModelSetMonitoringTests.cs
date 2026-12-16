@@ -1,0 +1,102 @@
+namespace BLEUnlock.ViewModel.Test;
+
+/// <summary>
+/// <see cref="DeviceViewModel.SetMonitoring"/>: the single path for starting and stopping monitoring,
+/// used by the tray menu.
+/// </summary>
+public sealed class DeviceViewModelSetMonitoringTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
+    private readonly BleService _ble = new();
+    private readonly SettingsService _settings;
+    private readonly DeviceViewModel _vm;
+
+    public DeviceViewModelSetMonitoringTests()
+    {
+        _settings = new SettingsService(_path, new XorProtector());
+        _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>());
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(Path.GetDirectoryName(_path)))
+            Directory.Delete(Path.GetDirectoryName(_path)!, recursive: true);
+    }
+
+    [Fact]
+    public void Constructor_RejectsNullArguments()
+    {
+        var toasts = Mock.Of<IToastNotifier>();
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(null!, TestStrings.English, _settings, toasts));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, null!, _settings, toasts));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, null!, toasts));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, _settings, null!));
+    }
+
+    [Fact]
+    public void SetMonitoring_StartsAndStops_AndPersists()
+    {
+        var phone = BleService.CreateDeviceGuid("00:11:22:33:44:55");
+
+        _vm.SetMonitoring(phone, true, out _);
+
+        Assert.True(_ble.IsMonitoring(phone));
+        Assert.Contains(phone, _settings.Settings.MonitoringUuids);
+        Assert.Contains(phone.ToString(), File.ReadAllText(_path));
+        Assert.StartsWith("Monitoring ", _vm.StatusText);
+
+        _vm.SetMonitoring(phone, false, out _);
+
+        Assert.False(_ble.IsMonitoring(phone));
+        Assert.DoesNotContain(phone, _settings.Settings.MonitoringUuids);
+        Assert.Equal(string.Empty, _vm.StatusText);
+    }
+
+    [Fact]
+    public void SetMonitoring_ChangesTheSettings_LikeAnyOtherChange()
+    {
+        var id = Guid.NewGuid();
+        var changes = 0;
+        using var listening = _settings.Listen(() => changes++);
+        var before = _settings.Settings;
+
+        _vm.SetMonitoring(id, true, out _);
+
+        Assert.Equal(1, changes);
+        Assert.DoesNotContain(id, before.MonitoringUuids); // a held reference never changes under its holder
+
+        _vm.SetMonitoring(id, false, out _);
+
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public void SetMonitoring_SaysWhetherItWasSaved()
+    {
+        var id = Guid.NewGuid();
+
+        Assert.True(_vm.SetMonitoring(id, true, out var error));
+        Assert.Equal("", error);
+
+        File.Delete(_path);
+        Directory.CreateDirectory(_path); // a folder where the file should be: saving fails
+
+        Assert.False(_vm.SetMonitoring(id, false, out error));
+        Assert.NotEqual("", error);
+        Assert.False(_ble.IsMonitoring(id)); // still applied for this session
+
+        Assert.False(_vm.SetMonitoring(id, true, out error));
+        Assert.EndsWith(error, _vm.StatusText.TrimEnd(')'));
+    }
+
+    [Fact]
+    public void SetMonitoring_WorksForDevicesNotHeardYet()
+    {
+        var id = Guid.NewGuid();
+
+        _vm.SetMonitoring(id, true, out _);
+
+        Assert.True(_ble.IsMonitoring(id));
+        Assert.Contains(id, _settings.Settings.MonitoringUuids);
+    }
+}

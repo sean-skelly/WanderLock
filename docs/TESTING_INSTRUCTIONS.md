@@ -37,27 +37,45 @@ The root `global.json` file configures test execution:
 
 ### Run Tests (No Coverage)
 
+Each project has its tests beside it, in `src/<project>/Test`:
+
+| Test project | Target | Tests |
+|--------------|--------|-------|
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 522 |
+| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 128 |
+| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 52 |
+| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 54 |
+| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 44 |
+
+All at once, through the solution:
+
 ```bash
-dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
+dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
 ```
 
-**Expected output:**
+Or one project:
+
+```bash
+dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
+```
+
+**Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 653
+  total: 800
   failed: 0
-  succeeded: 652
+  succeeded: 799
   skipped: 1
 ```
 
-All tests are expected to pass (about 5 seconds). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64` has been run. This command does not create artifact files.
+All tests are expected to pass (a few seconds each). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
 
 ### Run One Test Class
 
 After a build, the test assembly can be run directly with an xUnit filter:
 
 ```bash
-dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlockWin.Tests.dll -class "BLEUnlockWin.Tests.Model.Proximity.ProximityMonitorTests"
+dotnet exec src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll -class "BLEUnlock.Test.Proximity.ProximityMonitorTests"
 ```
 
 ### XML Format (Human-Readable)
@@ -65,11 +83,11 @@ dotnet exec src\BLEUnlockWin.Tests\bin\Debug\net11.0-windows10.0.19041.0\BLEUnlo
 For direct XML output without external tools:
 
 ```bash
-dotnet test --coverage --coverage-output-format cobertura
+dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura
 ```
 
 **Output:**
-- **Location:** `TestResults/<uuid>.cobertura.xml` under the folder the command runs from
+- **Location:** `TestResults/<uuid>.cobertura.xml` under the folder the command runs from, one per test project, and `TestResults/merged/merged-<id>.cobertura.xml` combining them
 - **Format:** Human-readable Cobertura XML
 - **Includes:** Line and branch coverage per class/method
 
@@ -77,16 +95,16 @@ dotnet test --coverage --coverage-output-format cobertura
 
 | Command | Purpose |
 |---------|---------|
-| `dotnet test --verbosity minimal` | Run tests (no coverage) |
-| `dotnet test --coverage` | Run with binary coverage collection |
-| `dotnet test --coverage --coverage-output-format cobertura` | Run with XML coverage output |
+| `dotnet test --solution src\BLEUnlock.slnx --verbosity minimal` | Run tests (no coverage) |
+| `dotnet test --solution src\BLEUnlock.slnx --coverage` | Run with binary coverage collection |
+| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura` | Run with XML coverage output |
 
 ### Troubleshooting: Smart App Control
 
 If Windows Smart App Control is on, it can block a freshly built, unsigned file. The block is logged in **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational** (events 3033/3077).
 
-- **`dotnet test` reports "total: 0"** with "an Application Control policy has blocked this file": the new test runner `.exe` was blocked. Run the same build through the `dotnet` host instead: `dotnet exec <path>\BLEUnlockWin.Tests.dll`.
-- **`BLEUnlockWin.dll` itself is blocked** (tests fail to load it, or the app exits at startup): rebuilding the same source produces the identical file, which stays blocked. Any source change, even a comment, gives a new file that usually loads.
+- **`dotnet test` reports "total: 0"** with "an Application Control policy has blocked this file": the new test runner `.exe` was blocked. Run the same build through the `dotnet` host instead: `dotnet exec <path>\BLEUnlock.Test.dll` (and the same for the other test projects).
+- **A library is blocked** (`BLEUnlock.dll`, `BLEUnlock.Windows.dll`, `BLEUnlockWin.dll` or a translation's `BLEUnlock.resources.dll`; tests fail to load it, or the app exits at startup): rebuilding the same source produces the identical file, which stays blocked. Any source change, even a comment, gives a new file that usually loads.
 
 ---
 
@@ -99,7 +117,7 @@ Convert binary `.coverage` to readable formats (a global tool; install it only i
 ```bash
 dotnet tool install -g dotnet-reportgenerator-globaltool
 
-reportgenerator -reports:"src/BLEUnlockWin.Tests/TestResults/*.coverage" `
+reportgenerator -reports:"TestResults/*.coverage" `
                  -targetdir:coverage-report `
                  -format:cobertura
 
@@ -123,19 +141,19 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 | Area | Line coverage | Notes |
 |------|---------------|-------|
-| `Model/Bluetooth`, `Model/Proximity` | 95–100% per file | Pure logic with an injected clock |
-| `Model/Services` | 92–100% per file | `BleService`, `SettingsService`, `ProximityAutomationHost`, `SettingsBinding` at 100% |
-| `ViewModel/` | 92–99% per file | |
-| `DependencyInjection.cs` | 95% | |
-| `Platform/` | 0–100% | Registry, DPAPI and dry-run classes 100%; Win32 70%; Bluetooth watcher 86%; toasts 30%; media sessions 0% |
-| WPF shell: `App.xaml.cs`, `TrayIcon.cs`, `MainWindow.xaml.cs`, `AppTrayHost.cs` | 0–15% | Checked by running the app |
+| `BLEUnlock.Bluetooth`, `BLEUnlock.Proximity` | 95–100% per file | Pure logic with an injected clock |
+| `BLEUnlock.Services` | 92–100% per file | `BleService`, `SettingsService`, `ProximityAutomationHost`, `SettingsBinding` at 100% |
+| `BLEUnlock.ViewModel` | 92–99% per file | |
+| `AppServices.cs` | not measured yet | |
+| `BLEUnlock.Windows` | 0–100% | Registry, DPAPI and dry-run classes 100%; Win32 70%; Bluetooth watcher 86%; toasts 30%; media sessions 0% |
+| WPF shell (`BLEUnlock.Wpf`): `App.xaml.cs`, `TrayIcon.cs`, `AppTrayHost.cs` | 0–15% | Checked by running the app |
 
 ### Why not 90% overall
 
 1. **WPF needs an STA thread.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` or the WinForms tray menu in a test throws. The shell is therefore kept thin: the whole tray menu is built by `TrayMenuViewModel` (97%) and the open menu is updated by `TrayMenuReconciler` (96%); `TrayIcon` only renders them.
 2. **Some Windows calls must not run in tests.** Locking the PC, turning the display off, the real Bluetooth watcher and pausing real media are behind interfaces (`IWorkstation`, `IAdvertisementSource`, `IMediaSessions`) and are checked by hand.
 
-The working target is **90% or more for each Model and ViewModel file**, and no target for the WPF shell and the Windows calls above.
+The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.ViewModel`**, and no target for the WPF shell and the Windows calls above.
 
 ---
 
@@ -145,7 +163,7 @@ The working target is **90% or more for each Model and ViewModel file**, and no 
 
 1. **Run tests with coverage:**
    ```bash
-   dotnet test --coverage --coverage-output-format cobertura
+   dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura
    ```
 
 2. **Check coverage** (ReportGenerator or PowerShell above)
@@ -153,7 +171,7 @@ The working target is **90% or more for each Model and ViewModel file**, and no 
 3. **Clean up artifacts** once results are saved or viewed (manual only, see AGENTS.md):
    ```powershell
    Remove-Item TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
-   Remove-Item src\BLEUnlockWin.Tests\TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
+   Remove-Item src\*\Test\TestResults\* -Recurse -Force -ErrorAction SilentlyContinue
    ```
 
 Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
@@ -162,19 +180,25 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 
 ## Test Layout
 
+`src/BLEUnlock/Test` (the model):
+
 | Folder | Covers |
 |--------|--------|
-| `Model/Bluetooth/` | Address formatting and device IDs, resolvable private addresses (Bluetooth Core sample data), naming rules, the simulated source |
-| `Model/Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), the monitor, the engine, lock strategies, suspend during sleep or Bluetooth off, the unlock rules (`ProximityUnlocker`) |
-| `Model/Services/` | `BleService` (scanning, samples, names, paired identities), settings load/save/change and binding, the automation host, notifier, media pauser, event script |
-| `Model/` | `Device`, `Settings` validation, tray support (Launch at Login, Lock Screen Now) |
-| `Platform/` | Dry-run workstation, Win32 idle time and clock, session events (lock and unlock), display on/off, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in and the install switches |
-| `ViewModel/` | Tray menu (content, actions, live updates), device list, Status Window texts |
-| `Localization/` | The string files against the code: keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
-| `Icons/` | The padlock drawings: tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes |
-| `CredentialProvider/` | The sign-in plug-in: the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlockWin.CredentialProvider -c Release -r win-x64` has run) |
-| `DependencyInjectionTests.cs` | Container registrations and shared instances |
-| `TestDoubles.cs` | Shared hand-written fakes: `FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`; `TestStrings.English` |
+| `Bluetooth/` | Address formatting and device IDs, resolvable private addresses (Bluetooth Core sample data), naming rules, the simulated source |
+| `Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), the monitor, the engine, lock strategies, suspend during sleep or Bluetooth off, the unlock rules (`ProximityUnlocker`), the dry-run workstation |
+| `Services/` | `BleService` (scanning, samples, names, paired identities), settings load/save/change and binding, the automation host, notifier, media pauser, event script, updates |
+| (root) | `Device`, `Settings` validation, the monotonic clock, tray support (Lock Screen Now, nearby devices) |
+| `Localization/` | The string files against the code (every project's code): keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
+| `TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs` | Shared helpers: hand-written fakes (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), `TestStrings.English`, the repository's folders and the hang guard; also compiled into the other test projects that use them |
+
+The other test projects:
+
+| Project | Covers |
+|---------|--------|
+| `BLEUnlock.ViewModel.Test` | Tray menu (content, actions, live updates, device descriptions), monitoring and following by name, the last-lock and latest-action texts, About, Set Password |
+| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, Launch at Login (registry), DPAPI, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads |
+| `BLEUnlock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the install switches |
+| `BLEUnlock.Windows.CredentialProvider.Test` | The sign-in plug-in: the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
 
 ### Test Isolation
 

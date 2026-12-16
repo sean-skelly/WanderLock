@@ -2,15 +2,15 @@
 
 How the Windows port of macOS BLEUnlock is put together today. For what is built and what is next, see [`PLAN.md`](./PLAN.md); for parity with the Mac app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
 
-**Platform:** .NET 11, Windows (`net11.0-windows10.0.19041.0`), WPF with a WinForms tray icon
-**Pattern:** MVVM, composed with `Microsoft.Extensions.DependencyInjection`
+**Platform:** .NET 11. The model and view models target plain `net11.0`; the Windows library and the WPF app `net11.0-windows10.0.19041.0` (WPF with a WinForms tray icon)
+**Pattern:** MVVM, composed by hand in one class (`AppServices`): constructor injection, no container
 **Tests:** xUnit v3 on Microsoft Testing Platform, Moq
 
 ---
 
 ## Overview
 
-A tray app. It listens to Bluetooth LE advertisements, smooths each monitored device's signal strength, and decides from the Mac app's rules when the user has walked away (lock the PC, or turn the display off) and come back. Everything is driven from the tray menu; an optional Status Window shows live readings.
+A tray app. It listens to Bluetooth LE advertisements, smooths each monitored device's signal strength, and decides from the Mac app's rules when the user has walked away (lock the PC, or turn the display off) and come back. Everything is driven from the tray menu, which also shows the live signal and what automation last did.
 
 Locking is a **dry run** for automatic locks until the lock threshold has been checked with a real phone: the engine is given `DryRunWorkstation`, which reports what it would do (`--live` gives it `WindowsWorkstation` for one run, for the VM). Lock Screen Now always locks for real. Real unlock goes through a Windows sign-in plug-in (Phase 11), installed from the tray.
 
@@ -20,32 +20,36 @@ The macOS source is at `..\BLEUnlockMac\BLEUnlock`, mainly `AppDelegate.swift` (
 
 ## Layers
 
+One project per layer, each in its own folder under `src/`: the code in `Lib/`, its tests in `Test/` (side by side, because a project compiles everything below its own folder), and documents about that project alone in `Docs/`. Each arrow is a project reference, so the compiler keeps the layers apart:
+
 ```
-src/BLEUnlockWin/
-  Model/Bluetooth/   pure Bluetooth logic: addresses, IDs, paired-address resolution, names, simulated devices
-  Model/Proximity/   pure presence logic and the automation engine, plus the PC-side interfaces
-  Model/Services/    services and the interfaces they depend on
-  Localization/      UI text: IStrings, Strings.resx (English) and one Strings.<language>.resx per translation
-  ViewModel/         tray menu, status window and device list state
-  Platform/          Windows implementations of the interfaces (WinRT, Win32, registry, DPAPI, SMTC, toasts)
-  Icons/             the tray and app icons, drawn from the macOS SVG artwork
-  App, TrayIcon, MainWindow, AboutWindow, AppTrayHost, DependencyInjection   the WPF shell and composition root
+BLEUnlock.Wpf ──────────► BLEUnlock.ViewModel ──► BLEUnlock
+   │                                                 ▲
+   └──► BLEUnlock.Windows ───────────────────────────┘
+              └──► BLEUnlock.Windows.CredentialProvider
 ```
 
 ```
-src/BLEUnlockWin.CredentialProvider/   the sign-in plug-in, a Native AOT DLL loaded by the lock screen (LogonUI.exe)
-  Interop/          COM interfaces and types from credentialprovider.h, written by hand
-  Protocol/         the pipe message, shared with the tray app
-  Exports, BleUnlockCredentialProvider, KerbUnlockLogon
+src/BLEUnlock/Lib/             the model, plain net11.0 with no packages (namespace BLEUnlock): Device, Settings, AppInfo, MonotonicClock, SingleListener
+  Bluetooth/         pure Bluetooth logic: addresses, IDs, paired-address resolution, following by name, names and descriptions, simulated devices
+  Proximity/         pure presence logic, the automation engine and the unlocker, plus the PC-side interfaces and DryRunWorkstation
+  Services/          services and the interfaces they depend on
+  Localization/      UI text: IStrings, Text, Strings.resx (English) and one Strings.<language>.resx per translation
+src/BLEUnlock.ViewModel/Lib/   tray menu, monitoring (and following by name), the last lock and latest action, About, Set Password (net11.0, MVVM Toolkit)
+src/BLEUnlock.Windows/Lib/     Windows implementations of the model's interfaces (WinRT, Win32, registry, DPAPI, SMTC, toasts, the unlock pipe, the installer)
+src/BLEUnlock.Wpf/Lib/         the WPF app, built as BLEUnlockWin.exe: App, AppServices (composition root), the unlock-support command
+  View/              TrayIcon, AppTrayHost, AboutWindow, SetPasswordWindow, AppIcons (the tray and app icons, drawn from the macOS SVG artwork)
 ```
 
-The plug-in has no package references and no reflection, so Native AOT can compile it; it runs as SYSTEM inside LogonUI, so every COM method and entry point catches everything and fails closed with an HRESULT. COM goes through source-generated wrappers (`[GeneratedComInterface]`, `[GeneratedComClass]`, `StrategyBasedComWrappers`).
+Namespaces are the project name plus the folders inside `Lib/` (tests: inside `Test/`, as in `BLEUnlock.Test.Proximity`); the projects declare the namespaces they use as global usings, so files rarely need `using` lines of their own. Inside a `BLEUnlock.*` namespace, WinRT's `Windows.*` is reached through `using` lines at the top of a file, because a bare `Windows.` there means `BLEUnlock.Windows`. Names the PC sees stay `BLEUnlockWin` (the exe, the plug-in DLL, `%APPDATA%\BLEUnlockWin`, the pipe, the toasts' app ID).
 
-**The rule:** `Model` and `ViewModel` never refer to `Platform`. Each interface lives next to the code that uses it, and `DependencyInjection.cs` is the only place that chooses an implementation. This is what lets every class below the shell be tested without Windows doing anything.
+`src/BLEUnlock.Windows.CredentialProvider/Lib/` is the sign-in plug-in, a Native AOT DLL (`BLEUnlockWin.CredentialProvider.dll`) that the lock screen (LogonUI.exe) loads as SYSTEM. It is described in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
 
-Classes that show text take `IStrings` like any other dependency; only the Status Window's XAML reads it statically (`TExtension.Strings`, set once at startup). See [`LOCALIZATION.md`](./LOCALIZATION.md).
+**The rule:** `BLEUnlock` and `BLEUnlock.ViewModel` never refer to Windows or WPF, and the model never refers to the view models; the project references enforce both. Each interface lives next to the code that uses it, and `AppServices.cs` is the only place that chooses an implementation. Another front end (a custom view, MAUI, macOS) would add its own project beside `BLEUnlock.Wpf`, reusing the model and view models. This is what lets every class below the shell be tested without Windows doing anything.
 
-### Model/Bluetooth
+Classes that show text take `IStrings` like any other dependency; the windows get their text from their view models. See [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md).
+
+### BLEUnlock.Bluetooth
 
 | Type | Role |
 |---|---|
@@ -53,21 +57,26 @@ Classes that show text take `IStrings` like any other dependency; only the Statu
 | `PairedDeviceResolver` | Recognises a paired device by its identity address or a resolvable private address (cached per address) |
 | `ResolvablePrivateAddress` | The Bluetooth Core `ah()` hash (AES-128) behind address resolution |
 | `PairedIdentity` | A paired device: identity address, name, Identity Resolving Key |
-| `DeviceNaming` | macOS naming rules: temporary-looking names, iBeacon labels |
+| `NameFollower` | Follows a device whose address rotates by the name it gives: while it is quiet, reads the names of nearby rotating addresses with the same maker (through `IDeviceNameReader`) until one matches |
+| `DeviceNaming` | macOS naming rules: temporary-looking names, iBeacon labels, default names ("iPhone") |
+| `DeviceDescriptions` | What a device without a name is, from one advertisement: Apple data types, well-known services, the maker |
+| `AppleModelNames` | Apple model numbers to names ("iPhone17,1" → "iPhone 16 Pro"), from the Mac app's table |
 | `SimulatedAdvertisementSource` | `--simulate`: three fixed devices advertised on start and every tick |
 
-### Model/Proximity
+### BLEUnlock.Proximity
 
 | Type | Role |
 |---|---|
 | `ProximityEvidence`, `AutomaticLockSafety` | Ported line for line from `ProximityEvidence.swift`: median smoothing, stable-close and weak evidence, the lock decision |
-| `ProximityMonitor` | Per-device presence and the any/all rules; raises `PresenceUpdated`. The Mac's timers are deadlines checked by `Tick()` |
-| `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; raises `AutomaticallyLocked` and `UserReturned` |
-| `ProximityUnlocker` (`IUnlockEvents`) | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; raises `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing` |
+| `ProximityMonitor` | Per-device presence and the any/all rules; reports each update to the engine. The Mac's timers are deadlines checked by `Tick()` |
+| `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; then passes the update on to the unlocker; then reports locks and returns to the reactions |
+| `ProximityUnlocker` | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; then reports to the reactions: `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionUnlocked` |
+| `SessionLock` | What the unlocker knows about one lock: who made it (`LockKind`), whether presence may undo it, the attempts made, a rejected password, the last request. A new one for each lock, so nothing carries over |
+| `AutomationReactions` (`IAutomationReaction`) | Tells the parts that react to automation and unlocking what happened, in a written order; a part that throws is logged and the others still hear the news |
 | `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents`, `IDisplayEvents`, `IUnlockRequester` | What the engine and services need from Windows. `IUnlockRequester` is the sign-in plug-in, reached by `PipeUnlockRequester`; it is available once the plug-in is installed (`UnlockSupportInstaller`). `IWorkstation.IsSimulated` marks the dry run |
 | `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off); Lock Screen Now |
 
-### Model/Services
+### BLEUnlock.Services
 
 | Type | Role |
 |---|---|
@@ -83,13 +92,14 @@ Classes that show text take `IStrings` like any other dependency; only the Statu
 | `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), compares versions, remembers a pending update in the settings, notifies once per run |
 | `AutomaticUpdateChecks` | Runs the daily check at startup and two seconds after each unlock |
 
-`LockNotifier`, `MediaPauser` and `EventScript` only listen to the engine's and the unlocker's events; adding another reaction to a lock means adding another listener, not changing the engine.
+`AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript` and `AutomaticUpdateChecks` are the reactions (`IAutomationReaction`), told in that order by `AutomationReactions` once the engine and the unlocker have acted. Each implements only the news it cares about; adding another reaction means implementing the interface and adding it to the list in `AppServices`, not changing the engine or the unlocker.
 
-### ViewModel
+### BLEUnlock.ViewModel
 
 | Type | Role |
 |---|---|
 | `TrayMenuViewModel` | Builds the whole tray menu (status, devices, every settings submenu) as `TrayMenuItem` trees; the Mac's `constructMenu` |
+| `DeviceMenu` | The Device submenu, built for `TrayMenuViewModel`: the pairing hint, nearby and monitored devices, and how each is named and described |
 | `TrayMenuReconciler` | Updates an open menu in place by item key, so it can refresh every second without closing submenus |
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
 | `AutomationViewModel` | Status texts: mode, presence, smoothed signal, last lock |
@@ -98,9 +108,9 @@ Classes that show text take `IStrings` like any other dependency; only the Statu
 
 ### Shell
 
-`App.xaml.cs` starts a single instance, builds the container, and runs a 1-second `DispatcherTimer` on the UI thread. `TrayIcon` shows the WinForms `NotifyIcon` and context menu; `AppTrayHost` performs the menu's window and process actions (Status Window, About, Quit, Bluetooth settings, Lock Screen Now).
+`App.xaml.cs` starts a single instance, creates `AppServices` and the tray icon, and runs a 1-second `DispatcherTimer` on the UI thread. `TrayIcon` shows the WinForms `NotifyIcon` and context menu; `AppTrayHost` performs the menu's window and process actions (About, Set Password…, Quit, Bluetooth settings, Lock Screen Now). There is no main window, as on the Mac; the optional Status Window was removed on 2026-12-13, and its latest-action line moved into the menu. `Application.SetColorMode(SystemColorMode.System)` makes the WinForms menu follow Windows' light or dark mode; the menu uses only system colours (grey entries are `SystemColors.GrayText`).
 
-`AboutWindow` shows `AboutViewModel`; `AppTrayHost` keeps one open at a time. `Icons/AppIcons` draws the macOS padlock paths (`icons/*.svg`) with WPF's path parser and GDI+: the tray icon per `TrayIconStyle` in the taskbar's colour (redrawn when the theme changes), and the app icon used by the window, the notification header (a PNG under `%LOCALAPPDATA%\BLEUnlockWin`) and the `.exe` (`Assets/BLEUnlockWin.ico`, regenerated with `dotnet run tools/MakeAppIcon.cs`).
+`AboutWindow` shows `AboutViewModel`; `AppTrayHost` keeps one open at a time. `View/AppIcons` draws the macOS padlock paths (`icons/*.svg`) with WPF's path parser and GDI+: the tray icon per `TrayIconStyle` in the taskbar's colour (redrawn when the theme changes), and the app icon used by the window, the notification header (a PNG under `%LOCALAPPDATA%\BLEUnlockWin`) and the `.exe` (`BLEUnlock.Wpf/Lib/Assets/BLEUnlockWin.ico`, regenerated with `dotnet run tools/MakeAppIcon.cs`).
 
 ---
 
@@ -108,45 +118,40 @@ Classes that show text take `IStrings` like any other dependency; only the Statu
 
 ### Startup
 
-1. `DependencyInjection.ConfigureServices` registers everything; `--simulate` swaps in `SimulatedAdvertisementSource`. The app hands the container's `IStrings` to the XAML extension.
-2. `SettingsBinding` registers the saved monitored and paired devices with `BleService`.
-3. `TrayIcon` appears; `LockNotifier`, `MediaPauser` and `EventScript` start listening.
+1. `AppServices` creates every service once, top to bottom in a written order (the Windows event sources capture the UI thread here), and will dispose them in reverse at exit; `--simulate` swaps in `SimulatedAdvertisementSource`, `--live` the real workstation.
+2. Within it, the reactions come before the engine (`LockNotifier` watches Bluetooth from then on), and `SettingsBinding` registers the saved monitored and paired devices with `BleService`.
+3. `AppServices.CreateTrayIcon` shows the tray icon.
 4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
    `AutomaticUpdateChecks` runs its startup check (nothing while update checks are off).
-5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then `ProximityUnlocker.Tick()` (retries, the Win+L delay when chosen, the unlock after a display wake), then the Status Window and tray refresh.
+5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then `ProximityUnlocker.Tick()` (retries, the Win+L delay when chosen, the unlock after a display wake), then the last-lock text and the tray refresh.
 6. If the sign-in plug-in is available, unlocking is on and no password is stored, Set Password… opens (the macOS first-launch prompt).
 
 All of this runs on the UI thread: WinRT and Windows events are posted to it, so the monitor, engine and view models are single-threaded.
 
+The decision path runs in a written order: the monitor reports each presence update to the engine, which acts on it and then passes it to the unlocker (each through `Listen`, one listener each). A lock reaches the unlocker as it happens, before the update that caused it; then the reactions hear of it. The unlocker also hears Lock Screen Now (`ManualLock.Listen`) and session locks and unlocks (`ISessionEvents.Listen`), and tells the reactions once it has acted.
+
 ### From advertisement to lock
 
-1. `WinRtAdvertisementSource` raises `Received` with the address, RSSI, name, services and manufacturer data.
-2. `BleService` drops Exposure Notification beacons, resolves a paired device's rotating address to its identity, updates the device list and names, and raises `RssiSampleReceived(deviceId, rssi)`.
+1. `WinRtAdvertisementSource` reports the address, RSSI, name, services and manufacturer data to `BleService`.
+2. `BleService` drops Exposure Notification beacons, resolves a paired device's rotating address to its identity, updates the device list and names, and reports an `RssiSample(deviceId, rssi)` to its listener.
 3. `ProximityAutomationHost` passes the sample to `ProximityMonitor.OnSample`, which updates that device's evidence and deadlines.
-4. When the lock rule is met (all or any devices away, or the signal lost), the monitor raises `PresenceUpdated`; the engine checks once a second until a lock is confirmed (idle time, already locked) and then calls `LockScreen.Perform` on its workstation.
-5. The engine raises `AutomaticallyLocked` (reason, strategy, device, RSSI, `IsSimulated`); the notifier, media pauser and event script react, ignoring simulated locks where they would act on the PC.
-6. When the device is stably close again the engine raises `UserReturned`; the lock toast is removed and a turned-off display is woken.
+4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then calls `LockAsConfigured` (`LockScreen`) on its workstation.
+5. The engine tells the unlocker, then the reactions (`AutomaticallyLocked`: reason, strategy, device, RSSI, `IsSimulated`): the status line, notifier, media pauser and event script, ignoring simulated locks where they would act on the PC.
+6. When the device is stably close again the engine wakes a turned-off display and reports `UserReturned`; the lock toast is removed.
 
 ### From return to unlock
 
-1. `ProximityUnlocker` learns how the session was locked: from the engine (`AutomaticallyLocked`), Lock Screen Now (`ManualLock.Locked`) or Windows (`ISessionEvents.Locked`, for Win+L and idle locks).
+1. `ProximityUnlocker` learns how the session was locked: from the engine (`Listen`), Lock Screen Now (`ManualLock.Listen`) or Windows (`ISessionEvents.Listen`, for Win+L and idle locks).
 2. On stable close evidence it checks the macOS conditions: still locked, unlocking on, not Wake without Unlocking, the display on (with Wake on Proximity it wakes the display first, at most every 15 s). After Lock Screen Now the device must have gone away and come back; after a Win+L or idle lock, the same by default, or as `Settings.OtherLockUnlock` says (a screen woken by someone other than the app, or 30 s; PLAN decision 15). Nothing is woken for a lock that may not be undone yet.
-3. It reads the password (`IPasswordStore`) and calls `IUnlockRequester.RequestUnlock`, up to 3 times 5 s apart while still locked; with no password it raises `PasswordMissing` once per lock. The result is `Sent`, `NotSent` or `PasswordRejected`; on the last it stops for this lock and raises `PasswordRejected` (the notifier asks for Set Password…).
-4. A session unlock within 10 s of a request raises `Unlocked` (script `unlocked`); any other unlock while unlocking is on raises `Intruded` (script `intruded`).
+3. It reads the password (`IPasswordStore`) and calls `IUnlockRequester.RequestUnlock`, up to 3 times 5 s apart while still locked; with no password it reports `PasswordMissing` once per lock. The result is `Sent`, `NotSent` or `PasswordRejected`; on the last it stops for this lock and reports `PasswordRejected` (the notifier asks for Set Password…).
+4. Only a request the plug-in accepted (`Sent`) is reported as `UnlockRequested` and remembered; one that was `NotSent` just uses up an attempt. A session unlock within 10 s of an accepted request is reported as `Unlocked` (script `unlocked`); any other unlock while unlocking is on as `Intruded` (script `intruded`). Then every session unlock is reported as `SessionUnlocked` (media resumes, the update check follows).
 5. In dry run nothing is asked: the first time an automatic lock's device returns, `UnlockRequested` reports what would have happened.
 
-The sign-in plug-in (`BLEUnlockWin.CredentialProvider`) is the other end of `IUnlockRequester`. It takes part only in `CPUS_UNLOCK_WORKSTATION`, and only when the lock screen lists exactly one user:
-
-1. Once advised, `BleUnlockCredentialProvider` opens the pipe `BLEUnlockWin.Unlock.<session>` (`UnlockPipeServer`): owned by SYSTEM, open to SYSTEM and the locked user only, first instance only (a pipe someone else created first makes it give up), and that one instance is kept and reused for every connection so the name is never free. Each caller is identified (`RunAsClient`) and must be the locked user.
-2. The app's `PipeUnlockRequester` connects at identification level, checks that the pipe's owner is SYSTEM (so no other program of the user can collect the password), and sends the `UnlockProtocol` message; the reply is one byte.
-3. An accepted request is held for 15 s (a timer wipes it if LogonUI never takes it); the provider tells LogonUI the credentials changed and offers one credential with automatic sign-in.
-4. `BleUnlockCredential.GetSerialization` packs a `KERB_INTERACTIVE_UNLOCK_LOGON` (`KerbUnlockLogon`) for the Negotiate package (`LsaAuthentication`); the password is used once and wiped. A failed sign-in removes the credential again, and the provider replies `PasswordRejected` to every later request during that lock.
-
-Installing (PLAN §6 decision 13): **Install Unlock Support…** restarts the app elevated with `--install-unlock-support`; `UnlockSupportInstaller` writes the native DLL (embedded in the release exe, `BundledUnlockSupport`, or in a Debug build the `native\` folder; the switch takes no path) to `C:\Program Files\BLEUnlockWin\` and registers it under HKLM (COM class and credential provider). It refuses the plug-in's .NET build, which must never reach the lock screen. `--uninstall-unlock-support` undoes it.
+The sign-in plug-in is the other end of `IUnlockRequester`: `PipeUnlockRequester` sends it the password through a pipe owned by SYSTEM, and it signs in once with it. How that works, and how the plug-in is installed, is in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
 
 ### Settings changes
 
-A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, `SettingsChanged` is raised and the file is saved. `SettingsBinding` reconfigures the engine (and through it the monitor) and re-registers paired devices. Monitoring changes go through `DeviceViewModel.SetMonitoring`, which updates `BleService` and the saved set.
+A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, the change is reported to `SettingsBinding` (the service's one listener) and the file is saved. `SettingsBinding` reconfigures the engine (and through it the monitor) and re-registers paired devices. Monitoring changes go through `DeviceViewModel.SetMonitoring`, which updates `BleService` and the saved set.
 
 ### Sleep and Bluetooth off
 
@@ -157,7 +162,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 ## Persistence
 
 - **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`).
-- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; invalid values fall back to the defaults, keeping the monitored and paired devices.
+- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; invalid values fall back to the defaults, keeping the monitored, paired and followed devices.
 - **Secrets:** a paired device's Identity Resolving Key (in the settings) and the unlock password (`password.bin`, beside the settings) are stored encrypted with DPAPI for the current user (`DpapiSecretProtector`).
 
 | Setting | Default | Setting | Default |
@@ -169,9 +174,10 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
 | `PreventLockWhileActive` | off | `NotifyOnLock` | on |
 | `UnlockDeviceLogic` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
-| `LockDeviceLogic` | all away | `MonitoringUuids`, `PairedDevices` | empty |
+| `LockDeviceLogic` | all away | `MonitoringUuids`, `PairedDevices`, `FollowedDevices` | empty |
 | `UnlockStrategy` | lock the PC | `LastUpdateCheck`, `PendingUpdate` | none |
 | `WakeOnProximity` | off | `WakeWithoutUnlocking` | off |
+| `OtherLockUnlock` | away and back | | |
 
 ---
 
@@ -181,14 +187,14 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 
 | macOS (Swift) | Windows (C#) | Notes |
 |---|---|---|
-| `ProximityEvidence.swift`: `ProximityEvidence`, `AutomaticLockSafety`, `ProximityLockReason` | `Model/Proximity/ProximityEvidence.cs` | Same names and rules |
+| `ProximityEvidence.swift`: `ProximityEvidence`, `AutomaticLockSafety`, `ProximityLockReason` | `BLEUnlock/Lib/Proximity/ProximityEvidence.cs` | Same names and rules |
 | `Tests/main.swift` | `ProximityEvidenceTests.cs` | Same scenarios, order and messages |
 | `BLE.swift`: `BLE` (scanning, device list, monitored set) | `BleService` (`IBleService`) | Advertisements come through `IAdvertisementSource`: `WinRtAdvertisementSource`, or `SimulatedAdvertisementSource` with `--simulate` |
 | `BLE.swift`: `MonitoredDeviceState`, `updatePresence`, `UnlockDeviceLogic`/`LockDeviceLogic` | `ProximityMonitor` | Timers became deadlines checked by `Tick()` |
-| `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `Model/Device.cs`, `DeviceNaming` | |
-| CoreBluetooth's peripheral identifier | `DeviceIdentity`, `PairedDeviceResolver`, `ResolvablePrivateAddress` | Windows doesn't resolve rotating addresses for apps (PLAN §4 Risk 4) |
+| `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `BLEUnlock/Lib/Device.cs`, `DeviceNaming` | |
+| CoreBluetooth's peripheral identifier | `DeviceIdentity`, `PairedDeviceResolver`, `ResolvablePrivateAddress`, `NameFollower` | Windows doesn't resolve rotating addresses for apps, so a paired phone is followed by its name (PLAN §4 Risk 4) |
 | `AppDelegate`: `updatePresence`, `evaluateAutomaticLock` | `ProximityAutomationEngine` | |
-| `AppDelegate.lockOrSaveScreen` | `LockScreen.Perform` | |
+| `AppDelegate.lockOrSaveScreen` | `LockScreen.LockAsConfigured` | |
 | `AppDelegate.lockNow` | `ManualLock` | |
 | `AppDelegate.constructMenu` and the menu actions | `TrayMenuViewModel` | Shown by `TrayIcon`; `TrayMenuReconciler` updates the open menu |
 | `AppDelegate`: preferences (`UserDefaults`) read at launch and in each action | `SettingsService` (`ISettingsService`), `SettingsBinding` | |
@@ -196,15 +202,16 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 | `AppDelegate.pauseNowPlaying`, `playNowPlaying` | `MediaPauser` | `SmtcMediaSessions` |
 | `AppDelegate.runScript` | `EventScript` | |
 | `AppDelegate`: `NSWorkspace` sleep/wake observers | `ISystemPowerEvents` → `ProximityAutomationHost` | Suspends and resumes monitoring |
-| `AppDelegate`: `com.apple.screenIsUnlocked` | `ISessionEvents` (`WindowsSessionEvents`) | |
+| `AppDelegate`: `com.apple.screenIsUnlocked` | `ISessionEvents` (`WindowsSessionEvents`) → `ProximityUnlocker` | Passed on to the reactions as `SessionUnlocked` |
 | `AppDelegate.setLaunchAtLogin` | `ILaunchAtLogin` (`RegistryLaunchAtLogin`) | |
 | `AppDelegate.updatePresence` (unlock part), `tryUnlockScreen`, `onDisplayWake`, `onUnlock`, `lockNow` (`manualLock`) | `ProximityUnlocker` | Phase 11; the typing of the password becomes `IUnlockRequester` (`PipeUnlockRequester` → the sign-in plug-in) |
 | `AppDelegate.askPassword`, Keychain item | `SetPasswordViewModel`, `SetPasswordWindow`, `PasswordStore` (DPAPI) | Phase 11 |
 | `AppDelegate` displayDidSleep / displayDidWake | `WindowsDisplayEvents` (`GUID_CONSOLE_DISPLAY_STATE`) | Phase 11 |
 | `PresenceWakePolicy.swift` | Not ported yet | Its wake throttling is `ProximityUnlocker.MinimumWakeInterval` |
-| `LEDeviceInfo.swift`, `appleDeviceNames.swift` | Not ported yet | Richer device names |
+| `appleDeviceNames.swift` | `AppleModelNames` | The Mac's table (to 2021), plus iPhone models since then, added by hand and not yet checked against a source |
+| `LEDeviceInfo.swift` | `DeviceDescriptions`, `WinRtDeviceNameReader` | Descriptions come from advertisements; the model is read only for devices followed by name |
 | `checkUpdate.swift`; `AppDelegate.checkForUpdates`, `runAutomaticUpdateCheck` | `UpdateChecker`, `AutomaticUpdateChecks`, `GitHubReleaseSource` | Off while the repository is private (PLAN §6 decision 11) |
-| `t("key")` and `*.lproj/Localizable.strings` | `IStrings.T("key")`, `Localization/Strings*.resx` | Same keys; the Mac's translations imported where the English matches |
+| `t("key")` and `*.lproj/Localizable.strings` | `strings[Text.Key]` (`IStrings`), `Localization/Strings*.resx` | Same keys; the Mac's translations imported where the English matches |
 | `AboutBox.swift` | `AboutViewModel`, `AboutWindow` | Adds the MIT licence notice; links to the macOS originals |
 | `icons/*.svg`, `icons/mkicons`, `StatusBarConnected`/`Disconnected` | `AppIcons`, `TrayIconStyle`, `tools/MakeAppIcon.cs` | Same paths, drawn at any size; filled padlock while the device is close |
 
@@ -214,17 +221,17 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 
 All new code is written test-first. Per layer:
 
-- **Pure logic** (`Model/Bluetooth`, `Model/Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
+- **Pure logic** (`BLEUnlock.Bluetooth`, `BLEUnlock.Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
 - **Services and view models:** real `BleService` (simulated, or driven by `FakeAdvertisementSource`), real `SettingsService` on a temporary file with `XorProtector`, and Moq for the Windows-facing interfaces: `Mock.Of` for stubs (idle time, a workstation), `Verify` and `Invocations` for calls (tray host, process launcher), `Raise` for events (sleep, session unlock).
 - **Hand-written fakes** only where a test drives or inspects state: `TestDoubles.cs` (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), plus a few single-use ones (`FakeMedia`, `RecordingToasts`, the engine tests' workstation).
-- **Platform classes:** tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
+- **Windows classes** (`BLEUnlock.Windows`): tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
 - **Sign-in plug-in:** the protocol and packing as plain code; the pipe server, the requester's owner check and the provider's whole unlock flow over real pipes in-process; install and uninstall under a test registry key; the provider through a COM round trip in .NET (DllGetClassObject → IClassFactory → ICredentialProvider); and the same checks against the published native DLL, loaded with `NativeLibrary` as the lock screen would (skipped until it has been published).
 
 ```bash
-dotnet test src\BLEUnlockWin.Tests\BLEUnlockWin.Tests.csproj --verbosity minimal
+dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
 ```
 
-See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smart App Control blocks the freshly built test runner, run `dotnet exec` on `BLEUnlockWin.Tests.dll`.
+Each project has its own test project (`src/<project>/Test`), which refers only to what it tests, so the model's tests can't use a view model and the plug-in's tests run without the rest of the app. The shared helpers (`TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs`) live in `src/BLEUnlock/Test` and are compiled into the test projects that use them. See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smart App Control blocks a freshly built test runner, run `dotnet exec` on its `.dll`.
 
 ---
 
@@ -235,7 +242,8 @@ See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smar
 | [`PLAN.md`](./PLAN.md) | Phases, parity matrix, risks and decisions |
 | [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) | What works today compared with the Mac app |
 | [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) | Test and coverage commands |
-| [`LOCALIZATION.md`](./LOCALIZATION.md) | Languages and translating |
+| [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md) | Languages and translating |
+| [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in: design, installing, testing in a VM |
 | [`API-DESIGN.md`](./API-DESIGN.md) | Earlier API mapping notes |
 
 ---
