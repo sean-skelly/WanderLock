@@ -29,6 +29,8 @@ For detailed technical guidance, consult specific files in `docs/` (the whole ap
 | Feature Comparison | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity |
 | Localization | [`src/BLEUnlock/Docs/LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) | Adding or changing UI text, translations |
 | Sign-in plug-in | [`src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | Changing the plug-in, its installation, or testing unlock |
+| Releasing | [`docs/RELEASING.md`](./docs/RELEASING.md) | Version numbers and tags, building and checking a release, publishing it, and what is left before the first release |
+| Plan | [`docs/PLAN.md`](./docs/PLAN.md) | The port plan: current status and open items, the macOS parity matrix, design decisions, the roadmap. Read it before starting new work |
 
 **Rule:** When working on a specific task, first consult the relevant `docs/` or `src/<project>/Docs/` file before implementing changes.
 
@@ -209,7 +211,7 @@ edit({"path": "file.md", "oldString": "<exact string from read output>", "newStr
 ### Code Coverage Workflow
 - Generated reports location: `TestResults/<uuid>.cobertura.xml`
 - Manual cleanup only: User controls artifact persistence
-- Command syntax: `dotnet test --coverage --coverage-output-format cobertura`
+- Command syntax: `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config` (from the repository root)
 - Output format: Cobertura XML (human-readable, no external tools needed)
 
 ### Test Execution

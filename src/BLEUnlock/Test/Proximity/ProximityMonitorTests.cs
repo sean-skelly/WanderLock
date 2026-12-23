@@ -126,6 +126,19 @@ public class ProximityMonitorTests
         var update = Assert.Single(_updates);
         Assert.True(update.ShouldUnlock);
         Assert.False(update.ShouldLock);
+        Assert.True(update.FreshCloseEvidenceOnly); // the rules' outcome is unchanged
+    }
+
+    [Fact]
+    public void AChangeOfTheRulesOutcome_IsNotMarkedAsFreshCloseEvidenceOnly()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        Samples(Phone, -90, 0, 10); // away
+
+        Samples(Phone, -55, 11, 16); // back
+
+        Assert.Equal(2, _updates.Count);
+        Assert.All(_updates, u => Assert.False(u.FreshCloseEvidenceOnly));
     }
 
     [Fact]
@@ -251,6 +264,22 @@ public class ProximityMonitorTests
         Samples(Phone, -70, 0, 0);
         TickAt(60);
 
+        Assert.Equal(ProximityLockReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+    }
+
+    [Fact]
+    public void AnAwayDevice_ThatFallsSilent_IsReportedOnce_AndBecomesLost()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        Samples(Phone, -90, 0, 10); // away after the 10 s delay
+        Assert.Single(_updates);
+        Assert.Equal(ProximityLockReason.Away, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+
+        TickAt(71); // then nothing for the 60 s signal timeout
+
+        Assert.Single(_updates); // still away: nothing new to report
+        Assert.True(_monitor.ShouldLock);
+        Assert.Null(_monitor.BestRssi);
         Assert.Equal(ProximityLockReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
     }
 

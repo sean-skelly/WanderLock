@@ -149,7 +149,11 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
         !_ble.IsBluetoothAvailable || _monitor.IsSuspended ? TrayIconState.Paused
         : _ble.GetMonitoredUuids().Count == 0 ? TrayIconState.Idle
         : _monitor.ShouldLock ? TrayIconState.Away
+        : NotSeenSinceWake ? TrayIconState.Paused
         : TrayIconState.Present;
+
+    /// <summary>After a wake, nothing yet counts as close and a device hasn't been seen: its presence is unknown.</summary>
+    private bool NotSeenSinceWake => !_monitor.Presence && _monitor.HasUnseenDevices;
 
     /// <summary>
     /// Build the menu from the current state. Call each time the menu opens.
@@ -229,9 +233,17 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
             ]));
         // About the app itself rather than locking: installing the plug-in, starting with Windows, About.
         items.Add(TrayMenuItem.Separator("separator-2"));
-        items.Add(_unlock.IsAvailable
-            ? new TrayMenuItem(_strings[Text.RemoveUnlockSupport], _host.RemoveUnlockSupport)
-            : new TrayMenuItem(_strings[Text.InstallUnlockSupport], _host.InstallUnlockSupport));
+        if (_unlock.IsAvailable)
+        {
+            // Installed by an older copy of the app: installing again puts this copy's plug-in in its place.
+            if (_unlock.NeedsUpdate)
+                items.Add(new TrayMenuItem(_strings[Text.UpdateUnlockSupport], _host.InstallUnlockSupport));
+            items.Add(new TrayMenuItem(_strings[Text.RemoveUnlockSupport], _host.RemoveUnlockSupport));
+        }
+        else
+        {
+            items.Add(new TrayMenuItem(_strings[Text.InstallUnlockSupport], _host.InstallUnlockSupport));
+        }
         items.Add(new TrayMenuItem(_strings[Text.LaunchAtLogin], ToggleLaunchAtLogin, isChecked: _launchAtLogin.IsEnabled));
         items.Add(new TrayMenuItem(_strings[Text.About], _host.ShowAbout));
         items.Add(TrayMenuItem.Separator("separator-3"));
@@ -346,6 +358,7 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
         : _monitor.IsSuspended ? " · " + _strings[Text.PresencePaused]
         : _monitor.ShouldLock ? " · " + _strings[Text.PresenceAway]
         : _monitor.Presence ? " · " + _strings[Text.PresencePresent]
+        : NotSeenSinceWake ? " · " + _strings[Text.PresenceNotSeenSinceWake]
         : " · " + _strings[Text.PresenceNotAll];
 
     private void SetMonitoring(Guid id, bool monitor) =>
@@ -378,6 +391,7 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
         try
         {
             _launchAtLogin.SetEnabled(!_launchAtLogin.IsEnabled);
+            _saveError = null;
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {

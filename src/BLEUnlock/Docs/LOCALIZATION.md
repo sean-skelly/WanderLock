@@ -19,20 +19,20 @@ How the app's text is organised, and how to add or update a language.
 - **Code:** classes that show text take `IStrings` in their constructor; `AppServices` passes them `ResourceStrings`, for the Windows display language. Nothing reads it statically; windows get their text through their view models.
 - **Numbers** in the text are formatted for the language (Swedish writes `−52`, with a real minus sign).
 
-### Status (2026-12-13)
+### Status (2026-12-22)
 
-Every language has all 135 strings. Two kinds of translation:
+Every language has all 137 strings. Two kinds of translation:
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
-- **Draft:** AI translations of everything else, made on 2026-12-12 and 2026-12-13 and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them.
+- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13 and 2026-12-22 and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them.
 
 | Language | Done | Draft | Of |
 |----------|-----:|------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 55 | 80 | 135 |
-| Japanese (`ja`) | 49 | 86 | 135 |
-| Danish (`da`), German (`de`), Norwegian Bokmål (`nb`), Swedish (`sv`), Turkish (`tr`) | 39 | 96 | 135 |
+| Chinese, Simplified (`zh-Hans`) | 55 | 82 | 137 |
+| Japanese (`ja`) | 49 | 88 | 137 |
+| Danish (`da`), German (`de`), Norwegian Bokmål (`nb`), Swedish (`sv`), Turkish (`tr`) | 39 | 98 | 137 |
 
-On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name.
+On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name. On 2026-12-22 one was added: "Not seen since wake", the tray status after the PC wakes (or Bluetooth comes back) until a monitored device has been seen close again; every language has a draft of it. Later that day another: "Update Unlock Support…", the tray menu item shown when the installed sign-in plug-in came from an older copy of the app; every language has a draft of it too.
 
 The drafts reuse the Mac translations' wording where the meaning is the same (German "Passwort setzen…", Japanese アンロック and 画面復帰) and Windows' own terms elsewhere (German "Infobereich der Taskleiste", Japanese "タスクバーの通知領域"). Points a reviewer should look at:
 

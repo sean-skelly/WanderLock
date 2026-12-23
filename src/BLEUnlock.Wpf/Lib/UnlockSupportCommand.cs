@@ -14,6 +14,18 @@ public static class UnlockSupportCommand
     public const string InstallSwitch = "--install-unlock-support";
     public const string UninstallSwitch = "--uninstall-unlock-support";
 
+    /// <summary>
+    /// The arguments for the elevated copy of this app that runs <paramref name="command"/>: just the switch, or,
+    /// when the app runs as <c>dotnet BLEUnlockWin.dll</c>, the same command with the switch.
+    /// </summary>
+    /// <param name="processPath">The running process's file (<see cref="Environment.ProcessPath"/>).</param>
+    /// <param name="appDirectory">The folder the app's DLL is in (<see cref="AppContext.BaseDirectory"/>).</param>
+    public static string ElevatedArguments(string processPath, string appDirectory, string command)
+    {
+        var viaDotnet = Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
+        return viaDotnet ? $"exec \"{Path.Combine(appDirectory, "BLEUnlockWin.dll")}\" {command}" : command;
+    }
+
     /// <summary>Run the command in <paramref name="args"/>, if there is one.</summary>
     /// <param name="show">Tells the user how it went: the text, and whether it is an error.</param>
     /// <param name="openBundled">The plug-in embedded in the exe (<see cref="BundledUnlockSupport.Open"/>).</param>

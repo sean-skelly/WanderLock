@@ -29,12 +29,12 @@ public sealed class WindowsPowerEvents : ISystemPowerEvents, IDisposable
     /// <summary>Report sleep or wake for a power-mode change.</summary>
     public void HandlePowerModeChanged(PowerModes mode)
     {
-        var (Suspending, Resumed) = _listener.Current;
+        var (suspending, resumed) = _listener.Current;
 #pragma warning disable IDE0055 // aligned by hand
         var callback = mode switch
         {
-            PowerModes.Suspend => Suspending,
-            PowerModes.Resume  => Resumed,
+            PowerModes.Suspend => suspending,
+            PowerModes.Resume  => resumed,
             _                  => null,
         };
 #pragma warning restore IDE0055

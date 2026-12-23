@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 
 namespace BLEUnlock.Wpf.View;
@@ -6,6 +7,7 @@ namespace BLEUnlock.Wpf.View;
 /// The Set Password… dialog. The password goes straight from the <c>PasswordBox</c> to
 /// <see cref="SetPasswordViewModel.Save"/>; it is never bound or kept.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "A WPF dialog: hands the PasswordBox text to SetPasswordViewModel.Save, which is tested")]
 public partial class SetPasswordWindow : Window
 {
     private readonly SetPasswordViewModel _viewModel;

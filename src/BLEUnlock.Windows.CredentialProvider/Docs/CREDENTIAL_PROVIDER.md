@@ -10,7 +10,7 @@ The plug-in that lets the tray app unlock the PC: how it is built, what it does 
 src/BLEUnlock.Windows.CredentialProvider/Lib/   a Native AOT DLL (BLEUnlockWin.CredentialProvider.dll) loaded by the lock screen (LogonUI.exe)
   Interop/          COM interfaces and types from credentialprovider.h, written by hand
   Protocol/         the pipe message, shared with the tray app
-  Exports, BleUnlockCredentialProvider, KerbUnlockLogon
+  Exports, BleUnlockCredentialProvider, LockedUser, KerbUnlockLogon
 ```
 
 The plug-in has no package references and no reflection, so Native AOT can compile it; it runs as SYSTEM inside LogonUI, so every COM method and entry point catches everything and fails closed with an HRESULT. COM goes through source-generated wrappers (`[GeneratedComInterface]`, `[GeneratedComClass]`, `StrategyBasedComWrappers`).
@@ -33,6 +33,8 @@ The plug-in is the other end of the app's `IUnlockRequester`. It takes part only
 ## Installing
 
 PLAN §6 decision 13: **Install Unlock Support…** restarts the app elevated with `--install-unlock-support`; `UnlockSupportInstaller` writes the native DLL (embedded in the release exe, `BundledUnlockSupport`, or in a Debug build the `native\` folder; the switch takes no path) to `C:\Program Files\BLEUnlockWin\` and registers it under HKLM (COM class and credential provider). It refuses the plug-in's .NET build, which must never reach the lock screen. `--uninstall-unlock-support` undoes it.
+
+**Updating.** A new exe carries a new plug-in, but the one already in Program Files stays until it is installed again. When the installed DLL isn't the one the exe carries (`UnlockSupportInstaller.IsOutdated`, comparing SHA-256), the tray menu adds **Update Unlock Support…** above **Remove Unlock Support…**; it runs the same install, which replaces the DLL. The carried DLL is hashed once, the installed one again only when its size or time changes. Each published plug-in is stamped with the app's version (its file properties show the release it came from).
 
 ## Testing unlock in a VM
 

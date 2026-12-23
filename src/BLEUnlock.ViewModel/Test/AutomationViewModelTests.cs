@@ -103,6 +103,21 @@ public class AutomationViewModelTests
     }
 
     [Fact]
+    public void LastActionText_DescribesARealBlankScreen_AndReturn()
+    {
+        var settings = new Settings { UnlockStrategy = UnlockStrategy.BlankScreen };
+        var (vm, _) = Create(Mock.Of<IWorkstation>(), settings);
+        var id = Guid.NewGuid();
+        _monitor.SetMonitoredDevices([id]);
+
+        Samples(id, -90, 6);
+        Assert.Equal("Turned the display off (away: unknown device, -90 dBm)", vm.LastActionText);
+
+        Samples(id, -55, 5);
+        Assert.Equal("Woke the display (returned: unknown device)", vm.LastActionText);
+    }
+
+    [Fact]
     public void LastActionText_DescribesReturnAfterLock()
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>());

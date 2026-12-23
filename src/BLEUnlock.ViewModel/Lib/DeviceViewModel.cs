@@ -95,8 +95,17 @@ public partial class DeviceViewModel(IBleService bleService, IStrings strings, I
             return;
         }
 
+        var before = _settingsService.Settings.FollowedDevices.FirstOrDefault(f => f.Name == found.Name);
         if (!TrySave(() => _settingsService.Change(s => s.Follow(found.Name, found.CompanyId, found.Model)), out var error))
         {
+            // Saving applies the change before writing the file: take it back, or a device nobody monitors would be
+            // followed for the rest of the session and written by the next save that works.
+            TrySave(() => _settingsService.Change(s =>
+            {
+                s.Unfollow(found.Name);
+                if (before is not null)
+                    s.FollowedDevices.Add(before);
+            }), out _); // still can't be saved, but it applies
             Report(_strings.Format(Text.CouldNotSave, label, error));
             return;
         }

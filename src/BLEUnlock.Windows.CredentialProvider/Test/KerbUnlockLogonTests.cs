@@ -46,14 +46,4 @@ public class KerbUnlockLogonTests
         Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack("PC", "", "pw"));
         Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack("PC", "alex", ""));
     }
-
-    [Theory]
-    [InlineData(@"PC\alex", "PC", "alex")]
-    [InlineData(@"MicrosoftAccount\alex@example.com", "MicrosoftAccount", "alex@example.com")]
-    [InlineData("alex", "THISPC", "alex")]
-    [InlineData(@".\alex", "THISPC", "alex")]
-    public void SplitQualifiedName_GivesDomainAndUser(string qualified, string domain, string user)
-    {
-        Assert.Equal((domain, user), KerbUnlockLogon.SplitQualifiedName(qualified, "THISPC"));
-    }
 }

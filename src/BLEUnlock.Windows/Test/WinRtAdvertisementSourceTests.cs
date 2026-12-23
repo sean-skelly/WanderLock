@@ -1,0 +1,61 @@
+using Windows.Devices.Bluetooth;
+
+namespace BLEUnlock.Windows.Test;
+
+/// <summary>
+/// What <see cref="WinRtAdvertisementSource"/> makes of the watcher's events. The watcher itself needs a real
+/// Bluetooth radio, so these test the conversion it applies to each event.
+/// </summary>
+public class WinRtAdvertisementSourceTests
+{
+    private static readonly Guid Battery = Guid.Parse("0000180f-0000-1000-8000-00805f9b34fb");
+
+    [Fact]
+    public void AnAdvertisement_KeepsItsAddressNameSignalAndServices()
+    {
+        var advertisement = WinRtAdvertisementSource.ToAdvertisement(0x5A1122334401, "Watch", -61, [Battery], [],
+            BluetoothAddressType.Random);
+
+        Assert.Equal(0x5A1122334401UL, advertisement.Address);
+        Assert.Equal("Watch", advertisement.LocalName);
+        Assert.Equal(-61, advertisement.Rssi);
+        Assert.Equal([Battery], advertisement.ServiceUuids);
+        Assert.Equal(BleAddressType.Random, advertisement.AddressType);
+    }
+
+    [Theory]
+    [InlineData(BluetoothAddressType.Public, BleAddressType.Public)]
+    [InlineData(BluetoothAddressType.Random, BleAddressType.Random)]
+    [InlineData(BluetoothAddressType.Unspecified, BleAddressType.Unspecified)]
+    public void TheAddressType_IsMapped(BluetoothAddressType windows, BleAddressType expected)
+    {
+        Assert.Equal(expected, WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], windows).AddressType);
+    }
+
+    [Fact]
+    public void ManufacturerData_IsKeptPerMaker_TheFirstSectionWinning()
+    {
+        // Several sections from one maker are rare; the first is the one kept.
+        var advertisement = WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [],
+            [(0x004C, [0x10, 0x05]), (0x0006, [0x01]), (0x004C, [0x12, 0x02])], BluetoothAddressType.Public);
+
+        Assert.Equal(2, advertisement.ManufacturerData!.Count);
+        Assert.Equal([0x10, 0x05], advertisement.ManufacturerData[0x004C]);
+        Assert.Equal([0x01], advertisement.ManufacturerData[0x0006]);
+    }
+
+    [Fact]
+    public void StoppingOnPurpose_IsNoFailure()
+    {
+        Assert.Equal("", WinRtAdvertisementSource.FailureOf(BluetoothError.Success));
+    }
+
+    [Theory]
+    [InlineData(BluetoothError.RadioNotAvailable)]
+    [InlineData(BluetoothError.DisabledByUser)]
+    [InlineData(BluetoothError.OtherError)]
+    public void AnyOtherStop_IsAFailure_NamedByItsError(BluetoothError error)
+    {
+        Assert.Equal(error.ToString(), WinRtAdvertisementSource.FailureOf(error));
+    }
+}

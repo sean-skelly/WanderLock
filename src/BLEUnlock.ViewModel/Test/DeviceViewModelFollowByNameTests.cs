@@ -108,6 +108,34 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
     }
 
     [Fact]
+    public async Task ANameThatCantBeSaved_IsReported_AndNotFollowed()
+    {
+        Directory.CreateDirectory(_path); // a folder where the file should be: saving fails
+
+        await TickPhoneAndAnswer("MyPhone");
+
+        Assert.StartsWith("5A:11:22:33:44:01 (could not save settings: ", _vm.StatusText);
+        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), _vm.StatusText));
+        Assert.False(_ble.IsMonitoring(PhoneId));
+        // Not followed for the rest of the session either: no name reads for a device nobody monitors, and a later
+        // save that works doesn't write it to the file.
+        Assert.Empty(_settings.Settings.FollowedDevices);
+    }
+
+    [Fact]
+    public async Task ANameThatCantBeSaved_LeavesAnEarlierFollowOfItAsItWas()
+    {
+        _settings.Change(s => s.Follow("MyPhone", DeviceNaming.AppleCompanyId, "iPhone17,1"));
+        var before = _settings.Settings.FollowedDevices.ToList();
+        File.Delete(_path);
+        Directory.CreateDirectory(_path); // saving fails from here on
+
+        await TickPhoneAndAnswer("MyPhone", "iPhone19,3");
+
+        Assert.Equal(before, _settings.Settings.FollowedDevices);
+    }
+
+    [Fact]
     public async Task UntickingAFollowedDevice_StopsFollowingIt()
     {
         await TickPhoneAndAnswer("MyPhone");

@@ -97,6 +97,7 @@ public static class Text
     public static readonly TextKey PauseMedia = new("pause_media");
     public static readonly TextKey PresenceAway = new("presence_away");
     public static readonly TextKey PresenceNotAll = new("presence_not_all");
+    public static readonly TextKey PresenceNotSeenSinceWake = new("presence_not_seen_since_wake");
     public static readonly TextKey PresencePaused = new("presence_paused");
     public static readonly TextKey PresencePresent = new("presence_present");
     public static readonly TextKey PreventLockWhilePcActive = new("prevent_lock_while_pc_active");
@@ -126,6 +127,7 @@ public static class Text
     public static readonly TextKey UpdateAvailableTitle = new("update_available_title");
     public static readonly TextKey UpdateCheckFailed = new("update_check_failed");
     public static readonly TextKey UpdateInvalidResponse = new("update_invalid_response");
+    public static readonly TextKey UpdateUnlockSupport = new("update_unlock_support");
     public static readonly TextKey UpdateUpToDate = new("update_up_to_date");
     public static readonly TextKey Updates = new("updates");
     public static readonly TextKey UpdatesAvailable = new("updates_available");

@@ -52,6 +52,38 @@ public class DeviceIdentityTests
         Assert.Null(resolver.Resolve(address));
     }
 
+    private static readonly byte[] WatchIrk = Convert.FromHexString("0f1e2d3c4b5a69788796a5b4c3d2e1f0");
+
+    [Fact]
+    public void Resolver_PairingAnotherDevice_RecognisesAddressesAlreadyHeard()
+    {
+        // The watch's address was heard, and found to be no paired device, before the watch was paired.
+        var resolver = new PairedDeviceResolver();
+        var phone = new PairedIdentity("F0:99:B6:12:34:56", "Phone", Irk);
+        resolver.SetPairedDevices([phone]);
+        var watchAddress = ResolvablePrivateAddress.Create(WatchIrk, 0x123456);
+        Assert.Null(resolver.Resolve(watchAddress));
+        Assert.Null(resolver.Resolve(watchAddress)); // and again, once remembered
+
+        resolver.SetPairedDevices([phone, new PairedIdentity("C8:69:CD:00:11:22", "Watch", WatchIrk)]);
+
+        Assert.Equal("Watch", resolver.Resolve(watchAddress)?.Name);
+    }
+
+    [Fact]
+    public void Resolver_ReplacingThePairedDevice_ForgetsTheOldOnesAddresses()
+    {
+        var resolver = new PairedDeviceResolver();
+        var phoneAddress = ResolvablePrivateAddress.Create(Irk, 0x5A5A5A);
+        resolver.SetPairedDevices([new PairedIdentity("F0:99:B6:12:34:56", "Phone", Irk)]);
+        Assert.Equal("Phone", resolver.Resolve(phoneAddress)?.Name);
+        Assert.Equal("Phone", resolver.Resolve(phoneAddress)?.Name); // and again, once remembered
+
+        resolver.SetPairedDevices([new PairedIdentity("C8:69:CD:00:11:22", "Watch", WatchIrk)]);
+
+        Assert.Null(resolver.Resolve(phoneAddress));
+    }
+
     // ----- The ID of a paired or followed device -----
 
     [Theory]

@@ -368,6 +368,10 @@
     <value>Not all present</value>
     <comment>Tray status line suffix.</comment>
   </data>
+  <data name="presence_not_seen_since_wake" xml:space="preserve">
+    <value>Not seen since wake</value>
+    <comment>Tray status line suffix: after the PC woke from sleep (or Bluetooth came back), a monitored device hasn't been seen close yet.</comment>
+  </data>
   <data name="presence_paused" xml:space="preserve">
     <value>Paused</value>
     <comment>Tray status line suffix: monitoring is paused.</comment>
@@ -483,6 +487,10 @@
   <data name="update_invalid_response" xml:space="preserve">
     <value>Invalid GitHub release response</value>
     <comment>Shown below "Failed to Check for Updates".</comment>
+  </data>
+  <data name="update_unlock_support" xml:space="preserve">
+    <value>Update Unlock Support…</value>
+    <comment>Tray menu item, shown when the installed sign-in plug-in came from an older copy of the app: installs this copy's plug-in over it (asks for administrator rights).</comment>
   </data>
   <data name="update_up_to_date" xml:space="preserve">
     <value>BLE Unlock Win is up to date.</value>

@@ -195,6 +195,68 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(UnlockReply.PasswordRejected, Request(_provider, "old password"));
         Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
         Assert.Equal(0u, count);
+
+        // LogonUI may unadvise and advise again on the same lock screen: still the same lock, still refused.
+        _provider.UnAdvise();
+        _provider.Advise(_events.Object, 7);
+        Assert.Equal(UnlockReply.PasswordRejected, Request(_provider, "old password"));
+
+        // The next lock screen creates a new provider, which starts afresh.
+        var nextLock = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null);
+        LockScreen(nextLock);
+        Assert.Equal(UnlockReply.Accepted, Request(nextLock, "new password"));
+    }
+
+    [Fact]
+    public void ASuccessfulSignIn_IsNotAFailure()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+        var credential = OfferedCredential();
+        Serialize(credential);
+
+        Assert.Equal(HResults.S_OK, credential.ReportResult(0, 0, out _, out _)); // STATUS_SUCCESS
+
+        Assert.Equal(UnlockReply.Accepted, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void ANewerRequest_ReplacesAPendingOne_AndTheOldTimerLeavesItAlone()
+    {
+        var expiries = new List<Action>();
+        var stopped = 0;
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+            schedule: (_, action) =>
+            {
+                expiries.Add(action);
+                return new Disposable(() => stopped++);
+            });
+        LockScreen(provider);
+
+        Request(provider, "first");
+        _now += TimeSpan.FromSeconds(5);
+        Request(provider, "second");
+        Assert.Equal(1, stopped); // the first request's timer is stopped
+
+        expiries[0](); // a timer that fires anyway, as a timer already running may
+
+        Assert.Equal(HResults.S_OK, provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(1u, count);
+        Assert.Equal("second", new string(provider.TakePassword()));
+    }
+
+    [Fact]
+    public void UnAdvise_WipesAPendingRequest()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+
+        _provider.UnAdvise();
+        _provider.Advise(_events.Object, 7);
+
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+        Assert.Null(_provider.TakePassword());
     }
 
     [Fact]
@@ -294,6 +356,36 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(HResults.S_OK, credential.GetFieldState(0, out var state, out _));
         Assert.Equal(CredentialProviderFieldState.DisplayInBoth, state);
         Assert.Equal(HResults.E_INVALIDARG, credential.GetStringValue(1, out _));
+    }
+
+    [Fact]
+    public void TheTile_SignsInAsSoonAsItIsChosen_AndHasNothingElseToOffer()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+        var credential = OfferedCredential();
+
+        Assert.Equal(HResults.S_OK, credential.SetSelected(out var autoLogon));
+        Assert.Equal(1, autoLogon); // no button to press: LogonUI asks for the serialization at once
+        Assert.Equal(HResults.S_OK, credential.Advise(Mock.Of<ICredentialProviderCredentialEvents>()));
+        Assert.Equal(HResults.S_OK, credential.UnAdvise());
+        Assert.Equal(HResults.S_OK, credential.SetDeselected());
+
+        // No bitmap, checkbox, submit button, combo box or command link: each is refused, with nothing handed out.
+        Assert.Equal(HResults.E_NOTIMPL, credential.GetBitmapValue(0, out var bitmap));
+        Assert.Equal(0, bitmap);
+        Assert.Equal(HResults.E_NOTIMPL, credential.GetCheckboxValue(0, out var isChecked, out var checkboxLabel));
+        Assert.Equal((0, (nint)0), (isChecked, checkboxLabel));
+        Assert.Equal(HResults.E_NOTIMPL, credential.GetSubmitButtonValue(0, out var adjacentTo));
+        Assert.Equal(0u, adjacentTo);
+        Assert.Equal(HResults.E_NOTIMPL, credential.GetComboBoxValueCount(0, out var items, out var selected));
+        Assert.Equal((0u, 0u), (items, selected));
+        Assert.Equal(HResults.E_NOTIMPL, credential.GetComboBoxValueAt(0, 0, out var item));
+        Assert.Equal(0, item);
+        Assert.Equal(HResults.E_NOTIMPL, credential.SetStringValue(0, 0));
+        Assert.Equal(HResults.E_NOTIMPL, credential.SetCheckboxValue(0, 1));
+        Assert.Equal(HResults.E_NOTIMPL, credential.SetComboBoxSelectedValue(0, 0));
+        Assert.Equal(HResults.E_NOTIMPL, credential.CommandLinkClicked(0));
     }
 
     // ----- LogonUI's notification, and several threads at once -----

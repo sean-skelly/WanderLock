@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
@@ -20,6 +21,7 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
 
     public bool IsLocked => _isLocked;
 
+    [ExcludeFromCodeCoverage(Justification = "Calls Win32 LockWorkStation, which would lock the test machine")]
     public void Lock()
     {
         // LockWorkStation is asynchronous; record the lock now so a second check can't lock again
@@ -30,18 +32,21 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
             Debug.WriteLine($"[Workstation] LockWorkStation failed ({Marshal.GetLastPInvokeError()})");
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Posts a Win32 message that starts the screensaver")]
     public void StartScreensaver()
     {
         // The default window procedure starts the configured screensaver; nothing happens if none is set.
         PostMessageW(GetDesktopWindow(), WM_SYSCOMMAND, SC_SCREENSAVE, 0);
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Broadcasts the Win32 message that turns the display off")]
     public void TurnOffDisplay()
     {
         // Posted, not sent, so a hung top-level window can't block the engine.
         PostMessageW(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, MONITOR_OFF);
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Sends simulated mouse input through Win32")]
     public void WakeDisplay()
     {
         // Simulated input is the reliable way to turn a display back on: nudge the mouse one pixel and back.
@@ -82,6 +87,7 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
         SystemEvents.SessionSwitch -= OnSessionSwitch;
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Raised only by Windows; HandleSessionSwitch is tested")]
     private void OnSessionSwitch(object sender, SessionSwitchEventArgs e) => HandleSessionSwitch(e.Reason);
 
     // ----- Win32 interop -----

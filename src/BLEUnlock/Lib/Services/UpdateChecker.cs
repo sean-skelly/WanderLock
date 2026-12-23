@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace BLEUnlock.Services;
 
@@ -104,7 +105,9 @@ public sealed class UpdateChecker
         }
         if (_notified)
             return;
-        if (_settings.Settings.LastUpdateCheck is { } last && _now() - last < Interval)
+        // A last check in the future means the clock was ahead then: it doesn't count.
+        if (_settings.Settings.LastUpdateCheck is { } last && _now() - last is var since
+            && since >= TimeSpan.Zero && since < Interval)
             return;
 
         var result = await CheckNowAsync(cancellationToken);
@@ -193,17 +196,26 @@ public sealed class UpdateChecker
     }
 
     /// <summary>
-    /// Whether <paramref name="release"/> is newer than <paramref name="current"/>, ignoring a leading "v".
-    /// macOS treats any different version as an update; here an older release isn't one, unless either side
-    /// isn't a version number, where any difference still counts.
+    /// Whether <paramref name="release"/> is newer than <paramref name="current"/>, comparing only the version
+    /// number at the start (after an optional "v"): a pre-release or build suffix such as "-beta.2" or "+abc123"
+    /// is ignored, so "v1.3.0-beta" is not newer than 1.3.0. A tag without a number is never an update. macOS
+    /// treats any different version as an update; here an older one isn't.
     /// </summary>
-    public static bool IsNewer(string release, string current)
+    public static bool IsNewer(string release, string current) =>
+        TryParseVersion(release, out var releaseVersion)
+        && TryParseVersion(current, out var currentVersion)
+        && releaseVersion > currentVersion;
+
+    private static readonly Regex LeadingVersion = new(@"^[vV]?(\d+(?:\.\d+){0,3})", RegexOptions.CultureInvariant);
+
+    private static bool TryParseVersion(string text, out Version version)
     {
-        var r = Normalize(release);
-        var c = Normalize(current);
-        if (Version.TryParse(Pad(r), out var releaseVersion) && Version.TryParse(Pad(c), out var currentVersion))
-            return releaseVersion > currentVersion;
-        return !string.Equals(r, c, StringComparison.OrdinalIgnoreCase);
+        version = new Version();
+        var match = LeadingVersion.Match(text.Trim());
+        if (!match.Success || !Version.TryParse(Pad(match.Groups[1].Value), out var parsed))
+            return false;
+        version = parsed;
+        return true;
     }
 
     /// <summary>
@@ -218,12 +230,6 @@ public sealed class UpdateChecker
                 return asset.DownloadUrl;
         }
         return null;
-    }
-
-    private static string Normalize(string version)
-    {
-        var trimmed = version.Trim();
-        return trimmed.StartsWith('v') || trimmed.StartsWith('V') ? trimmed[1..] : trimmed;
     }
 
     // "1.2" and "1.2.0" are the same version.

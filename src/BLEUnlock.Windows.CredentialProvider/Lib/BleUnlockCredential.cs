@@ -101,7 +101,7 @@ internal sealed partial class BleUnlockCredential(BleUnlockCredentialProvider pr
             // Everything that can fail comes before the unmanaged copy, which LogonUI frees: a failure after it would
             // leave the packed password behind in LogonUI's memory.
             var package = _provider.AuthenticationPackage();
-            packed = KerbUnlockLogon.Pack(user.Domain, user.User, password);
+            packed = KerbUnlockLogon.Pack(user.Domain, user.Name, password);
             serialization = new CredentialProviderCredentialSerialization
             {
                 AuthenticationPackage = package,

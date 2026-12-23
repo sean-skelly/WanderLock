@@ -110,6 +110,124 @@ public class SuspendResumeTests
         Assert.False(_monitor.IsSuspended);
     }
 
+    // A device not seen close since a suspend is unknown: neither close nor away. Only being seen close ends that.
+
+    private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    private void MonitorPhoneAndWatch(LockDeviceLogic lockLogic, UnlockDeviceLogic unlockLogic = UnlockDeviceLogic.AnyClose)
+    {
+        _engine.Configure(new Settings { LockDeviceLogic = lockLogic, UnlockDeviceLogic = unlockLogic });
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+    }
+
+    private void BothSamples(int phoneRssi, int watchRssi, int seconds)
+    {
+        for (var i = 0; i < seconds; i++)
+        {
+            _now += TimeSpan.FromSeconds(1);
+            _monitor.OnSample(Phone, phoneRssi);
+            _monitor.OnSample(Watch, watchRssi);
+            _engine.Tick();
+        }
+    }
+
+    [Fact]
+    public void HasUnseenDevices_FromTheSuspend_UntilEveryDeviceIsSeenClose()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        Assert.False(_monitor.HasUnseenDevices); // newly monitored devices start present
+
+        _monitor.Suspend();
+        Assert.True(_monitor.HasUnseenDevices);
+        _monitor.Resume();
+
+        BothSamples(-55, -90, 10); // the phone is close; the watch is heard, but only weak
+        Assert.True(_monitor.HasUnseenDevices);
+
+        BothSamples(-55, -55, 5); // long enough for the watch's median to leave the weak samples behind
+        Assert.False(_monitor.HasUnseenDevices);
+    }
+
+    [Fact]
+    public void AfterResume_ADeviceNotSeenYet_IsNotAway()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AnyAway);
+        _monitor.Suspend();
+        _monitor.Resume();
+        _updates.Clear();
+
+        Samples(-55, 3); // the phone is back; the watch hasn't been heard yet
+
+        Assert.True(_monitor.Presence);
+        Assert.False(_monitor.ShouldLock);
+        Assert.DoesNotContain(_updates, u => u.ShouldLock);
+    }
+
+    [Fact]
+    public void AfterResume_ADeviceNotSeenYet_IsNotClose()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AllAway, UnlockDeviceLogic.AllClose);
+        _monitor.Suspend();
+        _monitor.Resume();
+
+        Samples(-55, 3);
+
+        Assert.False(_monitor.Presence);
+        Assert.False(_monitor.ShouldLock);
+    }
+
+    [Fact]
+    public void AfterResume_AllAway_NeedsEveryDeviceSeenAndAway()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        _monitor.Suspend();
+        _monitor.Resume();
+
+        Samples(-55, 3);
+        Samples(-90, 10); // the phone leaves; the watch was never heard
+
+        Assert.False(_monitor.ShouldLock);
+    }
+
+    [Fact]
+    public void AfterResume_ADeviceSeenCloseThenLeaving_IsAway()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AnyAway);
+        _monitor.Suspend();
+        _monitor.Resume();
+        BothSamples(-55, -55, 3);
+
+        BothSamples(-55, -90, 10);
+
+        Assert.True(_monitor.ShouldLock);
+    }
+
+    [Fact]
+    public void ADeviceAddedWhileSuspended_IsNotAway()
+    {
+        _engine.Configure(new Settings { LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _monitor.Suspend();
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+        _monitor.Resume();
+
+        Samples(-55, 3);
+
+        Assert.False(_monitor.ShouldLock);
+    }
+
+    [Fact]
+    public void RemovingADeviceWhileSuspended_DoesNotReportTheOthersAway()
+    {
+        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        _monitor.Suspend();
+        _updates.Clear();
+
+        _monitor.SetMonitoredDevices([Phone]);
+
+        Assert.False(_monitor.ShouldLock);
+        Assert.DoesNotContain(_updates, u => u.ShouldLock);
+    }
+
     // ----- Engine -----
 
     [Fact]

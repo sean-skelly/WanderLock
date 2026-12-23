@@ -92,4 +92,19 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
         Assert.Empty(_delays);
         VerifyChecks(1);
     }
+
+    [Fact]
+    public async Task Quitting_DuringTheWaitAfterAnUnlock_EndsTheCheckQuietly()
+    {
+        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", () => _now, Mock.Of<IToastNotifier>(), TestStrings.English);
+        using var checks = new AutomaticUpdateChecks(checker); // the real two-second wait
+        await checks.StartAsync();
+        _now += TimeSpan.FromDays(1);
+        checks.SessionUnlocked();
+
+        checks.Dispose();
+
+        await checks.LastCheck.WaitAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken); // ends without the wait, and without throwing
+        VerifyChecks(1); // only the startup check
+    }
 }

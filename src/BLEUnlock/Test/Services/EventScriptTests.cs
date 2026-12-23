@@ -120,6 +120,34 @@ public sealed class EventScriptTests : IDisposable
     }
 
     [Fact]
+    public void ALockAfterTheSignalWasLost_RunsLost_WithTheLastReading()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        _monitor.OnSample(Tag, -70);
+
+        _now += TimeSpan.FromSeconds(31); // no signal for the 30 s timeout
+        _monitor.Tick();
+
+        var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
+        // No current reading for $2; $5 is the device's last one.
+        Assert.Equal(["lost", "", "Simulated Tag", "12:34:56:78:9A:BC", "-70"], args.Skip(8));
+    }
+
+    [Fact]
+    public void TurningOnlyTheDisplayOff_AlsoRunsAway()
+    {
+        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+
+        WalkAway();
+
+        var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
+        Assert.Equal("away", args.Skip(8).First());
+    }
+
+    [Fact]
     public void DryRun_DoesNotRunTheScript()
     {
         File.WriteAllText(ScriptPath, "# test");

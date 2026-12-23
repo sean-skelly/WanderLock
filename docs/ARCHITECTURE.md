@@ -69,8 +69,8 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 |---|---|
 | `ProximityEvidence`, `AutomaticLockSafety` | Ported line for line from `ProximityEvidence.swift`: median smoothing, stable-close and weak evidence, the lock decision |
 | `ProximityMonitor` | Per-device presence and the any/all rules; reports each update to the engine. The Mac's timers are deadlines checked by `Tick()` |
-| `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; then passes the update on to the unlocker; then reports locks and returns to the reactions |
-| `ProximityUnlocker` | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; then reports to the reactions: `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionUnlocked` |
+| `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; when both rules hold ("any away" with one device away and another close) the lock wins, as on the Mac; locking turned back on while a device is away locks a second later (`LockResumeDelay`); then passes the update on to the unlocker; then reports locks and returns to the reactions |
+| `ProximityUnlocker` | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; never while the lock rule holds; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; then reports to the reactions: `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionUnlocked` |
 | `SessionLock` | What the unlocker knows about one lock: who made it (`LockKind`), whether presence may undo it, the attempts made, a rejected password, the last request. A new one for each lock, so nothing carries over |
 | `AutomationReactions` (`IAutomationReaction`) | Tells the parts that react to automation and unlocking what happened, in a written order; a part that throws is logged and the others still hear the news |
 | `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents`, `IDisplayEvents`, `IUnlockRequester` | What the engine and services need from Windows. `IUnlockRequester` is the sign-in plug-in, reached by `PipeUnlockRequester`; it is available once the plug-in is installed (`UnlockSupportInstaller`). `IWorkstation.IsSimulated` marks the dry run |
@@ -155,7 +155,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 
 ### Sleep and Bluetooth off
 
-`ProximityAutomationHost` suspends the engine while the system sleeps or Bluetooth is unavailable: pending locks are cancelled, old readings are discarded, and nothing locks until a device has been seen close again. `BleService` retries scanning every 5 seconds.
+`ProximityAutomationHost` suspends the engine while the system sleeps or Bluetooth is unavailable: pending locks are cancelled, old readings are discarded, and nothing locks until a device has been seen close again. Until then `ProximityMonitor` counts each device as unknown, neither close nor away, so waking never passes for the device going away and coming back (which would undo a Lock Screen Now or Win+L lock); the tray shows "Not seen since wake" with the paused icon. `BleService` retries scanning every 5 seconds.
 
 ---
 

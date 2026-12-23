@@ -1,5 +1,6 @@
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using BLEUnlock.Windows.CredentialProvider;
 using Microsoft.Win32;
 
@@ -49,20 +50,73 @@ public sealed partial class UnlockSupportInstaller
     private string Join(string path) => _root.Length == 0 ? path : $@"{_root}\{path}";
 
     /// <summary>Registered, and the registered DLL is there.</summary>
-    public bool IsInstalled
+    public bool IsInstalled => RegisteredDll().Length > 0;
+
+    /// <summary>
+    /// Installed, but not the plug-in this app carries: the app was updated and the plug-in wasn't, so it should
+    /// be installed again. False when it isn't installed, or when the app carries none (a build not published for
+    /// a runtime). The carried plug-in is read once, and the installed one again only when its size or time
+    /// changes: the tray menu asks every second while it is open.
+    /// </summary>
+    /// <param name="carried">Opens the plug-in this app would install (<c>BundledUnlockSupport.Open</c>), or null.</param>
+    public bool IsOutdated(Func<Stream?> carried)
     {
-        get
+        ArgumentNullException.ThrowIfNull(carried);
+        var installed = RegisteredDll();
+        if (installed.Length == 0)
+            return false;
+
+        if (!_carriedHashed)
         {
-            try
+            using (var stream = carried())
+                _carriedHash = stream is null ? [] : SHA256.HashData(stream);
+            _carriedHashed = true;
+        }
+        if (_carriedHash.Length == 0)
+            return false;
+
+        var installedHash = HashOf(installed);
+        return installedHash.Length > 0 && !installedHash.AsSpan().SequenceEqual(_carriedHash);
+    }
+
+    private bool _carriedHashed;
+    private byte[] _carriedHash = [];
+    private (string Path, long Length, DateTime Written) _hashedFile;
+    private byte[] _installedHash = [];
+
+    /// <summary>The installed file's SHA-256, worked out again only when the file changes; empty if it can't be read.</summary>
+    private byte[] HashOf(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            var file = (path, info.Length, info.LastWriteTimeUtc);
+            if (file != _hashedFile)
             {
-                using var provider = _hive.OpenSubKey(ProviderKey);
-                using var server = _hive.OpenSubKey($@"{ClassKey}\InprocServer32");
-                return provider is not null && server?.GetValue("") is string path && File.Exists(path);
+                using var stream = File.OpenRead(path);
+                _installedHash = SHA256.HashData(stream);
+                _hashedFile = file;
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-            {
-                return false;
-            }
+            return _installedHash;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The registered DLL's path, if the plug-in is registered and the DLL is there; otherwise "".</summary>
+    private string RegisteredDll()
+    {
+        try
+        {
+            using var provider = _hive.OpenSubKey(ProviderKey);
+            using var server = _hive.OpenSubKey($@"{ClassKey}\InprocServer32");
+            return provider is not null && server?.GetValue("") is string path && File.Exists(path) ? path : "";
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+        {
+            return "";
         }
     }
 

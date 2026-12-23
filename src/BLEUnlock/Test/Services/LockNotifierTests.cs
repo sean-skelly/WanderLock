@@ -114,6 +114,18 @@ public class LockNotifierTests
     }
 
     [Fact]
+    public void DryRun_BlankScreen_SaysTheDisplayWouldHaveBeenTurnedOff()
+    {
+        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        using var notifier = Create(isDryRun: true);
+
+        Samples(-90, 10);
+
+        Assert.Equal(("Device is away", "Dry run: the display would have been turned off."),
+            Assert.Single(_toasts.Shown).Value);
+    }
+
+    [Fact]
     public void BlankScreen_SaysTheDisplayWasTurnedOff()
     {
         _settings.UnlockStrategy = UnlockStrategy.BlankScreen;

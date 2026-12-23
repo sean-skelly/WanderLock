@@ -39,7 +39,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
 
     private ICredentialProviderEvents? _events;
     private nuint _adviseContext;
-    private (string Sid, string Domain, string User)? _user;
+    private LockedUser? _user;
     private IDisposable? _server;
     private char[]? _password;
     private TimeSpan _requestedAt;
@@ -140,7 +140,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         }
     }
 
-    internal (string Sid, string Domain, string User)? User
+    internal LockedUser? User
     {
         get
         {
@@ -367,7 +367,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     }
 
     /// <summary>The locked session's user, if the array holds exactly one; otherwise none (fail closed).</summary>
-    private (string Sid, string Domain, string User)? OnlyUser(ICredentialProviderUserArray users)
+    private LockedUser? OnlyUser(ICredentialProviderUserArray users)
     {
         if (users.GetCount(out var count) != HResults.S_OK || count != 1
             || users.GetAt(0, out var user) != HResults.S_OK || user is null)
@@ -379,8 +379,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         if (string.IsNullOrEmpty(sid) || string.IsNullOrEmpty(qualified))
             return null;
 
-        var (domain, name) = KerbUnlockLogon.SplitQualifiedName(qualified, _computerName);
-        return (sid, domain, name);
+        return LockedUser.FromQualifiedName(sid, qualified, _computerName);
     }
 
     private static string? TakeString(int hr, nint pointer)

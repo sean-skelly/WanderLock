@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Net.Http;
 
 namespace BLEUnlock.Wpf;
@@ -57,9 +58,12 @@ public sealed class AppServices : IDisposable
             var display = Own(new WindowsDisplayEvents());
             var urls = new ShellUrlOpener();
 
-            // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place
+            // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place; the menu offers to
+            // update it when it isn't the one this copy of the app carries
             var installer = UnlockSupportInstaller.ForThisComputer();
-            UnlockRequester = new PipeUnlockRequester(() => installer.IsInstalled);
+            var developmentSource = BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null;
+            UnlockRequester = new PipeUnlockRequester(() => installer.IsInstalled,
+                needsUpdate: () => installer.IsOutdated(() => BundledUnlockSupport.OpenCarried(developmentSource)));
 
             // Toasts, with the tray balloon as the fallback once the tray icon exists
             var toasts = new WindowsToastNotifier(
@@ -154,6 +158,7 @@ public sealed class AppServices : IDisposable
     public TrayIcon? Tray { get; private set; }
 
     /// <summary>Show the tray icon, the app's UI (once; later calls return the same icon).</summary>
+    [ExcludeFromCodeCoverage(Justification = "Shows the real notification-area icon")]
     public TrayIcon CreateTrayIcon()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);

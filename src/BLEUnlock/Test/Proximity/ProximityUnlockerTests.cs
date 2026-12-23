@@ -81,6 +81,7 @@ public class ProximityUnlockerTests
     private sealed class FakeRequester : IUnlockRequester
     {
         public bool IsAvailable { get; set; } = true;
+        public bool NeedsUpdate => false;
         public readonly List<string> Passwords = [];
         public readonly Queue<UnlockRequestResult> Results = new();
         public UnlockRequestResult RequestUnlock(string password)
@@ -153,6 +154,25 @@ public class ProximityUnlockerTests
         Samples(-55, 11, 30);
 
         Assert.True(Assert.Single(_requested).IsSimulated);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // dry run: no "would unlock" either
+    public void TurningOnlyTheDisplayOff_IsNotUndoneByAnUnlock(bool dryRun)
+    {
+        // The session was never locked: the engine wakes the display on return, and the plug-in has nothing to do.
+        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        _engine.Configure(_settings);
+        _workstation.IsSimulated = dryRun;
+        _workstation.Session = _session;
+        Samples(-90, 0, 10);
+        Assert.False(_workstation.IsLocked);
+
+        Samples(-55, 11, 30);
+
+        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_requested);
     }
 
     [Fact]
@@ -435,6 +455,130 @@ public class ProximityUnlockerTests
         Samples(-55, 25, 29);
 
         Assert.Equal(["pw"], _requester.Passwords);
+    }
+
+    // ----- Sleep and Bluetooth off (the monitor is suspended) -----
+
+    private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    /// <summary>Phone and watch with "any away": after a suspend, one is seen before the other.</summary>
+    private void MonitorPhoneAndWatch_AnyAway()
+    {
+        _settings.LockDeviceLogic = LockDeviceLogic.AnyAway;
+        _engine.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+    }
+
+    private void BothSamples(int phoneRssi, int watchRssi, int from, int to)
+    {
+        for (var t = from; t <= to; t++)
+        {
+            At(t);
+            _monitor.OnSample(Phone, phoneRssi);
+            _monitor.OnSample(Watch, watchRssi);
+            _engine.Tick();
+            _unlocker.Tick();
+        }
+    }
+
+    private void SleepAndWake(int asleepFor)
+    {
+        _engine.Suspend();
+        At(asleepFor);
+        _engine.Resume();
+    }
+
+    [Fact]
+    public void WindowsLock_ThenSleep_IsNotUndone_WhenTheDevicesNeverLeft()
+    {
+        // Win+L, lid closed, lid opened: waking is not the device going away and coming back.
+        MonitorPhoneAndWatch_AnyAway();
+        BothSamples(-55, -55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+
+        SleepAndWake(1800);
+        BothSamples(-55, -55, 1801, 1900);
+
+        Assert.Empty(_requester.Passwords);
+    }
+
+    [Fact]
+    public void LockScreenNow_ThenSleep_IsNotUndone_WhenTheDevicesNeverLeft()
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        _workstation.Session = _session;
+        BothSamples(-55, -55, 0, 5);
+        _manualLock.LockNow();
+
+        SleepAndWake(1800);
+        BothSamples(-55, -55, 1801, 1900);
+
+        Assert.Empty(_requester.Passwords);
+    }
+
+    [Fact]
+    public void WindowsLock_ThenSleep_IsUndone_WhenTheDevicesLeaveAndComeBackAfterWaking()
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        BothSamples(-55, -55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+        SleepAndWake(1800);
+        BothSamples(-55, -55, 1801, 1810);
+
+        BothSamples(-90, -90, 1811, 1830);
+        BothSamples(-55, -55, 1831, 1836);
+
+        Assert.Equal(["pw"], _requester.Passwords);
+    }
+
+    // ----- Any away with any close: while one device is away and another close, the lock rule wins (macOS updatePresence) -----
+
+    [Fact]
+    public void AnyAway_AnAutomaticLock_HoldsWhileADeviceIsAway_AndIsUndoneWhenItIsBack()
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        _workstation.Session = _session;
+        BothSamples(-55, -55, 0, 5);
+
+        BothSamples(-90, -55, 6, 40); // the phone leaves; the watch stays at the desk
+        Assert.True(_workstation.IsLocked);
+        Assert.Empty(_requester.Passwords);
+
+        BothSamples(-55, -55, 41, 46);
+        Assert.Equal(["pw"], _requester.Passwords);
+    }
+
+    [Fact]
+    public void AnyAway_WindowsLock_IsNotUndone_UntilTheDeviceThatLeftIsBack()
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        BothSamples(-55, -55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+
+        BothSamples(-90, -55, 6, 40);
+        Assert.Empty(_requester.Passwords);
+
+        BothSamples(-55, -55, 41, 46);
+        Assert.Equal(["pw"], _requester.Passwords);
+    }
+
+    [Fact]
+    public void AnyAway_WakeOnProximity_DoesNotWake_WhileADeviceIsAway()
+    {
+        _settings.WakeOnProximity = true;
+        MonitorPhoneAndWatch_AnyAway();
+        _workstation.Session = _session;
+        BothSamples(-55, -55, 0, 5);
+        _display.TurnOff();
+
+        BothSamples(-90, -55, 6, 40);
+        Assert.Equal(0, _workstation.WakeCount);
+
+        BothSamples(-55, -55, 41, 46);
+        Assert.Equal(1, _workstation.WakeCount);
     }
 
     // ----- A request that doesn't reach the plug-in -----

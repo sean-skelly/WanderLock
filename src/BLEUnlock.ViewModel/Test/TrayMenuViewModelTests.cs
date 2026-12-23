@@ -64,7 +64,16 @@ public sealed class TrayMenuViewModelTests : IDisposable
     private sealed class FakeLaunchAtLogin : ILaunchAtLogin
     {
         public bool IsEnabled { get; private set; }
-        public void SetEnabled(bool enabled) => IsEnabled = enabled;
+
+        /// <summary>Thrown by <see cref="SetEnabled"/> while set (for example, the Run key can't be written).</summary>
+        public Exception? Failure { get; set; }
+
+        public void SetEnabled(bool enabled)
+        {
+            if (Failure is not null)
+                throw Failure;
+            IsEnabled = enabled;
+        }
     }
 
     private static readonly Guid SimulatedPhone = BleService.CreateDeviceGuid("00:11:22:33:44:55");
@@ -296,6 +305,36 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AfterWake_ADeviceNotSeenYet_IsShownAsSuch_WithThePausedIcon()
+    {
+        MonitorViaMenu("Simulated Phone");
+        RunSeconds(3);
+
+        _engine.Suspend();
+        _engine.Resume(); // awake, the phone not heard yet
+
+        Assert.EndsWith(" · Not seen since wake", _tray.StatusText);
+        Assert.Equal(TrayIconState.Paused, _tray.IconState);
+
+        RunSeconds(3);
+
+        Assert.EndsWith(" · Present", _tray.StatusText);
+        Assert.Equal(TrayIconState.Present, _tray.IconState);
+    }
+
+    [Fact]
+    public void AllClose_WithOneDeviceAway_IsNotAllPresent()
+    {
+        _settings.Change(s => s.UnlockDeviceLogic = UnlockDeviceLogic.AllClose);
+        MonitorViaMenu("Simulated Phone");
+        MonitorViaMenu("Simulated Tag");
+        RunSeconds(8); // the tag (-81 dBm) is away, the phone close: neither rule holds with "all away"
+
+        Assert.Equal("Detected 2/2, strongest -52dBm · Not all present", _tray.StatusText);
+        Assert.Equal(TrayIconState.Present, _tray.IconState);
+    }
+
+    [Fact]
     public void ToolTip_NamesTheAppAndFitsTheWindowsLimit()
     {
         for (var i = 0; i < 10; i++)
@@ -420,6 +459,21 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         _host.Verify(h => h.RemoveUnlockSupport(), Times.Once);
         Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text == "Install Unlock Support…");
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text == "Update Unlock Support…");
+    }
+
+    [Fact]
+    public void UnlockSupport_FromAnOlderApp_OffersToUpdateIt_AndStillToRemoveIt()
+    {
+        // A new exe carries a new plug-in; the one installed by the old exe stays until it is installed again.
+        _unlock.SetupGet(u => u.IsAvailable).Returns(true);
+        _unlock.SetupGet(u => u.NeedsUpdate).Returns(true);
+        var texts = _tray.BuildMenu().Select(i => i.Text).ToList();
+
+        _tray.BuildMenu().Single(i => i.Text == "Update Unlock Support…").Invoke();
+
+        _host.Verify(h => h.InstallUnlockSupport(), Times.Once);
+        Assert.Equal(texts.IndexOf("Update Unlock Support…") + 1, texts.IndexOf("Remove Unlock Support…"));
     }
 
     // ----- Devices -----
@@ -488,6 +542,28 @@ public sealed class TrayMenuViewModelTests : IDisposable
             "Microsoft device (…44:55)  -55 dBm",
             "00:11:22:33:44:AA  -70 dBm",
         ], DeviceItems().Select(i => i.Text));
+    }
+
+    [Theory]
+    [InlineData(0x07, (ushort)0, "AirPods or Beats")]
+    [InlineData(0x09, (ushort)0, "Apple TV, HomePod or Mac")]
+    [InlineData(0x12, (ushort)0, "Find My accessory")]
+    [InlineData(0, (ushort)0xFE2C, "Fast Pair accessory")]
+    [InlineData(0, (ushort)0xFEED, "Tile tracker")]
+    [InlineData(0, (ushort)0x180D, "Heart rate monitor")]
+    [InlineData(0, (ushort)0x1812, "Keyboard or mouse")]
+    public void EachKindOfDevice_IsDescribedByName(byte appleType, ushort service, string kind)
+    {
+        var source = new FakeAdvertisementSource();
+        Create(new BleService(source, () => _now));
+        _ble.StartWatching();
+
+        source.Advertise(0x001122334455UL, -55, addressType: BleAddressType.Public,
+            services: service == 0 ? null : [DeviceDescriptions.ServiceUuid(service)],
+            manufacturerData: appleType == 0 ? null
+                : new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [appleType, 0x01, 0x00] });
+
+        Assert.Equal($"{kind} (…44:55)  -55 dBm", DeviceItems().Single().Text);
     }
 
     [Fact]
@@ -654,6 +730,10 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.True(Submenu("Unlock Settings", "All").IsChecked);
         Assert.False(Submenu("Unlock Settings", "Any").IsChecked);
         Assert.Contains("\"UnlockDeviceLogic\": 1", File.ReadAllText(Path.Combine(_dir, "settings.json")));
+
+        Submenu("Unlock Settings", "Any").Invoke(); // and back
+
+        Assert.Equal(UnlockDeviceLogic.AnyClose, _settings.Settings.UnlockDeviceLogic);
     }
 
     [Fact]
@@ -664,6 +744,10 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Submenu("Lock Settings", "Any").Invoke();
 
         Assert.Equal(LockDeviceLogic.AnyAway, _settings.Settings.LockDeviceLogic);
+
+        Submenu("Lock Settings", "All").Invoke(); // and back
+
+        Assert.Equal(LockDeviceLogic.AllAway, _settings.Settings.LockDeviceLogic);
     }
 
     [Fact]
@@ -790,6 +874,10 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Assert.Equal(UnlockStrategy.BlankScreen, _settings.Settings.UnlockStrategy);
         Assert.True(Submenu("When Away", "Turn Off the Display Only").IsChecked);
+
+        Submenu("When Away", "Lock the PC").Invoke(); // and back
+
+        Assert.Equal(UnlockStrategy.LockWorkstation, _settings.Settings.UnlockStrategy);
     }
 
     [Fact]
@@ -814,6 +902,39 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Assert.Equal(30000, _settings.Settings.DelayToLock); // still applied for this session
         Assert.Contains(_tray.BuildMenu(), i => i.Text.StartsWith("Could not save settings") && !i.IsEnabled);
+    }
+
+    private bool ShowsASaveError() => _tray.BuildMenu().Any(i => i.Key == "save-error");
+
+    [Fact]
+    public void SaveFailure_GoesAway_OnceASettingIsSaved()
+    {
+        var blocker = Path.Combine(_dir, "settings.json");
+        Directory.CreateDirectory(blocker);
+        Submenu("Delay to Lock", "30 seconds").Invoke();
+        Assert.True(ShowsASaveError());
+
+        Directory.Delete(blocker);
+        Submenu("Delay to Lock", "15 seconds").Invoke();
+
+        Assert.False(ShowsASaveError());
+    }
+
+    [Fact]
+    public void LaunchAtLogin_Failure_IsShownInTheMenu_UntilItWorks()
+    {
+        _launch.Failure = new UnauthorizedAccessException("Access to the registry key is denied.");
+
+        Menu("Launch at Login").Invoke();
+
+        Assert.False(_launch.IsEnabled);
+        Assert.Contains(_tray.BuildMenu(), i => i.Key == "save-error" && i.Text.Contains("Access to the registry key is denied."));
+
+        _launch.Failure = null;
+        Menu("Launch at Login").Invoke();
+
+        Assert.True(_launch.IsEnabled);
+        Assert.False(ShowsASaveError());
     }
 
     // ----- Phase 9: options and menu details from the macOS menu -----
@@ -854,6 +975,10 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.Equal(-70, _settings.Settings.MinimumRssi);
         Assert.True(Submenu("Minimum RSSI", "-70 dBm").IsChecked);
         Assert.False(Submenu("Minimum RSSI", "No Minimum").IsChecked);
+
+        Submenu("Minimum RSSI", "No Minimum").Invoke(); // and back
+
+        Assert.Null(_settings.Settings.MinimumRssi);
     }
 
     [Fact]
@@ -951,6 +1076,20 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.Equal(UpdateCheckStatus.Available, shown?.Status);
         Assert.Equal("v1.3.0", shown?.Version);
         Assert.Contains(_tray.BuildMenu(), i => i.Text == "Updates (Available)");
+    }
+
+    [Fact]
+    public async Task CheckForUpdates_WhenTheResultCantBeSaved_ShowsAFailure()
+    {
+        UseUpdates();
+        Directory.CreateDirectory(Path.Combine(_dir, "settings.json")); // saving fails
+        UpdateCheckResult? shown = null;
+        _host.Setup(h => h.ShowUpdateResult(It.IsAny<UpdateCheckResult>())).Callback<UpdateCheckResult>(r => shown = r);
+
+        await _tray.CheckForUpdatesAsync();
+
+        Assert.Equal(UpdateCheckStatus.Failed, shown?.Status);
+        Assert.False(string.IsNullOrEmpty(shown?.Error));
     }
 
     [Fact]

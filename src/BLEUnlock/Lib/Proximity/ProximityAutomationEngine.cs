@@ -33,6 +33,12 @@ public sealed record AutomaticLock(ProximityLockReason Reason, UnlockStrategy St
 /// </remarks>
 public sealed class ProximityAutomationEngine : IDisposable
 {
+    /// <summary>
+    /// Turning locking on while the lock rule already holds (the device went while it was off) locks this much later,
+    /// not while the user is still clicking the menu.
+    /// </summary>
+    public static readonly TimeSpan LockResumeDelay = TimeSpan.FromSeconds(1);
+
     private readonly ProximityMonitor _monitor;
     private readonly IIdleTimeSource _idle;
     private readonly IWorkstation _workstation;
@@ -46,6 +52,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     private bool _lockChecksActive;
     private Guid? _pendingLockDevice;
     private int? _pendingLockRssi;
+    private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
+    private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
     private UnlockStrategy? _actedWith;
     private Settings _lockOptions = new();
     private bool _disposed;
@@ -77,13 +85,17 @@ public sealed class ProximityAutomationEngine : IDisposable
 
 
     /// <summary>
-    /// Apply new settings to the engine and its monitor.
+    /// Apply new settings to the engine and its monitor. Turning locking on while the lock rule already holds starts
+    /// the lock checks <see cref="LockResumeDelay"/> later, on a <see cref="Tick"/>, if the rule still holds then.
     /// </summary>
     public void Configure(Settings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
+        var wasEnabled = _lockEnabled;
         _monitor.Configure(settings);
         ApplySettings(settings);
+        if (_lockEnabled && !wasEnabled)
+            _lockResumesAt = _monitor.Now + LockResumeDelay;
     }
 
     /// <summary>
@@ -92,8 +104,20 @@ public sealed class ProximityAutomationEngine : IDisposable
     public void Tick()
     {
         _monitor.Tick();
+        ResumeLockChecksIfDue();
         if (_lockChecksActive)
             EvaluateAutomaticLock();
+    }
+
+    private void ResumeLockChecksIfDue()
+    {
+        if (_lockResumesAt is not { } at || _monitor.Now < at)
+            return;
+        _lockResumesAt = null;
+        if (!_monitor.ShouldLock || _lockChecksActive)
+            return;
+        (_pendingLockDevice, _pendingLockRssi) = _lastAway;
+        _lockChecksActive = true;
     }
 
     /// <summary>
@@ -139,10 +163,12 @@ public sealed class ProximityAutomationEngine : IDisposable
         // Lock takes precedence when both rules hold (needed for "any away" with several devices).
         if (update.ShouldLock)
         {
+            // A device seen close again while the rule still holds isn't the one that left.
+            if (!update.FreshCloseEvidenceOnly)
+                _lastAway = (update.Device, update.Rssi);
             if (!_lockEnabled)
                 return;
-            _pendingLockDevice = update.Device;
-            _pendingLockRssi = update.Rssi;
+            (_pendingLockDevice, _pendingLockRssi) = _lastAway;
             if (!_lockChecksActive)
             {
                 _lockChecksActive = true;
@@ -212,6 +238,7 @@ public sealed class ProximityAutomationEngine : IDisposable
 
     private void CancelLockChecks()
     {
+        _lockResumesAt = null;
         _lockChecksActive = false;
         _pendingLockDevice = null;
         _pendingLockRssi = null;

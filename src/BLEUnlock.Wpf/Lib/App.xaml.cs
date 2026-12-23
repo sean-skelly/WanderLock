@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Windows;
 using System.Windows.Threading;
 
 namespace BLEUnlock.Wpf;
@@ -7,6 +8,7 @@ namespace BLEUnlock.Wpf;
 /// Interaction logic for App.xaml. A tray app: there is no StartupUri and no window at startup. The tray icon
 /// is the UI. Only Quit ends the app.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "Starts the WPF app; AppServices, which it builds, is tested")]
 public partial class App : Application
 {
     private const string SingleInstanceName = @"Local\BLEUnlockWin.SingleInstance";

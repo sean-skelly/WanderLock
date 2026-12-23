@@ -120,6 +120,20 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         Assert.Equal(installed, Requester(LocalSystem, installed).IsAvailable);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void NeedsUpdate_FollowsTheInstallation(bool outdated)
+    {
+        Assert.Equal(outdated, new PipeUnlockRequester(() => true, needsUpdate: () => outdated).NeedsUpdate);
+    }
+
+    [Fact]
+    public void NeedsUpdate_IsFalse_WhenNobodySaysOtherwise()
+    {
+        Assert.False(new PipeUnlockRequester(() => true).NeedsUpdate);
+    }
+
     [Fact]
     public void ADefaultRequester_ExpectsSystem_AndThisSessionsPipe()
     {

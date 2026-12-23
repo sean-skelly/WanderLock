@@ -1,13 +1,14 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
+using System.Diagnostics.CodeAnalysis;
 using System.Windows;
 
 namespace BLEUnlock.Wpf.View;
 
 /// <summary>
 /// The app-shell actions behind the tray menu: Lock Screen Now, the About and Set Password… windows, the update
-/// alerts, installing the sign-in plug-in, Quit.
+/// alerts, installing the sign-in plug-in, Quit. What the update dialog offers is <see cref="UpdatePrompt"/>, and
+/// the elevated copy's command line is <see cref="UnlockSupportCommand.ElevatedArguments"/>.
 /// </summary>
 public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords, IStrings strings, IUrlOpener urls) : ITrayHost
 {
@@ -28,6 +29,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     }
 
     /// <summary>The About window; one at a time, brought to the front if already open (as the macOS AboutBox).</summary>
+    [ExcludeFromCodeCoverage(Justification = "Opens a WPF window")]
     public void ShowAbout()
     {
         if (_about is null)
@@ -41,25 +43,25 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
 
     public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
 
+    [ExcludeFromCodeCoverage(Justification = "Starts the elevated installer, with a UAC prompt")]
     public void InstallUnlockSupport() => RunElevated(UnlockSupportCommand.InstallSwitch);
 
+    [ExcludeFromCodeCoverage(Justification = "Starts the elevated uninstaller, with a UAC prompt")]
     public void RemoveUnlockSupport() => RunElevated(UnlockSupportCommand.UninstallSwitch);
 
     /// <summary>
     /// Start this app again as administrator (one UAC prompt) with an install switch; that copy does the work,
-    /// reports it and exits. Run as <c>dotnet BLEUnlockWin.dll</c>, the same command is used.
+    /// reports it and exits.
     /// </summary>
+    [ExcludeFromCodeCoverage(Justification = "Starts a process as administrator; its command line, ElevatedArguments, is tested")]
     private static void RunElevated(string command)
     {
         var processPath = Environment.ProcessPath ?? "";
-        var viaDotnet = Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase);
         var start = new ProcessStartInfo(processPath)
         {
             UseShellExecute = true,
             Verb = "runas",
-            Arguments = viaDotnet
-                ? $"exec \"{Path.Combine(AppContext.BaseDirectory, "BLEUnlockWin.dll")}\" {command}"
-                : command,
+            Arguments = UnlockSupportCommand.ElevatedArguments(processPath, AppContext.BaseDirectory, command),
         };
         try
         {
@@ -72,6 +74,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     }
 
     /// <summary>Set Password…: a modal dialog, as the macOS alert; one at a time.</summary>
+    [ExcludeFromCodeCoverage(Justification = "Opens a modal WPF window")]
     public void ShowSetPassword()
     {
         if (_settingPassword)
@@ -91,6 +94,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     /// <summary>
     /// The macOS alerts after Check for Updates…: Download / Open Releases / Cancel when a newer release exists.
     /// </summary>
+    [ExcludeFromCodeCoverage(Justification = "Shows message boxes")]
     public void ShowUpdateResult(UpdateCheckResult result)
     {
         const string caption = "BLE Unlock Win";
@@ -108,10 +112,15 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
         }
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Shows a task dialog; what it offers and opens, UpdatePrompt, is tested")]
     private void ShowUpdateAvailable(UpdateCheckResult result)
     {
-        var download = new System.Windows.Forms.TaskDialogButton(_strings[Text.DownloadUpdate]);
-        var releases = new System.Windows.Forms.TaskDialogButton(_strings[Text.OpenReleases]);
+        var buttons = new Dictionary<UpdateChoice, System.Windows.Forms.TaskDialogButton>
+        {
+            [UpdateChoice.Download] = new(_strings[Text.DownloadUpdate]),
+            [UpdateChoice.OpenReleases] = new(_strings[Text.OpenReleases]),
+            [UpdateChoice.Cancel] = System.Windows.Forms.TaskDialogButton.Cancel,
+        };
         var page = new System.Windows.Forms.TaskDialogPage
         {
             Caption = "BLE Unlock Win",
@@ -119,30 +128,33 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
             Text = _strings.Format(Text.UpdateAvailableMessage, result.Version),
             Icon = System.Windows.Forms.TaskDialogIcon.Information,
         };
-        if (result.DownloadUrl is not null)
-            page.Buttons.Add(download);
-        page.Buttons.Add(releases);
-        page.Buttons.Add(System.Windows.Forms.TaskDialogButton.Cancel);
+        foreach (var choice in UpdatePrompt.Choices(result))
+            page.Buttons.Add(buttons[choice]);
 
-        System.Windows.Forms.TaskDialogButton chosen;
+        var chosen = UpdateChoice.Cancel;
         try
         {
-            chosen = System.Windows.Forms.TaskDialog.ShowDialog(page, System.Windows.Forms.TaskDialogStartupLocation.CenterScreen);
+            var button = System.Windows.Forms.TaskDialog.ShowDialog(page, System.Windows.Forms.TaskDialogStartupLocation.CenterScreen);
+            foreach (var (choice, shown) in buttons)
+            {
+                if (shown == button)
+                    chosen = choice;
+            }
         }
         catch (InvalidOperationException)
         {
             // Without visual styles there is no task dialog: ask with a plain message box instead.
             var answer = MessageBox.Show($"{_strings.Format(Text.UpdateAvailableMessage, result.Version)}\n\n{_strings[Text.OpenReleasePage]}",
                 _strings[Text.UpdateAvailableTitle], MessageBoxButton.OKCancel, MessageBoxImage.Information);
-            chosen = answer == MessageBoxResult.OK ? releases : System.Windows.Forms.TaskDialogButton.Cancel;
+            chosen = answer == MessageBoxResult.OK ? UpdateChoice.OpenReleases : UpdateChoice.Cancel;
         }
 
-        if (chosen == download && result.DownloadUrl is not null)
-            _urls.Open(result.DownloadUrl.OriginalString);
-        else if (chosen == releases && result.ReleaseUrl is not null)
-            _urls.Open(result.ReleaseUrl.OriginalString);
+        var url = UpdatePrompt.UrlFor(result, chosen);
+        if (url.Length > 0)
+            _urls.Open(url);
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Shuts the WPF app down")]
     public void Quit()
     {
         if (Application.Current is App app)

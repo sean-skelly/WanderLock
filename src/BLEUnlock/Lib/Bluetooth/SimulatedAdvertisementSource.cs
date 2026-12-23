@@ -8,11 +8,11 @@ namespace BLEUnlock.Bluetooth;
 public sealed class SimulatedAdvertisementSource : IAdvertisementSource
 {
     /// <summary>The simulated devices. The tag is weaker than the default lock threshold (−80 dBm).</summary>
-    public static readonly IReadOnlyList<(string Address, string Name, int Rssi)> Devices =
+    private static readonly BleAdvertisement[] Devices =
     [
-        ("00:11:22:33:44:55", "Simulated Phone", -52),
-        ("AA:BB:CC:DD:EE:FF", "Simulated Watch", -67),
-        ("12:34:56:78:9A:BC", "Simulated Tag", -81),
+        new(0x001122334455, "Simulated Phone", -52, AddressType: BleAddressType.Public),
+        new(0xAABBCCDDEEFF, "Simulated Watch", -67, AddressType: BleAddressType.Public),
+        new(0x123456789ABC, "Simulated Tag", -81, AddressType: BleAddressType.Public),
     ];
 
     private readonly SingleListener<Action<BleAdvertisement>> _listener = new();
@@ -43,10 +43,7 @@ public sealed class SimulatedAdvertisementSource : IAdvertisementSource
 
     private void Advertise()
     {
-        foreach (var (address, name, rssi) in Devices)
-        {
-            _listener.Current?.Invoke(new BleAdvertisement(DeviceIdentity.ParseAddress(address), name, rssi,
-                AddressType: BleAddressType.Public));
-        }
+        foreach (var device in Devices)
+            _listener.Current?.Invoke(device);
     }
 }

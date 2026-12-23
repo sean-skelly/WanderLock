@@ -53,6 +53,12 @@ public interface IUnlockRequester
     /// <summary>Whether the plug-in is installed, so a request could work.</summary>
     bool IsAvailable { get; }
 
+    /// <summary>
+    /// Installed, but not the plug-in this app carries (the app was updated and the plug-in wasn't): installing it
+    /// again updates it.
+    /// </summary>
+    bool NeedsUpdate { get; }
+
     /// <summary>Hand the password to the plug-in.</summary>
     UnlockRequestResult RequestUnlock(string password);
 }

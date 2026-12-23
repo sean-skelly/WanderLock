@@ -29,12 +29,12 @@ public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
     /// <summary>Report a session lock or unlock.</summary>
     public void HandleSessionSwitch(SessionSwitchReason reason)
     {
-        var (Locked, Unlocked) = _listener.Current;
+        var (locked, unlocked) = _listener.Current;
 #pragma warning disable IDE0055 // aligned by hand
         var callback = reason switch
         {
-            SessionSwitchReason.SessionLock   => Locked,
-            SessionSwitchReason.SessionUnlock => Unlocked,
+            SessionSwitchReason.SessionLock   => locked,
+            SessionSwitchReason.SessionUnlock => unlocked,
             _                                 => null,
         };
 #pragma warning restore IDE0055

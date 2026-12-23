@@ -147,6 +147,21 @@ public sealed class UnlockPipeServerTests : IDisposable
         Assert.Throws<TimeoutException>(() => Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"), timeoutMs: 100));
     }
 
+    [Fact]
+    public void ANameTakenByAnotherProgram_IsNotShared_SoNothingIsServed()
+    {
+        // The squatter allows more instances, so a second one could be made beside it, with the squatter's
+        // security. Two things refuse it, and this fails only if both go: the server insists on the first
+        // instance, and it allows one instance, which Windows won't add to a pipe that allows more.
+        using var squatter = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 2,
+            PipeTransmissionMode.Message, PipeOptions.Asynchronous);
+        var server = Start(CurrentUser);
+
+        Thread.Sleep(300); // time for the loop to run
+
+        Assert.Equal(0, server.InstancesCreated);
+    }
+
     // ----- Slow, stuck and crowded clients: the server must never stop serving or hold up LogonUI -----
 
     [Fact]

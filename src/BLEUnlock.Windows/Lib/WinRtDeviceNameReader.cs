@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -10,6 +11,7 @@ namespace BLEUnlock.Windows;
 /// connection that is dropped again (PLAN §2 Phase 10 name probe: 3–8 s, advertisements pause for a few seconds
 /// meanwhile). Uncached, so Windows' copy of an earlier read isn't returned.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "Connects to real Bluetooth devices; NameFollower decides what to read, and is tested")]
 public sealed class WinRtDeviceNameReader : IDeviceNameReader
 {
     /// <summary>A read that hasn't finished by then is given up (distant devices often never answer).</summary>

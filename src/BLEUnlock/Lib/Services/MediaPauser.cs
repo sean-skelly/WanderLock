@@ -26,12 +26,13 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
     private readonly Func<Settings> _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly HashSet<string> _paused = [];
     private bool _onlyDisplayOff; // the last lock only turned the display off
+    private Task _pausing = Task.CompletedTask; // pauses still waiting for Windows' answer; a resume waits for them
 
     // A lock the user asked for (Lock Screen Now) is always real.
     public void ManuallyLocked()
     {
         _onlyDisplayOff = false;
-        _ = PauseAsync();
+        Pause();
     }
 
     public void AutomaticallyLocked(AutomaticLock locked)
@@ -39,7 +40,7 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
         if (locked.IsSimulated)
             return;
         _onlyDisplayOff = !locked.LockedSession;
-        _ = PauseAsync();
+        Pause();
     }
 
     // With a real lock the user is back only once the session is unlocked; a display that was only
@@ -51,6 +52,8 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
     }
 
     public void SessionUnlocked() => _ = ResumeAsync();
+
+    private void Pause() => _pausing = Task.WhenAll(_pausing, PauseAsync());
 
     private async Task PauseAsync()
     {
@@ -71,6 +74,7 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
     private async Task ResumeAsync()
     {
         _onlyDisplayOff = false;
+        await _pausing; // an unlock right after the lock: resume what that pause paused, not leave it paused
         if (_paused.Count == 0)
             return;
         var sessions = _paused.ToList();

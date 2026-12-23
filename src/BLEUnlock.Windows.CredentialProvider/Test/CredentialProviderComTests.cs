@@ -69,6 +69,22 @@ public unsafe class CredentialProviderComTests
     {
         // A Native AOT library can't be unloaded.
         Assert.Equal(HResults.S_FALSE, Exports.DllCanUnloadNowCore());
+        Assert.Equal(HResults.S_FALSE, ((delegate* unmanaged<int>)&Exports.DllCanUnloadNow)()); // the export LogonUI calls
+    }
+
+    [Fact]
+    public void ClassFactory_LockServer_Succeeds()
+    {
+        // Nothing to count: the library is never unloaded (DllCanUnloadNow).
+        var clsid = Exports.ProviderClsid;
+        var iid = IidClassFactory;
+        nint pointer;
+        Assert.Equal(HResults.S_OK, Exports.DllGetClassObjectCore(&clsid, &iid, &pointer));
+        var factory = ComInterfaceMarshaller<IClassFactory>.ConvertToManaged((void*)pointer)!;
+        Marshal.Release(pointer);
+
+        Assert.Equal(HResults.S_OK, factory.LockServer(1));
+        Assert.Equal(HResults.S_OK, factory.LockServer(0));
     }
 
     [Fact]

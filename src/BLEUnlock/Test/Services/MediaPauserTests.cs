@@ -24,19 +24,25 @@ public class MediaPauserTests
         public readonly HashSet<string> Playing = ["Spotify", "Edge"];
         public readonly List<string> Resumed = [];
         public bool Throw;
+        public bool ThrowOnResume;
 
-        public Task<IReadOnlyList<string>> PausePlayingAsync()
+        /// <summary>While set and not completed, a pause is still in progress (SMTC answers asynchronously).</summary>
+        public TaskCompletionSource? PauseGate;
+
+        public async Task<IReadOnlyList<string>> PausePlayingAsync()
         {
             if (Throw)
                 throw new InvalidOperationException("SMTC unavailable");
+            if (PauseGate is { } gate)
+                await gate.Task.ConfigureAwait(false);
             IReadOnlyList<string> paused = [.. Playing.Order()];
             Playing.Clear();
-            return Task.FromResult(paused);
+            return paused;
         }
 
         public Task ResumeAsync(IReadOnlyCollection<string> sessions)
         {
-            if (Throw)
+            if (Throw || ThrowOnResume)
                 throw new InvalidOperationException("SMTC unavailable");
             Resumed.AddRange(sessions.Order());
             return Task.CompletedTask;
@@ -140,6 +146,48 @@ public class MediaPauserTests
     }
 
     [Fact]
+    public void LockStrategy_TheReturn_DoesNotResume_UntilTheSessionIsUnlocked()
+    {
+        var pauser = Create();
+        Samples(-90, 0, 10); // locked, media paused
+
+        Samples(-50, 11, 20); // back, but the PC is still locked
+        Assert.Empty(_media.Resumed);
+
+        pauser.SessionUnlocked();
+        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
+    }
+
+    [Fact]
+    public void BlankScreen_ThenLockScreenNow_TheReturnDoesNotResume_UntilTheSessionIsUnlocked()
+    {
+        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        var pauser = Create();
+        Samples(-90, 0, 10); // display off, media paused
+        pauser.ManuallyLocked(); // then the session is locked as well
+
+        Samples(-50, 11, 20);
+        Assert.Empty(_media.Resumed);
+
+        pauser.SessionUnlocked();
+        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
+    }
+
+    [Fact]
+    public Task AnUnlockBeforeThePauseHasFinished_StillResumesWhatWasPaused() => Task.Run(() =>
+    {
+        // Run without a synchronization context, so every continuation runs at once when the pause finishes.
+        _media.PauseGate = new TaskCompletionSource();
+        var pauser = Create();
+        pauser.ManuallyLocked();
+
+        pauser.SessionUnlocked(); // unlocked again before Windows has answered the pause
+        _media.PauseGate.SetResult();
+
+        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
+    }, TestContext.Current.CancellationToken);
+
+    [Fact]
     public void MediaErrors_AreSwallowed()
     {
         _media.Throw = true;
@@ -149,5 +197,39 @@ public class MediaPauserTests
         pauser.SessionUnlocked();
 
         Assert.Empty(_media.Resumed);
+    }
+
+    [Fact]
+    public void APauseThatFailed_DoesNotStopLaterLocksFromResuming()
+    {
+        // Each resume first waits for the pauses before it: a failed one must not fail every resume after it.
+        _media.Throw = true;
+        var pauser = Create();
+        Samples(-90, 0, 10);
+        pauser.SessionUnlocked();
+
+        _media.Throw = false;
+        Samples(-55, 11, 15);
+        Samples(-90, 16, 30);
+        pauser.SessionUnlocked();
+
+        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
+    }
+
+    [Fact]
+    public void AResumeThatFails_IsSwallowed_AndTheNextLockPausesAgain()
+    {
+        _media.ThrowOnResume = true;
+        var pauser = Create();
+        Samples(-90, 0, 10);
+
+        pauser.SessionUnlocked(); // throws inside: nothing resumed, nothing kept to resume later
+
+        _media.ThrowOnResume = false;
+        _media.Playing.Add("Music");
+        Samples(-55, 11, 15);
+        Samples(-90, 16, 30);
+        pauser.SessionUnlocked();
+        Assert.Equal(["Music"], _media.Resumed);
     }
 }

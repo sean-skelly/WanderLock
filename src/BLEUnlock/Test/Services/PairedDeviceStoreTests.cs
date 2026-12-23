@@ -84,6 +84,22 @@ public sealed class PairedDeviceStoreTests : IDisposable
     }
 
     [Fact]
+    public void AKeyEditedByHand_SoItIsNotBase64_IsSkipped()
+    {
+        var (first, _, _, _) = Open();
+        first.AddPairedDevice(Identity, "Alex's iPhone", Irk);
+        var json = File.ReadAllText(SettingsPath);
+        var key = first.Settings.PairedDevices.Single().ProtectedIrk;
+        Assert.Contains(key, json);
+        File.WriteAllText(SettingsPath, json.Replace(key, "not base64!"));
+
+        var (settings, ble, _, _) = Open();
+
+        Assert.False(ble.IsPaired(BleService.CreateDeviceGuid(Identity)));
+        Assert.Single(settings.Settings.PairedDevices);
+    }
+
+    [Fact]
     public void AddingTheSameIdentityAgain_ReplacesIt()
     {
         var (settings, _, _, _) = Open();

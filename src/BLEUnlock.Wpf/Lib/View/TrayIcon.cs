@@ -1,4 +1,5 @@
 using Microsoft.Win32;
+using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -8,14 +9,17 @@ namespace BLEUnlock.Wpf.View;
 
 /// <summary>
 /// The notification-area icon and its menu (WinForms <see cref="NotifyIcon"/>, PLAN §4 Risk 2). A thin view:
-/// all content comes from <see cref="TrayMenuViewModel"/>, and the menu is rebuilt each time it opens.
-/// Left or right click opens the menu, as clicking the macOS menu bar item does.
+/// all content comes from <see cref="TrayMenuViewModel"/>, turned into menu items by <see cref="TrayMenuBuilder"/>,
+/// and the menu is rebuilt each time it opens. Left or right click opens the menu, as clicking the macOS menu
+/// bar item does.
 /// </summary>
+[ExcludeFromCodeCoverage(Justification = "The real notification-area icon, its images and the Shift-key timer; the menu items come from TrayMenuBuilder, which is tested")]
 public sealed partial class TrayIcon : IDisposable
 {
     private readonly TrayMenuViewModel _viewModel;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
+    private readonly TrayMenuBuilder _builder;
     private Dictionary<TrayIconState, Icon> _icons;
     private bool _lightTaskbar;
     // Polls Shift while the menu is open: a menu gets no key events for a modifier key alone.
@@ -30,12 +34,13 @@ public sealed partial class TrayIcon : IDisposable
         _icons = CreateIcons(_lightTaskbar);
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
+        _builder = new TrayMenuBuilder(ShowError, Refresh);
         _menu = new ContextMenuStrip { ShowItemToolTips = true };
         _menu.Items.Add("…"); // an empty menu never raises Opening
         _menu.Opening += (_, e) =>
         {
             _viewModel.ShowDeviceDetails = IsShiftDown;
-            Rebuild();
+            _builder.Rebuild(_menu.Items, _viewModel.BuildMenu());
             e.Cancel = false;
         };
         _menu.Opened += (_, _) => _shiftTimer.Start();
@@ -46,7 +51,7 @@ public sealed partial class TrayIcon : IDisposable
             if (_viewModel.ShowDeviceDetails == IsShiftDown)
                 return;
             _viewModel.ShowDeviceDetails = IsShiftDown;
-            Reconcile(_menu.Items, _viewModel.BuildMenu());
+            _builder.Reconcile(_menu.Items, _viewModel.BuildMenu());
         };
 
         _notifyIcon = new NotifyIcon { ContextMenuStrip = _menu };
@@ -65,7 +70,7 @@ public sealed partial class TrayIcon : IDisposable
             return;
 
         if (_menu.Visible)
-            Reconcile(_menu.Items, _viewModel.BuildMenu());
+            _builder.Reconcile(_menu.Items, _viewModel.BuildMenu());
 
         var state = _viewModel.IconState;
         if (state != _shownState)
@@ -117,109 +122,10 @@ public sealed partial class TrayIcon : IDisposable
 
     private static bool IsShiftDown => (Control.ModifierKeys & Keys.Shift) != 0;
 
-    /// <summary>Build the menu afresh, in the view model's order. Called as the menu opens.</summary>
-    private void Rebuild()
-    {
-        var old = _menu.Items.Cast<ToolStripItem>().ToList();
-        _menu.Items.Clear();
-        foreach (var item in old)
-            item.Dispose();
-        foreach (var item in _viewModel.BuildMenu())
-            _menu.Items.Add(Create(item));
-    }
-
-    /// <summary>
-    /// Bring an open menu level up to date without closing it: entries are matched by key and updated in
-    /// place, keeping their positions (<see cref="TrayMenuReconciler"/>); submenus are updated recursively,
-    /// so an open submenu stays open.
-    /// </summary>
-    private void Reconcile(ToolStripItemCollection target, IReadOnlyList<TrayMenuItem> desired)
-    {
-        var shown = target.Cast<ToolStripItem>().ToList();
-        var order = TrayMenuReconciler.Order([.. shown.Select(KeyOf)], desired);
-        var wanted = order.Select(item => item.Key).ToHashSet();
-
-        foreach (var item in shown.Where(item => !wanted.Contains(KeyOf(item))))
-        {
-            target.Remove(item);
-            item.Dispose();
-        }
-
-        var byKey = target.Cast<ToolStripItem>().ToDictionary(KeyOf);
-        for (var index = 0; index < order.Count; index++)
-        {
-            var item = order[index];
-            if (byKey.TryGetValue(item.Key, out var existing))
-                Update(existing, item);
-            else
-                target.Insert(index, Create(item));
-        }
-    }
-
-    private static string KeyOf(ToolStripItem item) => ((TrayMenuItem)item.Tag!).Key;
-
-    private ToolStripItem Create(TrayMenuItem item)
-    {
-        if (item.IsSeparator)
-            return new ToolStripSeparator { Tag = item };
-
-        var menuItem = new ToolStripMenuItem();
-        Update(menuItem, item);
-        if (item.Children.Count == 0)
-            menuItem.Click += (sender, _) => Run((TrayMenuItem)((ToolStripItem)sender!).Tag!);
-        return menuItem;
-    }
-
-    private void Update(ToolStripItem target, TrayMenuItem item)
-    {
-        // The click handler reads the current entry from Tag, so it always runs the latest action.
-        target.Tag = item;
-        if (target is not ToolStripMenuItem menuItem)
-            return;
-
-        // '&' marks a keyboard mnemonic in menus; device names must show it literally.
-        var text = item.Text.Replace("&", "&&");
-        if (menuItem.Text != text)
-            menuItem.Text = text;
-        if (menuItem.Enabled != item.IsEnabled)
-            menuItem.Enabled = item.IsEnabled;
-        if (menuItem.Checked != item.IsChecked)
-            menuItem.Checked = item.IsChecked;
-        if (menuItem.ToolTipText != item.ToolTip)
-            menuItem.ToolTipText = item.ToolTip;
-        // Disabled entries are drawn grey by the menu itself; dimmed ones are grey but still selectable.
-        var color = item.IsDimmed ? SystemColors.GrayText : SystemColors.MenuText;
-        if (menuItem.ForeColor != color)
-            menuItem.ForeColor = color;
-
-        if (item.Children.Count > 0)
-        {
-            if (menuItem.DropDownItems.Count == 0)
-            {
-                foreach (var child in item.Children)
-                    menuItem.DropDownItems.Add(Create(child));
-            }
-            else
-            {
-                Reconcile(menuItem.DropDownItems, item.Children);
-            }
-        }
-    }
-
-    private void Run(TrayMenuItem item)
-    {
-        try
-        {
-            item.Invoke();
-        }
-        catch (Exception ex)
-        {
-            // There's no WinForms message loop to catch this; keep the tray app alive and report it.
-            System.Windows.MessageBox.Show(ex.Message, "BLE Unlock Win", System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
-        }
-        Refresh();
-    }
+    // There's no WinForms message loop to catch a failed menu action; keep the tray app alive and report it.
+    private static void ShowError(string message) =>
+        System.Windows.MessageBox.Show(message, "BLE Unlock Win", System.Windows.MessageBoxButton.OK,
+            System.Windows.MessageBoxImage.Error);
 
     /// <summary>The macOS padlocks (filled while the device is close), in the taskbar's colour.</summary>
     private static Dictionary<TrayIconState, Icon> CreateIcons(bool lightTaskbar) =>

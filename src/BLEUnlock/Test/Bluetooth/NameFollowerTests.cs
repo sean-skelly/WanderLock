@@ -256,6 +256,53 @@ public sealed class NameFollowerTests : IDisposable
     }
 
     [Fact]
+    public void AnAddressNotHeardForTenMinutes_IsForgotten_SoItIsAskedAgain()
+    {
+        _follower.SetFollowed([Phone]);
+        Hear(Other);
+        _follower.Tick();
+        _reader.Complete(Other, "iPhone");
+
+        Advance(NameFollower.ForgetAfter.TotalSeconds + 1);
+        _follower.Tick(); // forgets it, name and all
+        Hear(Other);
+        _follower.Tick();
+
+        Assert.Equal([Other, Other], _reader.Calls);
+    }
+
+    [Fact]
+    public void TheFollowedAddress_StillResolves_WhenHeardAgainAfterBeingForgotten()
+    {
+        // A phone out of range for longer than ForgetAfter may come back before its address rotates.
+        PlacePhoneAt(PhoneA);
+
+        Advance(NameFollower.ForgetAfter.TotalSeconds + 1);
+        _follower.Tick();
+        Hear(PhoneA);
+        _follower.Tick();
+
+        Assert.Equal(Phone, _follower.Resolve(PhoneA));
+        Assert.Equal([PhoneA], _reader.Calls); // no second read
+    }
+
+    [Fact]
+    public async Task AnAddressAdvertisingForTwoMakers_IsAskedForEither_ButHasNoMakerOfItsOwn()
+    {
+        _follower.SetFollowed([Phone]);
+        Hear(PhoneA);
+        Hear(PhoneA, company: SamsungCompanyId);
+
+        _follower.Tick();
+        Assert.Equal([PhoneA], _reader.Calls); // it advertises with the followed phone's maker, among others
+        _reader.Complete(PhoneA, "Galaxy");
+
+        var identifying = _follower.IdentifyAsync(PhoneA);
+        _reader.Complete(PhoneA, "Galaxy");
+        Assert.Equal(new IdentifiedName("Galaxy", CompanyId: null), await identifying); // which one isn't known
+    }
+
+    [Fact]
     public async Task Identify_ReadsTheName_AndTheMaker()
     {
         Hear(PhoneA);

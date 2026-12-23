@@ -8,7 +8,8 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// <c>onDisplayWake</c>, <c>onUnlock</c>, <c>lockNow</c>), and asks the sign-in plug-in
 /// (<see cref="IUnlockRequester"/>) with the stored password:
 /// <list type="bullet">
-/// <item>only while locked, with stable close evidence, unlocking enabled and the display on;</item>
+/// <item>only while locked, with stable close evidence, unlocking enabled and the display on, and not while the lock
+/// rule holds (any away: one device away while another is close);</item>
 /// <item>with the display off, Wake on Proximity wakes it first and the unlock follows once it is on;
 /// Wake without Unlocking stops after the wake; nothing is woken for a lock that may not be undone yet;</item>
 /// <item>after Lock Screen Now, not until the device has gone away and come back (macOS <c>manualLock</c>);</item>
@@ -183,6 +184,10 @@ public sealed class ProximityUnlocker : IDisposable
         if (_lock is not { } current)
             return;
         if (!_monitor.Presence || !_monitor.HasStableUnlockEvidence())
+            return;
+        // Lock takes precedence when both rules hold (any away with any close: one device away, another close), as in
+        // the engine and macOS updatePresence; the device that left must come back first.
+        if (_monitor.ShouldLock)
             return;
 
         var settings = _settings();

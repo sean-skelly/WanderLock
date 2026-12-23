@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
 using System.Runtime.InteropServices.WindowsRuntime; // IBuffer.ToArray
@@ -23,6 +24,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         return _listener.Listen((received, failed));
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Starts a real Bluetooth watcher")]
     public void Start()
     {
         // An aborted watcher is replaced rather than restarted.
@@ -40,6 +42,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         _watcher.Start();
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Stops a real Bluetooth watcher")]
     public void Stop() => _watcher?.Stop();
 
     public void Dispose() => DisposeWatcher();
@@ -54,35 +57,49 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         _watcher = null;
     }
 
-    private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
+    /// <summary>
+    /// One received advertisement in the app's terms. Several manufacturer sections with the same company ID are
+    /// rare; the first one is kept.
+    /// </summary>
+    public static BleAdvertisement ToAdvertisement(ulong address, string localName, short rssi, IEnumerable<Guid> services,
+        IEnumerable<(ushort CompanyId, byte[] Data)> manufacturerSections, BluetoothAddressType addressType)
     {
-        // Several sections with the same company ID are rare; the first one is kept.
         var manufacturerData = new Dictionary<ushort, byte[]>();
-        foreach (var section in args.Advertisement.ManufacturerData)
-        {
-            if (!manufacturerData.ContainsKey(section.CompanyId))
-                manufacturerData[section.CompanyId] = section.Data.ToArray();
-        }
+        foreach (var (companyId, data) in manufacturerSections)
+            manufacturerData.TryAdd(companyId, data);
 #pragma warning disable IDE0055 // aligned by hand
-        var addressType = args.BluetoothAddressType switch
+        var type = addressType switch
         {
             BluetoothAddressType.Public => BleAddressType.Public,
             BluetoothAddressType.Random => BleAddressType.Random,
             _                           => BleAddressType.Unspecified,
         };
 #pragma warning restore IDE0055
-        var advertisement = new BleAdvertisement(args.BluetoothAddress, args.Advertisement.LocalName,
-            args.RawSignalStrengthInDBm, [.. args.Advertisement.ServiceUuids], manufacturerData, addressType);
+        return new BleAdvertisement(address, localName, rssi, [.. services], manufacturerData, type);
+    }
+
+    /// <summary>The failure a watcher's stop reports: empty for <see cref="BluetoothError.Success"/>, which means
+    /// it was stopped on purpose.</summary>
+    public static string FailureOf(BluetoothError error) => error == BluetoothError.Success ? "" : error.ToString();
+
+    [ExcludeFromCodeCoverage(Justification = "Raised only by a real watcher; ToAdvertisement is tested")]
+    private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
+    {
+        var advertisement = ToAdvertisement(args.BluetoothAddress, args.Advertisement.LocalName,
+            args.RawSignalStrengthInDBm, args.Advertisement.ServiceUuids,
+            args.Advertisement.ManufacturerData.Select(section => (section.CompanyId, section.Data.ToArray())),
+            args.BluetoothAddressType);
         Report(() => _listener.Current.Received?.Invoke(advertisement));
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Raised only by a real watcher; FailureOf is tested")]
     private void OnStopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
     {
-        // Success means we stopped it ourselves.
-        if (args.Error != BluetoothError.Success)
-            Report(() => _listener.Current.Failed?.Invoke(args.Error.ToString()));
+        if (FailureOf(args.Error) is { Length: > 0 } failure)
+            Report(() => _listener.Current.Failed?.Invoke(failure));
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Only called by the watcher's events")]
     private void Report(Action action)
     {
         if (_context is null)

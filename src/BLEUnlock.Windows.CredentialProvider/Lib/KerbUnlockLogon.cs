@@ -53,18 +53,4 @@ internal static class KerbUnlockLogon
         value.CopyTo(packed[offset..]);
         return offset + value.Length;
     }
-
-    /// <summary>
-    /// Split LogonUI's qualified user name (<c>PKEY_Identity_QualifiedUserName</c>) into domain and user; a bare
-    /// name or <c>.\name</c> is a local account, whose domain is the computer name.
-    /// </summary>
-    public static (string Domain, string User) SplitQualifiedName(string qualifiedName, string computerName)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(qualifiedName);
-        var slash = qualifiedName.IndexOf('\\');
-        if (slash < 0)
-            return (computerName, qualifiedName);
-        var domain = qualifiedName[..slash];
-        return (domain is "" or "." ? computerName : domain, qualifiedName[(slash + 1)..]);
-    }
 }

@@ -441,6 +441,11 @@
     <comment>en: Not all present
 [draft]</comment>
   </data>
+  <data name="presence_not_seen_since_wake" xml:space="preserve">
+    <value>唤醒后未发现</value>
+    <comment>en: Not seen since wake
+[draft]</comment>
+  </data>
   <data name="presence_paused" xml:space="preserve">
     <value>已暂停</value>
     <comment>en: Paused
@@ -573,6 +578,11 @@
   <data name="update_invalid_response" xml:space="preserve">
     <value>GitHub 返回的发布信息无效</value>
     <comment>en: Invalid GitHub release response
+[draft]</comment>
+  </data>
+  <data name="update_unlock_support" xml:space="preserve">
+    <value>更新解锁支持…</value>
+    <comment>en: Update Unlock Support…
 [draft]</comment>
   </data>
   <data name="update_up_to_date" xml:space="preserve">

@@ -131,6 +131,62 @@ public sealed class UnlockSupportInstallerTests : IDisposable
         Assert.False(_installer.IsInstalled);
     }
 
+    // ----- Whether the installed plug-in is the one this app carries -----
+
+    private static Func<Stream?> Carried(params byte[] image) => () => new MemoryStream(image);
+
+    [Fact]
+    public void NotOutdated_WhenNotInstalled()
+    {
+        Assert.False(_installer.IsOutdated(Carried(0x4D, 0x5A, 2)));
+    }
+
+    [Fact]
+    public void NotOutdated_WhenTheInstalledPlugInIsTheCarriedOne()
+    {
+        _installer.Install(new MemoryStream([0x4D, 0x5A, 2]));
+
+        Assert.False(_installer.IsOutdated(Carried(0x4D, 0x5A, 2)));
+    }
+
+    [Fact]
+    public void Outdated_WhenTheAppCarriesADifferentPlugIn_UntilItIsInstalled()
+    {
+        // The app was updated, the plug-in installed by the old one wasn't.
+        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
+        var carried = Carried(0x4D, 0x5A, 2, 2);
+
+        Assert.True(_installer.IsOutdated(carried));
+
+        using (var stream = carried())
+            _installer.Install(stream!);
+
+        Assert.False(_installer.IsOutdated(carried));
+    }
+
+    [Fact]
+    public void NotOutdated_WhenTheAppCarriesNoPlugIn()
+    {
+        // A normal (not published) build: there is nothing to update to.
+        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
+
+        Assert.False(_installer.IsOutdated(() => null));
+    }
+
+    [Fact]
+    public void TheCarriedPlugIn_IsReadOnce_AndTheInstalledOne_OnlyWhenItChanges()
+    {
+        // The tray menu asks every second while it is open.
+        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
+        var opened = 0;
+        Func<Stream?> carried = () => { opened++; return new MemoryStream([0x4D, 0x5A, 2]); };
+
+        for (var i = 0; i < 5; i++)
+            Assert.True(_installer.IsOutdated(carried));
+
+        Assert.Equal(1, opened);
+    }
+
     [Fact]
     public void DefaultSource_IsTheNativeFolderNextToTheApp()
     {

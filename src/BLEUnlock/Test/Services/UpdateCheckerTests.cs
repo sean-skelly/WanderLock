@@ -96,8 +96,18 @@ public sealed class UpdateCheckerTests : IDisposable
     [InlineData("1.2.0", "1.2.0", false)]
     [InlineData("v1.2", "1.2.0", false)]
     [InlineData("1.1.0", "1.2.0", false)] // an older release is not an update
-    [InlineData("nightly", "1.2.0", true)] // not a version number: any difference counts, as on macOS
     [InlineData(" 1.2.0 ", "1.2.0", false)]
+    // Only the number at the start counts: a pre-release or build suffix is ignored.
+    [InlineData("v1.3.0-beta.2", "1.2.0", true)]
+    [InlineData("v1.3.0-beta.2", "1.3.0", false)] // the beta of the version already installed
+    [InlineData("v1.2.0-rc1", "1.3.0", false)] // an older pre-release
+    [InlineData("v1.3.0+abc123", "1.3.0", false)]
+    [InlineData("1.3beta", "1.3.0", false)]
+    [InlineData("v2.0-beta", "1.9.9", true)]
+    // A tag without a number is never an update (macOS counts any difference).
+    [InlineData("nightly", "1.2.0", false)]
+    [InlineData("", "1.2.0", false)]
+    [InlineData("v", "1.2.0", false)]
     public void IsNewer_ComparesVersionNumbers(string release, string current, bool expected)
     {
         Assert.Equal(expected, UpdateChecker.IsNewer(release, current));
@@ -170,11 +180,18 @@ public sealed class UpdateCheckerTests : IDisposable
         Assert.Equal(UpdateCheckStatus.Available, result.Status);
     }
 
-    [Fact]
-    public async Task CheckNow_NetworkError_FailsWithTheMessageAndKeepsTheLastCheckTime()
+    public static TheoryData<Exception> NetworkErrors =>
+    [
+        new HttpRequestException("No such host"),
+        new TaskCanceledException("No such host"), // HttpClient's timeout
+        new IOException("No such host"), // the connection dropped while reading
+    ];
+
+    [Theory]
+    [MemberData(nameof(NetworkErrors))]
+    public async Task CheckNow_NetworkError_FailsWithTheMessageAndKeepsTheLastCheckTime(Exception error)
     {
-        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new HttpRequestException("No such host"));
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ThrowsAsync(error);
 
         var result = await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
@@ -229,6 +246,18 @@ public sealed class UpdateCheckerTests : IDisposable
         await Create().CheckIfDueAsync(TestContext.Current.CancellationToken);
 
         _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_ALastCheckInTheFuture_Checks()
+    {
+        // The clock was ahead at the last check, and has been put right since: don't wait until that date.
+        _settings.Change(s => s.LastUpdateCheck = _now + TimeSpan.FromDays(300));
+
+        await Create().CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+        Assert.Equal(_now, _settings.Settings.LastUpdateCheck);
     }
 
     [Fact]

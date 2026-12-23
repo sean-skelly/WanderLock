@@ -72,6 +72,17 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(defaults.LockRssiThreshold, service.Settings.LockRssiThreshold);
     }
 
+    [Fact]
+    public void Constructor_AFileThatCantBeOpened_FallsBackToDefaults()
+    {
+        WriteSettingsFile("""{ "UnlockRssiThreshold": -50 }""");
+        using var held = new FileStream(_testFilePath, FileMode.Open, FileAccess.Read, FileShare.None); // another program has it
+
+        var service = new SettingsService(_testFilePath, new XorProtector());
+
+        Assert.Equal(SettingsService.GetDefaultSettings().UnlockRssiThreshold, service.Settings.UnlockRssiThreshold);
+    }
+
     // ----- Saving -----
 
     [Fact]

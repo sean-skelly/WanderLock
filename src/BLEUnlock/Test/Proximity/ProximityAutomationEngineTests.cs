@@ -166,7 +166,194 @@ public class ProximityAutomationEngineTests
         Assert.Equal(2, _workstation.LockCount);
     }
 
+    [Fact]
+    public void TurningLockingOff_CancelsALockThatIsWaitingForIdle()
+    {
+        var settings = new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true };
+        _engine.Configure(settings);
+        _idle.Idle = TimeSpan.FromSeconds(1);
+        Samples(-90, 0, 10);
+        TickAt(10.5);
+        Assert.Equal(0, _workstation.LockCount); // waiting for the user to stop typing
+
+        settings.LockEnabled = false;
+        _engine.Configure(settings);
+        _idle.Idle = TimeSpan.FromHours(1);
+        TickAt(11);
+        TickAt(12);
+
+        Assert.Equal(0, _workstation.LockCount);
+    }
+
+    // ----- Turning locking back on while the device is already away -----
+
+    private static Settings LockingOn(bool enabled = true) =>
+        new() { DelayToLock = 10_000, SignalTimeout = 60_000, LockEnabled = enabled };
+
+    [Fact]
+    public void TurningLockingOn_WhileTheDeviceIsAway_LocksAfterOneSecond()
+    {
+        _engine.Configure(LockingOn(false));
+        Samples(-90, 0, 12); // away since 10 s, but locking is off
+        Assert.Equal(0, _workstation.LockCount);
+
+        _engine.Configure(LockingOn());
+        TickAt(12.5);
+        Assert.Equal(0, _workstation.LockCount); // not at once: the user has just clicked the menu
+
+        Samples(-90, 13, 13);
+        TickAt(13);
+        var locked = Assert.Single(_locks);
+        Assert.Equal(ProximityLockReason.Away, locked.Reason);
+        Assert.Equal(Phone, locked.Device);
+        Assert.Equal(-90, locked.Rssi);
+    }
+
+    [Fact]
+    public void TurningLockingOn_AfterTheSignalWasLost_LocksAfterOneSecond()
+    {
+        _engine.Configure(LockingOn(false));
+        Samples(-70, 0, 0);
+        TickAt(61); // lost
+        Assert.Equal(0, _workstation.LockCount);
+
+        _engine.Configure(LockingOn());
+        TickAt(62);
+
+        Assert.Equal(ProximityLockReason.Lost, Assert.Single(_locks).Reason);
+    }
+
+    [Fact]
+    public void TurningLockingOffAgain_WithinTheSecond_DoesNotLock()
+    {
+        _engine.Configure(LockingOn(false));
+        Samples(-90, 0, 12);
+
+        _engine.Configure(LockingOn());
+        At(12.5);
+        _engine.Configure(LockingOn(false));
+        Samples(-90, 13, 15);
+        TickAt(15);
+
+        Assert.Equal(0, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void TurningLockingOn_WhileTheDeviceIsClose_DoesNotLock()
+    {
+        _engine.Configure(LockingOn(false));
+        Samples(-55, 0, 5);
+
+        _engine.Configure(LockingOn());
+        Samples(-55, 6, 10);
+        TickAt(10);
+
+        Assert.Equal(0, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void TurningLockingOn_KeepsActivityProtection()
+    {
+        _engine.Configure(LockingOn(false));
+        Samples(-90, 0, 12);
+        _idle.Idle = TimeSpan.FromSeconds(1); // still at the keyboard
+
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true });
+        Samples(-90, 13, 14);
+        TickAt(14);
+        Assert.Equal(0, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(10);
+        Samples(-90, 15, 15);
+        TickAt(15);
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    /// <summary>
+    /// "Any away" with phone and watch: the phone leaves at 10 s while the watch stays, then the watch drops out for
+    /// 6 s (13–18 s, longer than the sample gap) and is seen close again, a fresh-close report for a device that was
+    /// already present.
+    /// </summary>
+    private Guid PhoneLeaves_ThenTheWatchDropsOutAndIsBack(Settings settings)
+    {
+        var watch = Guid.NewGuid();
+        settings.LockDeviceLogic = LockDeviceLogic.AnyAway;
+        _engine.Configure(settings);
+        _monitor.SetMonitoredDevices([Phone, watch]);
+        for (var t = 0; t <= 22; t++)
+        {
+            At(t);
+            _monitor.OnSample(Phone, -90);
+            if (t is < 13 or > 18)
+                _monitor.OnSample(watch, -55);
+            _engine.Tick();
+        }
+        return watch;
+    }
+
+    [Fact]
+    public void ALockWaitingForIdle_StillNamesTheDeviceThatLeft()
+    {
+        _idle.Idle = TimeSpan.FromSeconds(1); // the lock waits while the user types
+        PhoneLeaves_ThenTheWatchDropsOutAndIsBack(
+            new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true });
+        Assert.Equal(0, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(30);
+        TickAt(22.5);
+
+        var locked = Assert.Single(_locks);
+        Assert.Equal(Phone, locked.Device);
+        Assert.Equal(-90, locked.Rssi);
+    }
+
+    [Fact]
+    public void TurningLockingOn_NamesTheDeviceThatLeft_NotOneSeenCloseSince()
+    {
+        PhoneLeaves_ThenTheWatchDropsOutAndIsBack(
+            new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockEnabled = false });
+
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _monitor.OnSample(Phone, -90);
+        TickAt(23);
+
+        Assert.Equal(Phone, Assert.Single(_locks).Device);
+    }
+
+    [Fact]
+    public void AnyAway_WithAnotherDeviceClose_StillLocks()
+    {
+        // Both rules hold (one device away, one close): the lock takes precedence, as on macOS.
+        var watch = Guid.NewGuid();
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _monitor.SetMonitoredDevices([Phone, watch]);
+
+        for (var t = 0; t <= 12; t++)
+        {
+            At(t);
+            _monitor.OnSample(Phone, -90);
+            _monitor.OnSample(watch, -55);
+            _engine.Tick();
+        }
+
+        Assert.True(_monitor.Presence);
+        Assert.Equal(1, _workstation.LockCount);
+        Assert.Empty(_returns);
+    }
+
     // ----- Unlock strategy -----
+
+    [Fact]
+    public void TheReturn_UndoesWhatWasDoneAtTheLock_EvenIfTheStrategyChangedSince()
+    {
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen });
+        Samples(-90, 0, 10); // display off
+
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.LockWorkstation });
+        Samples(-55, 11, 14);
+
+        Assert.Equal(1, _workstation.DisplayOnCount);
+    }
 
     [Fact]
     public void BlankScreenStrategy_TurnsDisplayOffInsteadOfLocking_AndWakesItOnReturn()

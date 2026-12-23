@@ -15,14 +15,14 @@ The plan for the port — feature parity matrix, design decisions and phased roa
 - **Around a lock (Phase 9):** a Windows notification after each automatic lock ("Device is away" / "Signal is lost"), withdrawn when the device returns (**Notify on Lock**, on by default), a "Last lock" line in the menu with the time and reason, and a one-time warning when Bluetooth is off; Turn Off Screen on Lock; Use Screensaver to Lock; Pause Media While Locked (System Media Transport Controls, resumed after unlock); a PowerShell event script at `%APPDATA%\BLEUnlockWin\event.ps1` run on `away` and `lost`; a Minimum RSSI filter for the device list. In dry run, notifications say what would have happened, and media and the script are left alone
 - **Device identification (Phase 10, partly):** a paired device's rotating addresses are recognised once its key is known; devices with rotating addresses are listed in grey with "· changing address", Shift shows addresses and IDs, and names follow the Mac's rules. Devices without a name are described from their advertisements ("Apple iPhone, iPad or Mac (…44:01)"). Pairing through Windows stores no key for a phone (tested with an iPhone, 2026-12-13), so ticking a grey device follows it by the name it reveals to the PC: its name and model are read over a brief connection, and a name of its own is saved and followed as its address changes. Built test-first; not yet tried with a phone in the app (PLAN §2, D4)
 - **Light and dark mode:** the tray menu follows the Windows app mode
-- **Updates (Phase 12):** the macOS update check (daily, at startup and after unlock; Updates submenu with Check for Updates…), built but switched off while the GitHub repository is private (`AppServices.UpdateChecksEnabled`)
+- **Updates (Phase 12):** the macOS update check (daily, at startup and after unlock; Updates submenu with Check for Updates…), built but switched off while the GitHub repository is private (`AppServices.UpdateChecksEnabled`). A release counts as newer by the version number at the start of its tag: `v1.3.0-beta` is not newer than 1.3.0, and a tag without a number never is
 - **Languages (Phase 12):** all UI text in `src/BLEUnlock/Lib/Localization/Strings.resx`, translations in `Strings.<language>.resx`; the app follows the Windows display language. The macOS translations (Danish, German, Japanese, Norwegian, Swedish, Turkish, Simplified Chinese) are imported where the English matches; every other string has an AI draft awaiting review by a speaker of the language. Scripts in `tools/` export and import CSV files for translators (see [`LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md))
 - **About and icons (Phase 12):** an About window like the Mac's (version, credits with links to the macOS originals, the MIT licence, Visit Homepage / Release Notes); the Mac's padlock artwork for the tray icon (filled while the device is close, in the taskbar's colour) and the app icon (`src/BLEUnlock.Wpf/Lib/Assets/BLEUnlockWin.ico`, made by `tools/MakeAppIcon.cs`)
-- **Unlock, app side (Phase 11, partly):** Set Password… stores the Windows account password encrypted for the user (DPAPI); Wake on Proximity and Wake Settings › Wake without Unlocking; the macOS rules for when to unlock (stable close evidence, display on, not after Lock Screen Now until the device has gone away and come back, after Win+L or an idle lock only once the device has gone away and come back, unless Win+L and Idle Locks says otherwise); after one failed sign-in the plug-in refuses the stored password until the next lock; `unlocked` and `intruded` script events; a "Password is not set." notification. It sends the password only to the sign-in plug-in (below); in dry run the tray menu says "Would unlock the PC"
+- **Unlock, app side (Phase 11, partly):** Set Password… stores the Windows account password encrypted for the user (DPAPI); Wake on Proximity and Wake Settings › Wake without Unlocking; the macOS rules for when to unlock (stable close evidence, display on, not while the lock rule holds (with "any away", one device away keeps the PC locked even while another is close), not after Lock Screen Now until the device has gone away and come back, after Win+L or an idle lock only once the device has gone away and come back, unless Win+L and Idle Locks says otherwise); after one failed sign-in the plug-in refuses the stored password until the next lock; `unlocked` and `intruded` script events; a "Password is not set." notification. It sends the password only to the sign-in plug-in (below); in dry run the tray menu says "Would unlock the PC"
 - **Sign-in plug-in (Phase 11, built, not yet tried on a lock screen):** `BLEUnlockWin.CredentialProvider.dll` (project `BLEUnlock.Windows.CredentialProvider`), a 2.3 MB Native AOT DLL. On the lock screen it opens a pipe for the locked user (owned by SYSTEM); when the app asks, it signs in once with the stored password. The tray installs or removes it (**Install Unlock Support…**, one UAC prompt). To be tried in a VM first (see Testing Unlock in a VM)
 - **Release build (Phase 12):** one self-contained 86 MB `BLEUnlockWin.exe` that carries the sign-in plug-in (Release Build below); not code-signed yet
 - **Not built yet:** the key import (Phase 10)
-- **Tests:** 800 tests, all passing (the native plug-in check is skipped until it has been published)
+- **Tests:** 927 tests, all passing (the native plug-in check is skipped until it has been published)
 
 ## 🔒 Security Notice
 
@@ -79,7 +79,7 @@ Each arrow is a project reference, so the compiler keeps the layers apart: the m
 
 ### Prerequisites
 
-1. **.NET 11 SDK** (required for the xUnit v3 MTP runner)
+1. **.NET 11 SDK**, 11.0.101 or a later 11.0.1xx patch (pinned in `global.json`; also required for the xUnit v3 MTP runner)
 2. **Windows** (WPF application)
 3. **A Bluetooth LE adapter** and a BLE device to monitor (or run with `--simulate`)
 
@@ -94,7 +94,8 @@ dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x6
 ### Release Build (single exe)
 
 ```bash
-dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64
+# The version is the release tag without its "v"; a build not given one reports 0.0.0
+dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64 -p:Version=1.3.0
 ```
 
 This gives `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/BLEUnlockWin.exe` (about 86 MB): the whole app, the .NET runtime and the sign-in plug-in's native build in one file, with nothing to install (PLAN §6 decision 13). It runs from any folder without administrator rights; **Install Unlock Support…** writes the plug-in from inside the exe to `C:\Program Files\BLEUnlockWin\`. Building it needs the Visual Studio C++ build tools (for the plug-in's Native AOT build). On first run the exe unpacks itself to `%TEMP%\.net\BLEUnlockWin\` (WPF can't run from inside the bundle), so the first start takes a few seconds longer.
@@ -106,6 +107,8 @@ This gives `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x6
 >
 > Signing is planned for public releases, likely through Microsoft's Trusted Signing (Artifact Signing) service: a monthly subscription, needed only while new releases are being signed. Timestamped signatures stay valid after it ends.
 
+The full release procedure, from tagging to publishing, is in [`docs/RELEASING.md`](./docs/RELEASING.md).
+
 ### Running Tests
 
 ```bash
@@ -115,11 +118,11 @@ dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
 # Run one project's tests
 dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
 
-# Run with code coverage (writes TestResults/<uuid>.cobertura.xml)
-dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura
+# Run with code coverage, from the repository root (writes TestResults/<uuid>.cobertura.xml; coverage.config leaves generated code out)
+dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
 ```
 
-**Expected result:** 800 tests in five test projects, all passing (the native plug-in check is skipped until it has been published). If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec` on a test project's DLL (for example `src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll`) runs the same tests through the signed `dotnet` host.
+**Expected result:** 927 tests in five test projects, all passing (the native plug-in check is skipped until it has been published). If `dotnet test` reports "total: 0" with an "Application Control policy has blocked this file" error, Smart App Control blocked the new test `.exe`; `dotnet exec` on a test project's DLL (for example `src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll`) runs the same tests through the signed `dotnet` host.
 
 > **Smart App Control:** If Windows Smart App Control is on, it can occasionally block a freshly built, unsigned `BLEUnlockWin.dll` from loading (Code Integrity event 3033/3077). Re-running usually succeeds once Defender has checked the new file.
 
@@ -143,7 +146,7 @@ Real unlock goes through the sign-in plug-in on the lock screen, so try it in a 
 
 ### Event Script
 
-If `%APPDATA%\BLEUnlockWin\event.ps1` exists, it runs (hidden, without waiting) on each event, with the macOS app's arguments: `$args[0]` the event (`away` or `lost` after an automatic lock, `unlocked` right after the app unlocked the PC, `intruded` when it was unlocked by hand while unlocking is on), `$args[1]` the strongest smoothed RSSI among monitored devices, `$args[2]` the device name, `$args[3]` its address, `$args[4]` its RSSI. Missing values are empty strings. The script doesn't run in dry run.
+If `%APPDATA%\BLEUnlockWin\event.ps1` exists, it runs (hidden, without waiting) on each event, with the macOS app's arguments: `$args[0]` the event (`away` or `lost` after an automatic lock, `unlocked` right after the app unlocked the PC, `intruded` when it was unlocked by hand while unlocking is on), `$args[1]` the strongest smoothed RSSI among monitored devices, `$args[2]` the device name, `$args[3]` its address, `$args[4]` its RSSI. Missing values are empty strings. With **When Away › Turn Off the Display Only**, `away` or `lost` runs too when the display is turned off, though the PC isn't locked. The script doesn't run in dry run.
 
 ### Settings File
 
@@ -151,17 +154,19 @@ Settings are stored as JSON at `%APPDATA%\BLEUnlockWin\settings.json` (created o
 
 ## 📊 Test Coverage
 
-Measured 2026-12-12 (414 tests, before the update check and languages) with `dotnet test --coverage --coverage-output-format cobertura`: **81.2% line coverage** overall.
+Measured 2026-12-22 (904 tests) with the coverage command above: **97.0% of lines and 94.0% of branches** overall.
 
-| Area | Line coverage |
-|------|---------------|
-| `BLEUnlock` (Bluetooth, Proximity, Services) | 92–100% per file; most at 100% |
-| `BLEUnlock.ViewModel` | 92–99% per file |
-| `AppServices.cs` | not measured yet |
-| `BLEUnlock.Windows` | 100% for the registry, DPAPI and dry-run classes; 70–86% for the Win32 and Bluetooth watcher classes; 30% for toasts; 0% for media sessions (needs real media playing) |
-| `BLEUnlock.Wpf`: `App.xaml.cs`, `TrayIcon.cs`, `AppTrayHost.cs` | 0–15% (WPF shell, checked by running the app) |
+| Project | Line coverage |
+|---------|---------------|
+| `BLEUnlock` (Bluetooth, Proximity, Services) | 99.3% |
+| `BLEUnlock.ViewModel` | 99.4% |
+| `BLEUnlock.Windows` | 91.7% |
+| `BLEUnlock.Windows.CredentialProvider` | 91.9% |
+| `BLEUnlock.Wpf` | 94.8% |
 
-See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for coverage workflow, the WPF STA limitation and artifact cleanup.
+Generated code (under `obj\`) is left out by `coverage.config`, and code that only calls into Windows (locking, the display, toasts, the Bluetooth watcher, media sessions, the tray icon and the windows it opens) is marked `[ExcludeFromCodeCoverage]` with its reason; the decisions in those classes are tested.
+
+See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for coverage workflow, what is left out and why, and artifact cleanup.
 
 ## 📚 Documentation
 
@@ -172,6 +177,7 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for coverag
 | [`docs/API-DESIGN.md`](./docs/API-DESIGN.md) | Interface definitions, service contracts, API mappings |
 | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) | macOS vs. Windows feature parity, implementation status |
 | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Testing setup, coverage, execution commands |
+| [`docs/RELEASING.md`](./docs/RELEASING.md) | Releases: version numbers and tags, the release steps, what is left before the first release |
 | [`src/BLEUnlock/Docs/LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) | Languages: how the text is organised, adding or updating a translation |
 | [`src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in: how it works, installing it, testing unlock in a VM |
 
@@ -204,7 +210,7 @@ See [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) for TDD wor
 
 | Constraint | Impact | Workaround |
 |------------|--------|------------|
-| WPF STA requirement | Windows and the tray icon can't be constructed in unit tests | Keep logic in ViewModels/services (the tray menu is built by `TrayMenuViewModel`); `TrayIcon` and the dialogs are thin views, checked by running the app |
+| WPF windows and the tray icon | WPF windows need an STA thread and appear on the desktop; the tray icon appears on the real taskbar | Keep logic in ViewModels/services: the tray menu is built by `TrayMenuViewModel` and turned into menu items by `TrayMenuBuilder`, both tested; `TrayIcon` and the windows are thin views, checked by running the app |
 | BLE needs hardware | The WinRT watcher can't run in unit tests | `IAdvertisementSource` is faked in tests; the watcher itself is checked by running the app |
 | Windows-only | Some macOS features have no equivalent | See `docs/PLAN.md` §3 "Not portable" |
 
@@ -221,13 +227,13 @@ BLEUnlockWin/
 │   │   │   ├── Localization/         # IStrings, Text, Strings.resx (English) and Strings.<language>.resx
 │   │   │   ├── Proximity/            # Proximity evidence, monitor, automation engine, unlocker, DryRunWorkstation
 │   │   │   └── Services/             # BleService, SettingsService, SettingsBinding, ProximityAutomationHost, notifier, media, script, updates
-│   │   └── Test/                     # BLEUnlock.Test.csproj (522 tests), and the helpers shared by the other test projects
+│   │   └── Test/                     # BLEUnlock.Test.csproj (576 tests), and the helpers shared by the other test projects
 │   ├── BLEUnlock.ViewModel/          # The view models (net11.0)
 │   │   ├── Lib/                      # TrayMenuViewModel, DeviceMenu, TrayMenuReconciler, DeviceViewModel, AutomationViewModel, About, Set Password
-│   │   └── Test/                     # 128 tests
+│   │   └── Test/                     # 144 tests
 │   ├── BLEUnlock.Windows/            # The Windows implementations of the model's interfaces
 │   │   ├── Lib/                      # Win32 idle/lock/display/power, BLE watcher, toasts, Launch at Login, DPAPI, unlock pipe, installer
-│   │   └── Test/                     # 52 tests
+│   │   └── Test/                     # 76 tests
 │   ├── BLEUnlock.Windows.CredentialProvider/  # Sign-in plug-in for the lock screen, BLEUnlockWin.CredentialProvider.dll, Native AOT (Phase 11)
 │   │   ├── Docs/                     # CREDENTIAL_PROVIDER.md
 │   │   ├── Lib/
@@ -235,19 +241,20 @@ BLEUnlockWin/
 │   │   │   ├── Protocol/             # The pipe message shared with the tray app
 │   │   │   ├── Exports.cs            # DllGetClassObject, DllCanUnloadNow, class factory
 │   │   │   ├── BleUnlockCredentialProvider.cs  # The provider (no tile until the app asks to unlock)
+│   │   │   ├── LockedUser.cs         # The user who locked the session
 │   │   │   └── KerbUnlockLogon.cs    # Packs the password for an unlock
-│   │   └── Test/                     # Protocol, packing, COM round trip, the native DLL (54 tests)
+│   │   └── Test/                     # Protocol, packing, COM round trip, the native DLL (62 tests)
 │   └── BLEUnlock.Wpf/                # The tray app, built as BLEUnlockWin.exe
 │       ├── Lib/
 │       │   ├── App.xaml(.cs)         # Startup: single instance, services, tray icon, 1 Hz tick
 │       │   ├── AppServices.cs        # Creates every service (composition root)
 │       │   ├── Assets/BLEUnlockWin.ico   # App icon (tools/MakeAppIcon.cs)
 │       │   ├── UnlockSupportCommand.cs   # --install-unlock-support / --uninstall-unlock-support, and the plug-in bundled in the exe
-│       │   └── View/                 # TrayIcon (NotifyIcon + menu), AppTrayHost, AboutWindow, SetPasswordWindow, AppIcons
-│       └── Test/                     # AppServices, startup, icons, the unlock-support command (44 tests)
+│       │   └── View/                 # TrayIcon (NotifyIcon), TrayMenuBuilder (its menu items), AppTrayHost, UpdatePrompt, AboutWindow, SetPasswordWindow, AppIcons
+│       └── Test/                     # AppServices, startup, icons, the unlock-support command, the tray menu and tray host, the build version, the carried plug-in (69 tests)
 ├── docs/                             # Plan and whole-app technical documentation
 ├── tools/                            # Export-Strings.ps1 / Import-Strings.ps1 (translations as CSV); MakeAppIcon.cs (the .ico)
-├── global.json                       # Selects the Microsoft Testing Platform runner
+├── global.json                       # Pins the .NET SDK (11.0.1xx) and selects the Microsoft Testing Platform runner
 ├── .gitignore
 └── README.md
 ```

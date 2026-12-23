@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Win32;
 using Windows.Data.Xml.Dom;
 using Windows.UI.Notifications;
@@ -37,6 +38,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
             key.SetValue("IconUri", iconPath);
     }
 
+    [ExcludeFromCodeCoverage(Justification = "Only called by Show")]
     private string? IconPath()
     {
         try
@@ -56,6 +58,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
         $"<text>{Escape(title)}</text><text>{Escape(text)}</text>" +
         "</binding></visual></toast>";
 
+    [ExcludeFromCodeCoverage(Justification = "Shows a real Windows toast; BuildToastXml and RegisterAppId are tested")]
     public void Show(string tag, string title, string text)
     {
         try

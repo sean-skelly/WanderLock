@@ -41,11 +41,11 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 522 |
-| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 128 |
-| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 52 |
-| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 54 |
-| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 44 |
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 576 |
+| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 144 |
+| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 76 |
+| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 62 |
+| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 69 |
 
 All at once, through the solution:
 
@@ -62,9 +62,9 @@ dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
 **Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 800
+  total: 927
   failed: 0
-  succeeded: 799
+  succeeded: 926
   skipped: 1
 ```
 
@@ -80,10 +80,10 @@ dotnet exec src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll -class "BLEU
 
 ### XML Format (Human-Readable)
 
-For direct XML output without external tools:
+For direct XML output without external tools, from the repository root (where `coverage.config` is; it leaves generated code out, see Coverage below):
 
 ```bash
-dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura
+dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
 ```
 
 **Output:**
@@ -96,8 +96,8 @@ dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format co
 | Command | Purpose |
 |---------|---------|
 | `dotnet test --solution src\BLEUnlock.slnx --verbosity minimal` | Run tests (no coverage) |
-| `dotnet test --solution src\BLEUnlock.slnx --coverage` | Run with binary coverage collection |
-| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura` | Run with XML coverage output |
+| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-settings coverage.config` | Run with binary coverage collection |
+| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config` | Run with XML coverage output |
 
 ### Troubleshooting: Smart App Control
 
@@ -135,25 +135,30 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 ---
 
-## Coverage (2026-12-12, measured with 414 tests, before the update check and languages)
+## Coverage (2026-12-22, 904 tests)
 
-**Overall: 81.2% line coverage.**
+**Overall: 97.0% of lines and 94.0% of branches**, measured with `coverage.config` as above.
 
-| Area | Line coverage | Notes |
-|------|---------------|-------|
-| `BLEUnlock.Bluetooth`, `BLEUnlock.Proximity` | 95–100% per file | Pure logic with an injected clock |
-| `BLEUnlock.Services` | 92–100% per file | `BleService`, `SettingsService`, `ProximityAutomationHost`, `SettingsBinding` at 100% |
-| `BLEUnlock.ViewModel` | 92–99% per file | |
-| `AppServices.cs` | not measured yet | |
-| `BLEUnlock.Windows` | 0–100% | Registry, DPAPI and dry-run classes 100%; Win32 70%; Bluetooth watcher 86%; toasts 30%; media sessions 0% |
-| WPF shell (`BLEUnlock.Wpf`): `App.xaml.cs`, `TrayIcon.cs`, `AppTrayHost.cs` | 0–15% | Checked by running the app |
+| Project | Line coverage | Not covered |
+|---------|---------------|-------------|
+| `BLEUnlock` | 99.3% | The empty default methods of `IAutomationReaction` |
+| `BLEUnlock.ViewModel` | 99.4% | |
+| `BLEUnlock.Windows` | 91.7% | Error paths of Windows calls, and the registration of Windows events |
+| `BLEUnlock.Windows.CredentialProvider` | 91.9% | COM error paths only LogonUI can reach, and the pipe as LogonUI opens it (owned by SYSTEM) |
+| `BLEUnlock.Wpf` | 94.8% | A few error paths in the app's wiring (`AppServices`) and icons |
 
-### Why not 90% overall
+### What is left out
 
-1. **WPF needs an STA thread.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` or the WinForms tray menu in a test throws. The shell is therefore kept thin: the whole tray menu is built by `TrayMenuViewModel` (97%) and the open menu is updated by `TrayMenuReconciler` (96%); `TrayIcon` only renders them.
-2. **Some Windows calls must not run in tests.** Locking the PC, turning the display off, the real Bluetooth watcher and pausing real media are behind interfaces (`IWorkstation`, `IAdvertisementSource`, `IMediaSessions`) and are checked by hand.
+1. **Generated code.** `coverage.config` leaves out everything under `obj\`: the COM and `LibraryImport` interop, XAML and the test entry points. It is rebuilt on every build and isn't ours to test; counted, it would hide our code's figure (61% instead of 84% on 2026-12-22, before the attributes below).
+2. **Code that only calls into Windows**, marked `[ExcludeFromCodeCoverage(Justification = "...")]` where it is written: locking the PC and the display (`WindowsWorkstation`), toasts, the Bluetooth watcher and name reader, the media flyout's sessions, starting processes and URLs, the WPF app's startup, the tray icon itself, the About and Set Password windows, and the dialogs the tray host opens. Running it would lock the test machine, need a radio or real media, or put windows on the desktop.
 
-The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.ViewModel`**, and no target for the WPF shell and the Windows calls above.
+A decision in such a class is pulled out and tested rather than excluded with it: `WinRtAdvertisementSource.ToAdvertisement` and `FailureOf`, the pause and resume rules of `SmtcMediaSessions` (behind `IMediaSession`), `WindowsToastNotifier.BuildToastXml`, `WindowsWorkstation.HandleSessionSwitch`, the tray menu's items (`TrayMenuBuilder`), the update dialog's buttons (`UpdatePrompt`) and the elevated installer's command line (`UnlockSupportCommand.ElevatedArguments`). A new exclusion should say why in its `Justification`, and leave any decision out of it.
+
+### Why WPF windows aren't tested
+
+**WPF windows need an STA thread and show on the desktop.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` in a test throws. A test could start its own STA thread, but the window would still need a dispatcher and would appear on screen, so the shell is kept thin instead: the whole tray menu is built by `TrayMenuViewModel`, the open menu's order comes from `TrayMenuReconciler`, and `TrayMenuBuilder` turns the entries into WinForms menu items (those need no STA thread, and are tested). `TrayIcon` only shows the icon and the menu, and the windows show their view models.
+
+The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.ViewModel`**, and no target for the WPF windows and the code left out above.
 
 ---
 
@@ -163,7 +168,7 @@ The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.
 
 1. **Run tests with coverage:**
    ```bash
-   dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura
+   dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
    ```
 
 2. **Check coverage** (ReportGenerator or PowerShell above)
