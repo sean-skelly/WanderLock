@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Startet skjermspareren</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Slo av skjermen</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>Ville låst PC-en</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Ville startet skjermspareren</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -89,7 +99,7 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_error_disabled_by_policy" xml:space="preserve">
-    <value>Bluetooth er slått av av organisasjonen din</value>
+    <value>Organisasjonen din har slått av Bluetooth</value>
     <comment>en: Bluetooth is turned off by your organization
 [draft]</comment>
   </data>
@@ -128,8 +138,9 @@
 [draft]</comment>
   </data>
   <data name="cancel" xml:space="preserve">
-    <value>Annullere</value>
-    <comment>en: Cancel</comment>
+    <value>Avbryt</value>
+    <comment>en: Cancel
+[draft]</comment>
   </data>
   <data name="changing_address" xml:space="preserve">
     <value>skiftende adresse</value>
@@ -257,6 +268,11 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Prøvekjøring: Skjermspareren ville blitt startet.</value>
+    <comment>en: Dry run: the screensaver would have been started.
+[draft]</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>prøvekjøring</value>
     <comment>en: dry run
@@ -311,8 +327,9 @@
     <comment>en: minute</comment>
   </data>
   <data name="minutes" xml:space="preserve">
-    <value>minutn</value>
-    <comment>en: minutes</comment>
+    <value>minutter</value>
+    <comment>en: minutes
+[draft]</comment>
   </data>
   <data name="monitor_status_device_detected" xml:space="preserve">
     <value>{0}: {1}dBm{2}</value>
@@ -353,7 +370,7 @@
     <comment>en: Device is away</comment>
   </data>
   <data name="notification_display_off" xml:space="preserve">
-    <value>Skjermen er slått av av BLE Unlock Win.</value>
+    <value>BLE Unlock Win har slått av skjermen.</value>
     <comment>en: The display has been turned off by BLE Unlock Win.
 [draft]</comment>
   </data>
@@ -364,6 +381,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>Signalet går tapt</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>BLE Unlock Win har startet skjermspareren.</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Oppdatering er tilgjengelig.</value>
@@ -452,7 +474,7 @@
 [draft]</comment>
   </data>
   <data name="presence_not_seen_since_wake" xml:space="preserve">
-    <value>Ikke sett siden oppvåkning</value>
+    <value>Ikke sett siden PC-en våknet</value>
     <comment>en: Not seen since wake
 [draft]</comment>
   </data>
@@ -472,8 +494,9 @@
 [draft]</comment>
   </data>
   <data name="quit" xml:space="preserve">
-    <value>Slutte BLE Unlock Win</value>
-    <comment>en: Quit BLE Unlock Win</comment>
+    <value>Avslutt BLE Unlock Win</value>
+    <comment>en: Quit BLE Unlock Win
+[draft]</comment>
   </data>
   <data name="reason_away" xml:space="preserve">
     <value>borte</value>
@@ -481,7 +504,7 @@
 [draft]</comment>
   </data>
   <data name="reason_lost" xml:space="preserve">
-    <value>mistet</value>
+    <value>signal mistet</value>
     <comment>en: lost
 [draft]</comment>
   </data>
@@ -515,12 +538,19 @@
 [draft]</comment>
   </data>
   <data name="scanning" xml:space="preserve">
-    <value>kcanning…</value>
-    <comment>en: Scanning…</comment>
+    <value>Søker…</value>
+    <comment>en: Scanning…
+[draft]</comment>
+  </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Skjermspareren sist startet</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
   </data>
   <data name="seconds" xml:space="preserve">
-    <value>seconder</value>
-    <comment>en: seconds</comment>
+    <value>sekunder</value>
+    <comment>en: seconds
+[draft]</comment>
   </data>
   <data name="set_password" xml:space="preserve">
     <value>Angi passord…</value>
@@ -573,6 +603,16 @@
     <comment>en: Unlock support was removed.
 [draft]</comment>
   </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Lås opp med enheter gjenkjent på navn</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Hvem som helst kan gi en enhet det samme navnet. Når dette er av, låser en enhet som gjenkjennes på navnet, bare PC-en.</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+[draft]</comment>
+  </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} er tilgjengelig.</value>
     <comment>en: BLE Unlock Win {0} is available.
@@ -609,7 +649,7 @@
 [draft]</comment>
   </data>
   <data name="updates_available" xml:space="preserve">
-    <value>Oppdateringer (tilgjengelig)</value>
+    <value>Oppdateringer (tilgjengelige)</value>
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>

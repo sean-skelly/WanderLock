@@ -32,7 +32,8 @@ public unsafe class CredentialProviderComTests
 
     internal static void AssertOffersNothingYet(ICredentialProvider provider)
     {
-        Assert.Equal(HResults.E_NOTIMPL, provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0));
+        // A "logon" to a session someone is signed in to, as the tests' is, is a locked PC.
+        Assert.Equal(HResults.S_OK, provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0));
         Assert.Equal(HResults.E_NOTIMPL, provider.SetUsageScenario(CredentialProviderUsageScenario.CredUI, 0));
         Assert.Equal(HResults.S_OK, provider.SetUsageScenario(CredentialProviderUsageScenario.UnlockWorkstation, 0));
 
@@ -45,7 +46,7 @@ public unsafe class CredentialProviderComTests
     }
 
     [Fact]
-    public void ThroughCom_OnlyTheUnlockScenario_AndNoCredentialYet()
+    public void ThroughCom_OnlyALockedSession_AndNoCredentialYet()
     {
         var provider = CreateThroughCom(&Exports.DllGetClassObject);
 

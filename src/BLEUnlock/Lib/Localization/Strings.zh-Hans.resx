@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>已启动屏保</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>已关闭显示器</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>将会锁定电脑</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>将会启动屏保</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -103,7 +113,7 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_error_not_supported" xml:space="preserve">
-    <value>这台电脑的蓝牙不支持低功耗蓝牙 (Bluetooth LE)</value>
+    <value>这台电脑的蓝牙不支持低功耗蓝牙（Bluetooth LE）</value>
     <comment>en: This PC's Bluetooth doesn't support Bluetooth LE
 [draft]</comment>
   </data>
@@ -252,6 +262,11 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>试运行：本会启动屏保。</value>
+    <comment>en: Dry run: the screensaver would have been started.
+[draft]</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>试运行</value>
     <comment>en: dry run
@@ -336,8 +351,9 @@
 [draft]</comment>
   </data>
   <data name="not_detected" xml:space="preserve">
-    <value>未检测到信息</value>
-    <comment>en: Signal not detected</comment>
+    <value>未检测到信号</value>
+    <comment>en: Signal not detected
+[draft]</comment>
   </data>
   <data name="notification_device_away" xml:space="preserve">
     <value>设备掉线</value>
@@ -355,6 +371,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>信号丢失</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>BLE Unlock Win 已启动屏保。</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>发现新版本。</value>
@@ -485,7 +506,7 @@
 [draft]</comment>
   </data>
   <data name="returned" xml:space="preserve">
-    <value>已返回：{0}</value>
+    <value>已回到附近：{0}</value>
     <comment>en: Returned: {0}
 [draft]</comment>
   </data>
@@ -507,6 +528,11 @@
   <data name="scanning" xml:space="preserve">
     <value>扫描中…</value>
     <comment>en: Scanning…</comment>
+  </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>上次启动屏保</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
   </data>
   <data name="seconds" xml:space="preserve">
     <value>秒钟</value>
@@ -561,6 +587,16 @@
   <data name="unlock_support_removed" xml:space="preserve">
     <value>已移除解锁支持。</value>
     <comment>en: Unlock support was removed.
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>使用按名称识别的设备解锁</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>任何人都可以给设备起相同的名称。关闭时，按名称识别的设备只会锁定电脑。</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">
@@ -633,12 +669,12 @@
 [draft]</comment>
   </data>
   <data name="woke_display" xml:space="preserve">
-    <value>已唤醒显示器（返回：{0}）</value>
+    <value>已唤醒显示器（回到附近：{0}）</value>
     <comment>en: Woke the display (returned: {0})
 [draft]</comment>
   </data>
   <data name="would_wake_display" xml:space="preserve">
-    <value>将会唤醒显示器（返回：{0}）</value>
+    <value>将会唤醒显示器（回到附近：{0}）</value>
     <comment>en: Would wake the display (returned: {0})
 [draft]</comment>
   </data>

@@ -8,10 +8,12 @@ using BLEUnlock.Windows.CredentialProvider.Protocol;
 namespace BLEUnlock.Windows.CredentialProvider;
 
 /// <summary>
-/// The provider LogonUI creates. It takes part only in unlocking a locked session, with exactly one user:
+/// The provider LogonUI creates. It takes part only in unlocking a locked session, for the user signed in to it. Windows
+/// reports that as an unlock or, since Windows 10, as a logon; a logon counts only while someone is signed in to the
+/// session, so the sign-in after a restart is left alone.
 /// <list type="number">
 /// <item>once advised, it opens the unlock pipe for that user (<see cref="UnlockPipeServer"/>);</item>
-/// <item>an accepted request keeps the password for <see cref="RequestLifetime"/> and tells LogonUI that
+/// <item>an accepted request keeps the password for a moment (<see cref="PendingPassword"/>) and tells LogonUI that
 /// the credentials changed (if LogonUI can't be told, the request is withdrawn and not accepted);</item>
 /// <item>LogonUI then sees one credential with automatic sign-in (the "invisible" tile, shown only for that
 /// moment), whose serialization is the packed unlock logon; the password is used once.</item>
@@ -21,9 +23,6 @@ namespace BLEUnlock.Windows.CredentialProvider;
 [GeneratedComClass]
 internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialProvider, ICredentialProviderSetUserArray
 {
-    /// <summary>How long an accepted request waits for LogonUI to take it.</summary>
-    public static readonly TimeSpan RequestLifetime = TimeSpan.FromSeconds(15);
-
     /// <summary>The tile's only field: a label.</summary>
     internal const string Label = "BLE Unlock Win";
 
@@ -31,43 +30,62 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     private const uint NoDefault = uint.MaxValue;
 
     private readonly Lock _gate = new();
-    private readonly Func<TimeSpan> _clock;
     private readonly Func<uint> _authenticationPackage;
     private readonly string _computerName;
+    private readonly Func<SecurityIdentifier?> _findSignedInUser;
     private readonly Func<SecurityIdentifier, IDisposable?> _startServer;
-    private readonly Func<TimeSpan, Action, IDisposable?> _schedule;
+    private readonly PendingPassword _pending;
 
     private ICredentialProviderEvents? _events;
     private nuint _adviseContext;
-    private LockedUser? _user;
+    private IReadOnlyList<LockedUser?> _listed = []; // the lock screen's users; null for one that couldn't be read
+    private SecurityIdentifier? _signedIn; // the session's user; null if nobody is signed in, or it couldn't be found out
     private IDisposable? _server;
-    private char[]? _password;
-    private TimeSpan _requestedAt;
-    private IDisposable? _expiry;
     private bool _signInFailed;
     private BleUnlockCredential? _credential;
 
     /// <summary>For LogonUI (through the class factory).</summary>
     public BleUnlockCredentialProvider()
-        : this(() => Stopwatch.GetElapsedTime(0), LsaAuthentication.NegotiatePackage, Environment.MachineName, startServer: null,
-            schedule: (delay, action) => new Timer(_ => action(), null, delay, Timeout.InfiniteTimeSpan))
+        : this(() => Stopwatch.GetElapsedTime(0), LsaAuthentication.NegotiatePackage, Environment.MachineName, SignedInUser.OfThisSession,
+            startServer: null, schedule: (delay, action) => new Timer(_ => action(), null, delay, Timeout.InfiniteTimeSpan))
     {
         _startServer = StartServerFor;
     }
 
+    /// <param name="signedInUser">The user signed in to this session, or null for nobody.</param>
     /// <param name="startServer">Opens the unlock pipe for the user; null if it couldn't.</param>
     /// <param name="schedule">Runs an action once after a delay (a timer); wipes a request nobody took.</param>
     internal BleUnlockCredentialProvider(Func<TimeSpan> clock, Func<uint> authenticationPackage, string computerName,
-        Func<SecurityIdentifier, IDisposable?>? startServer, Func<TimeSpan, Action, IDisposable?>? schedule = null)
+        Func<SecurityIdentifier?> signedInUser, Func<SecurityIdentifier, IDisposable?>? startServer,
+        Func<TimeSpan, Action, IDisposable?>? schedule = null)
     {
-        _clock = clock;
         _authenticationPackage = authenticationPackage;
         _computerName = computerName;
+        _findSignedInUser = signedInUser;
         _startServer = startServer ?? (_ => null);
-        _schedule = schedule ?? ((_, _) => null);
+        _pending = new PendingPassword(clock, schedule ?? ((_, _) => null), OnRequestExpired);
     }
 
+    /// <summary>How long LogonUI's thread waits for Windows to answer a lookup; without an answer, nothing is unlocked.</summary>
+    internal TimeSpan AnswerLimit { get; init; } = TimeSpan.FromSeconds(2);
+
     internal CredentialProviderUsageScenario Scenario { get; private set; }
+
+    /// <summary>The logon message to pack: the one that goes with what Windows reports.</summary>
+    internal KerbLogonType LogonType => Scenario == CredentialProviderUsageScenario.UnlockWorkstation
+        ? KerbLogonType.WorkstationUnlock
+        : KerbLogonType.InteractiveLogon;
+
+    /// <summary>The user to unlock for, or null while there is nothing to unlock. Call with the lock held.</summary>
+    private LockedUser? UserToUnlock => Scenario switch
+    {
+        // Only the user who is signed in: anyone else listed would be signing in, not unlocking.
+        CredentialProviderUsageScenario.UnlockWorkstation or CredentialProviderUsageScenario.Logon when _signedIn is not null =>
+            _listed.FirstOrDefault(user => user?.Sid == _signedIn.Value),
+        // An unlock is always the signed-in user's, so the only one listed is that user.
+        CredentialProviderUsageScenario.UnlockWorkstation when _listed.Count == 1 => _listed[0],
+        _ => null,
+    };
 
     // ----- Requests from the tray app (pipe thread) -----
 
@@ -76,10 +94,10 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     {
         ICredentialProviderEvents? events;
         nuint context;
-        char[] request;
+        int request;
         lock (_gate)
         {
-            if (Scenario != CredentialProviderUsageScenario.UnlockWorkstation || _events is null || _user is null)
+            if (_events is null || UserToUnlock is null)
             {
                 Array.Clear(password);
                 return UnlockReply.NotLocked;
@@ -90,12 +108,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
                 Array.Clear(password);
                 return UnlockReply.PasswordRejected;
             }
-            ClearPassword();
-            _password = (char[])password.Clone();
-            Array.Clear(password);
-            _requestedAt = _clock();
-            request = _password;
-            _expiry = _schedule(RequestLifetime, () => Expire(request));
+            request = _pending.Hold(password);
             events = _events;
             context = _adviseContext;
         }
@@ -106,11 +119,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
 
         // LogonUI wasn't told, so it won't ask for the credential: withdraw this request (unless LogonUI took it
         // anyway, or a newer one replaced it) and tell the app it wasn't accepted.
-        lock (_gate)
-        {
-            if (ReferenceEquals(_password, request))
-                ClearPassword();
-        }
+        _pending.Withdraw(request);
         return UnlockReply.NotLocked;
     }
 
@@ -127,29 +136,18 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     }
 
     /// <summary>Hand the pending password to the credential, once; null if there is none or it expired.</summary>
-    internal char[]? TakePassword()
-    {
-        lock (_gate)
-        {
-            if (!HasPendingRequest())
-                return null;
-            var password = _password;
-            _password = null;
-            StopExpiry();
-            return password;
-        }
-    }
+    internal char[]? TakePassword() => _pending.Take();
 
     internal LockedUser? User
     {
         get
         {
             lock (_gate)
-                return _user;
+                return UserToUnlock;
         }
     }
 
-    internal uint AuthenticationPackage() => _authenticationPackage();
+    internal uint AuthenticationPackage() => TimeLimit.Ask(_authenticationPackage, AnswerLimit);
 
     /// <summary>The sign-in failed: drop the credential so the tile goes away, and refuse further requests
     /// for the rest of this lock (the tray app then asks the user to set the password again).</summary>
@@ -160,7 +158,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         lock (_gate)
         {
             _signInFailed = true;
-            ClearPassword();
+            _pending.Clear();
             _credential = null;
             events = _events;
             context = _adviseContext;
@@ -168,40 +166,13 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         events?.CredentialsChanged(context);
     }
 
-    private bool HasPendingRequest()
-    {
-        if (_password is null)
-            return false;
-        if (_clock() - _requestedAt <= RequestLifetime)
-            return true;
-        ClearPassword();
-        return false;
-    }
-
-    private void ClearPassword()
-    {
-        if (_password is not null)
-            Array.Clear(_password);
-        _password = null;
-        StopExpiry();
-    }
-
-    private void StopExpiry()
-    {
-        _expiry?.Dispose();
-        _expiry = null;
-    }
-
-    /// <summary>The timer for <paramref name="request"/> ran out: wipe it now rather than whenever LogonUI next asks.</summary>
-    private void Expire(char[] request)
+    /// <summary>LogonUI never took the password, now wiped: tell it that the credential is gone (timer thread).</summary>
+    private void OnRequestExpired()
     {
         ICredentialProviderEvents? events;
         nuint context;
         lock (_gate)
         {
-            if (!ReferenceEquals(_password, request))
-                return; // taken, replaced or cleared already
-            ClearPassword();
             events = _events;
             context = _adviseContext;
         }
@@ -217,8 +188,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
 
     private void StartServerIfReady()
     {
-        if (_server is not null || _events is null || _user is not { } user
-            || Scenario != CredentialProviderUsageScenario.UnlockWorkstation)
+        if (_server is not null || _events is null || UserToUnlock is not { } user)
             return;
         _server = _startServer(new SecurityIdentifier(user.Sid));
     }
@@ -236,10 +206,30 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
 
     public int SetUsageScenario(CredentialProviderUsageScenario scenario, uint flags)
     {
-        // Only the lock screen of a signed-in user; E_NOTIMPL leaves every other scenario to other providers.
+        // Only the lock screen of a signed-in user; E_NOTIMPL leaves everything else to other providers.
+        var signedIn = scenario is CredentialProviderUsageScenario.UnlockWorkstation or CredentialProviderUsageScenario.Logon
+            ? FindSignedInUser()
+            : null;
         lock (_gate)
+        {
             Scenario = scenario;
-        return scenario == CredentialProviderUsageScenario.UnlockWorkstation ? HResults.S_OK : HResults.E_NOTIMPL;
+            _signedIn = signedIn;
+        }
+        return scenario == CredentialProviderUsageScenario.UnlockWorkstation || signedIn is not null
+            ? HResults.S_OK
+            : HResults.E_NOTIMPL;
+    }
+
+    private SecurityIdentifier? FindSignedInUser()
+    {
+        try
+        {
+            return TimeLimit.Ask(_findSignedInUser, AnswerLimit);
+        }
+        catch
+        {
+            return null; // fail closed: without knowing whose session it is, a logon may be a sign-in
+        }
     }
 
     public int SetSerialization(CredentialProviderCredentialSerialization* serialization) => HResults.E_NOTIMPL;
@@ -269,7 +259,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         {
             _events = null;
             _adviseContext = 0;
-            ClearPassword();
+            _pending.Clear();
             _credential = null;
             server = _server;
             _server = null;
@@ -316,15 +306,12 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
 
     public int GetCredentialCount(out uint count, out uint defaultIndex, out int autoLogonWithDefault)
     {
-        lock (_gate)
+        if (_pending.IsWaiting())
         {
-            if (HasPendingRequest())
-            {
-                count = 1;
-                defaultIndex = 0;
-                autoLogonWithDefault = 1; // sign in at once, without the user touching the tile
-                return HResults.S_OK;
-            }
+            count = 1;
+            defaultIndex = 0;
+            autoLogonWithDefault = 1; // sign in at once, without the user touching the tile
+            return HResults.S_OK;
         }
         count = 0;
         defaultIndex = NoDefault;
@@ -336,7 +323,7 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     {
         lock (_gate)
         {
-            if (index == 0 && HasPendingRequest() && _user is not null)
+            if (index == 0 && _pending.IsWaiting() && UserToUnlock is not null)
             {
                 credential = _credential ??= new BleUnlockCredential(this);
                 return HResults.S_OK;
@@ -352,10 +339,10 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
     {
         try
         {
-            var user = OnlyUser(users);
+            var listed = ReadUsers(users);
             lock (_gate)
             {
-                _user = user;
+                _listed = listed;
                 StartServerIfReady();
             }
             return HResults.S_OK;
@@ -366,20 +353,28 @@ internal sealed unsafe partial class BleUnlockCredentialProvider : ICredentialPr
         }
     }
 
-    /// <summary>The locked session's user, if the array holds exactly one; otherwise none (fail closed).</summary>
-    private LockedUser? OnlyUser(ICredentialProviderUserArray users)
+    /// <summary>Everyone the lock screen lists, with null for a user who can't be read: one still counts as listed.</summary>
+    private LockedUser?[] ReadUsers(ICredentialProviderUserArray users)
     {
-        if (users.GetCount(out var count) != HResults.S_OK || count != 1
-            || users.GetAt(0, out var user) != HResults.S_OK || user is null)
+        if (users.GetCount(out var count) != HResults.S_OK)
+            return [];
+        var listed = new LockedUser?[count];
+        for (var i = 0u; i < count; i++)
+            listed[i] = ReadUser(users, i);
+        return listed;
+    }
+
+    private LockedUser? ReadUser(ICredentialProviderUserArray users, uint index)
+    {
+        if (users.GetAt(index, out var user) != HResults.S_OK || user is null)
             return null;
 
         var sid = TakeString(user.GetSid(out var sidPointer), sidPointer);
         var key = PropertyKey.QualifiedUserName;
         var qualified = TakeString(user.GetStringValue(&key, out var namePointer), namePointer);
-        if (string.IsNullOrEmpty(sid) || string.IsNullOrEmpty(qualified))
-            return null;
-
-        return LockedUser.FromQualifiedName(sid, qualified, _computerName);
+        return string.IsNullOrEmpty(sid) || string.IsNullOrEmpty(qualified)
+            ? null
+            : LockedUser.FromQualifiedName(sid, qualified, _computerName);
     }
 
     private static string? TakeString(int hr, nint pointer)

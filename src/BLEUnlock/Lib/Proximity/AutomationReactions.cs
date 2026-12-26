@@ -15,8 +15,15 @@ public interface IAutomationReaction
     /// <summary>Stable close evidence arrived after an automatic lock or screen blank.</summary>
     void UserReturned(PresenceUpdate update) { }
 
-    /// <summary>Lock Screen Now locked the PC.</summary>
-    void ManuallyLocked() { }
+    /// <summary>Lock Screen Now locked the PC, or started the screensaver.</summary>
+    void ManuallyLocked(LockOutcome outcome) { }
+
+    /// <summary>
+    /// Windows locked the session, for whatever reason; after <see cref="AutomaticallyLocked"/> or
+    /// <see cref="ManuallyLocked"/>, or before it if Windows was quicker (<paramref name="kind"/> is then
+    /// <see cref="LockKind.Other"/>).
+    /// </summary>
+    void SessionLocked(LockKind kind) { }
 
     /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="Intruded"/>.</summary>
     void SessionUnlocked() { }
@@ -69,7 +76,9 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void UserReturned(PresenceUpdate update) => Tell(part => part.UserReturned(update));
 
-    public void ManuallyLocked() => Tell(part => part.ManuallyLocked());
+    public void ManuallyLocked(LockOutcome outcome) => Tell(part => part.ManuallyLocked(outcome));
+
+    public void SessionLocked(LockKind kind) => Tell(part => part.SessionLocked(kind));
 
     public void SessionUnlocked() => Tell(part => part.SessionUnlocked());
 

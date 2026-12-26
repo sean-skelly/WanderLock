@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Bildschirmschoner gestartet</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Bildschirm ausgeschaltet</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>Würde den PC sperren</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Würde den Bildschirmschoner starten</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -99,12 +109,12 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_error_in_use" xml:space="preserve">
-    <value>Bluetooth ist ausgelastet</value>
+    <value>Bluetooth wird gerade verwendet</value>
     <comment>en: Bluetooth is busy
 [draft]</comment>
   </data>
   <data name="bluetooth_error_not_supported" xml:space="preserve">
-    <value>Das Bluetooth dieses PCs unterstützt kein Bluetooth LE</value>
+    <value>Der Bluetooth-Adapter dieses PCs unterstützt kein Bluetooth LE</value>
     <comment>en: This PC's Bluetooth doesn't support Bluetooth LE
 [draft]</comment>
   </data>
@@ -119,8 +129,9 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_power_warn" xml:space="preserve">
-    <value>Bluetooth ist ausgeschalten. Muss eingeschalten sein, damit BLE Unlock Win funktioniert.</value>
-    <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
+    <value>Bluetooth ist ausgeschaltet. Es muss eingeschaltet sein, damit BLE Unlock Win funktioniert.</value>
+    <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.
+[draft]</comment>
   </data>
   <data name="bluetooth_unavailable" xml:space="preserve">
     <value>Bluetooth nicht verfügbar: {0}</value>
@@ -128,8 +139,9 @@
 [draft]</comment>
   </data>
   <data name="cancel" xml:space="preserve">
-    <value>Abbruch</value>
-    <comment>en: Cancel</comment>
+    <value>Abbrechen</value>
+    <comment>en: Cancel
+[draft]</comment>
   </data>
   <data name="changing_address" xml:space="preserve">
     <value>wechselnde Adresse</value>
@@ -219,8 +231,9 @@
 [draft]</comment>
   </data>
   <data name="disabled" xml:space="preserve">
-    <value>Ausgeschalten</value>
-    <comment>en: Disable</comment>
+    <value>Deaktiviert</value>
+    <comment>en: Disable
+[draft]</comment>
   </data>
   <data name="display_last_turned_off" xml:space="preserve">
     <value>Bildschirm zuletzt ausgeschaltet</value>
@@ -257,14 +270,20 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Testlauf: Der Bildschirmschoner wäre gestartet worden.</value>
+    <comment>en: Dry run: the screensaver would have been started.
+[draft]</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>Testlauf</value>
     <comment>en: dry run
 [draft]</comment>
   </data>
   <data name="enter_password" xml:space="preserve">
-    <value>Passwort eingeben, um den Sperrschirm zu entsperren.</value>
-    <comment>en: Enter password to unlock the lock screen.</comment>
+    <value>Kennwort eingeben, um den Sperrbildschirm zu entsperren.</value>
+    <comment>en: Enter password to unlock the lock screen.
+[draft]</comment>
   </data>
   <data name="farther" xml:space="preserve">
     <value>⬇weiter</value>
@@ -302,7 +321,7 @@
     <comment>en: Lock Settings</comment>
   </data>
   <data name="minimum_rssi" xml:space="preserve">
-    <value>Minimaler RSSI</value>
+    <value>Mindest-RSSI</value>
     <comment>en: Minimum RSSI
 [draft]</comment>
   </data>
@@ -365,6 +384,11 @@
     <value>Signal ging verloren</value>
     <comment>en: Signal is lost</comment>
   </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>Der Bildschirmschoner wurde von BLE Unlock Win gestartet.</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update verfügbar</value>
     <comment>en: Update is available.</comment>
@@ -413,26 +437,27 @@
     <comment>en: Pair to stabilize random address tracking →</comment>
   </data>
   <data name="password_empty" xml:space="preserve">
-    <value>Geben Sie ein Passwort ein.</value>
+    <value>Geben Sie ein Kennwort ein.</value>
     <comment>en: Enter a password.
 [draft]</comment>
   </data>
   <data name="password_info" xml:space="preserve">
-    <value>Verwenden Sie das Passwort Ihres Windows-Kontos, nicht Ihre PIN. Es wird für Ihr Windows-Konto verschlüsselt gespeichert.</value>
+    <value>Verwenden Sie das Kennwort Ihres Windows-Kontos, nicht Ihre PIN. Es wird für Ihr Windows-Konto verschlüsselt gespeichert.</value>
     <comment>en: Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.
 [draft]</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
-    <value>Kein Passwort gesetzt.</value>
-    <comment>en: Password is not set.</comment>
+    <value>Kein Kennwort festgelegt.</value>
+    <comment>en: Password is not set.
+[draft]</comment>
   </data>
   <data name="password_rejected" xml:space="preserve">
-    <value>Das gespeicherte Passwort hat nicht funktioniert. Wenn sich Ihr Windows-Passwort geändert hat, verwenden Sie „Passwort setzen…“.</value>
+    <value>Das gespeicherte Kennwort hat nicht funktioniert. Wenn sich Ihr Windows-Kennwort geändert hat, verwenden Sie „Kennwort festlegen…“.</value>
     <comment>en: The stored password didn't work. If your Windows password changed, use Set Password…
 [draft]</comment>
   </data>
   <data name="password_save_failed" xml:space="preserve">
-    <value>Das Passwort konnte nicht gespeichert werden: {0}</value>
+    <value>Das Kennwort konnte nicht gespeichert werden: {0}</value>
     <comment>en: The password could not be saved: {0}
 [draft]</comment>
   </data>
@@ -442,7 +467,7 @@
 [draft]</comment>
   </data>
   <data name="presence_away" xml:space="preserve">
-    <value>Entfernt</value>
+    <value>Abwesend</value>
     <comment>en: Away
 [draft]</comment>
   </data>
@@ -515,16 +540,24 @@
 [draft]</comment>
   </data>
   <data name="scanning" xml:space="preserve">
-    <value>Scanning</value>
-    <comment>en: Scanning…</comment>
+    <value>Suche läuft…</value>
+    <comment>en: Scanning…
+[draft]</comment>
+  </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Bildschirmschoner zuletzt gestartet</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
   </data>
   <data name="seconds" xml:space="preserve">
-    <value>seconds</value>
-    <comment>en: seconds</comment>
+    <value>Sekunden</value>
+    <comment>en: seconds
+[draft]</comment>
   </data>
   <data name="set_password" xml:space="preserve">
-    <value>Passwort setzen…</value>
-    <comment>en: Set Password…</comment>
+    <value>Kennwort festlegen…</value>
+    <comment>en: Set Password…
+[draft]</comment>
   </data>
   <data name="sleep_display" xml:space="preserve">
     <value>Bildschirm beim Sperren ausschalten</value>
@@ -554,12 +587,12 @@
 [draft]</comment>
   </data>
   <data name="unlock_support_not_found" xml:space="preserve">
-    <value>Das Anmelde-Plug-in wurde unter {0} nicht gefunden.</value>
+    <value>Das Anmelde-Plug-In wurde unter {0} nicht gefunden.</value>
     <comment>en: The sign-in plug-in wasn't found at {0}.
 [draft]</comment>
   </data>
   <data name="unlock_support_not_included" xml:space="preserve">
-    <value>Dieser Build enthält das Anmelde-Plug-in nicht.</value>
+    <value>Dieser Build enthält das Anmelde-Plug-In nicht.</value>
     <comment>en: This build doesn't include the sign-in plug-in.
 [draft]</comment>
   </data>
@@ -571,6 +604,16 @@
   <data name="unlock_support_removed" xml:space="preserve">
     <value>Die Entsperrunterstützung wurde entfernt.</value>
     <comment>en: Unlock support was removed.
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Mit anhand des Namens erkannten Geräten entsperren</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Jeder kann einem Gerät denselben Namen geben. Wenn diese Option deaktiviert ist, kann ein anhand des Namens erkanntes Gerät den PC nur sperren.</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">

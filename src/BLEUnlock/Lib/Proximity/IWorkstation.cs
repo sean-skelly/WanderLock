@@ -46,21 +46,28 @@ public interface IDisplayEvents
 }
 
 /// <summary>
-/// The sign-in plug-in (credential provider) as the app sees it: asks it to sign the locked session in.
+/// Asks the sign-in plug-in (credential provider) to sign the locked session in. Whether it is installed at all is
+/// <see cref="IUnlockSupport"/>.
 /// </summary>
 public interface IUnlockRequester
 {
-    /// <summary>Whether the plug-in is installed, so a request could work.</summary>
-    bool IsAvailable { get; }
+    /// <summary>Hand the password to the plug-in.</summary>
+    UnlockRequestResult RequestUnlock(string password);
+}
+
+/// <summary>
+/// The sign-in plug-in's installation: what the tray menu offers to install, update or remove, and what an unlock needs.
+/// </summary>
+public interface IUnlockSupport
+{
+    /// <summary>Whether the plug-in is installed, so an unlock request could work.</summary>
+    bool IsInstalled { get; }
 
     /// <summary>
     /// Installed, but not the plug-in this app carries (the app was updated and the plug-in wasn't): installing it
     /// again updates it.
     /// </summary>
     bool NeedsUpdate { get; }
-
-    /// <summary>Hand the password to the plug-in.</summary>
-    UnlockRequestResult RequestUnlock(string password);
 }
 
 /// <summary>What became of an unlock request.</summary>
@@ -84,10 +91,14 @@ public interface IWorkstation
     bool IsLocked { get; }
 
     /// <summary>Lock the workstation (Windows+L).</summary>
-    void Lock();
+    /// <returns>False if Windows refused: the session is not locked.</returns>
+    bool Lock();
 
-    /// <summary>Start the screensaver (locks only if Windows shows the sign-in screen on resume).</summary>
-    void StartScreensaver();
+    /// <summary>
+    /// Start the screensaver. Windows locks the session with it only if it is set to show the sign-in screen on resume.
+    /// </summary>
+    /// <returns>False if there is no screensaver to start.</returns>
+    bool StartScreensaver();
 
     /// <summary>Turn the display off without locking.</summary>
     void TurnOffDisplay();
@@ -103,27 +114,47 @@ public interface IWorkstation
 }
 
 /// <summary>
+/// What locking the PC came to, as opposed to what the settings asked for. Lock news carries it, so nothing reacts to a
+/// lock that did not happen.
+/// </summary>
+public enum LockOutcome
+{
+    /// <summary>Nothing happened: Windows refused the lock.</summary>
+    None = 0,
+    /// <summary>The session is locked.</summary>
+    SessionLocked,
+    /// <summary>
+    /// The screensaver runs. Windows may lock the session with it, at once or some seconds later, or not at all;
+    /// <see cref="ISessionEvents"/> tells.
+    /// </summary>
+    ScreensaverStarted,
+    /// <summary>Only the display was turned off.</summary>
+    DisplayOff,
+}
+
+/// <summary>
 /// How the PC is locked, for automatic locks and Lock Screen Now alike (macOS <c>lockOrSaveScreen</c>).
 /// </summary>
 public static class LockScreen
 {
     /// <summary>
-    /// Start the screensaver instead of locking, or lock and then, optionally, turn the screen off.
+    /// Start the screensaver instead of locking, or lock and then, optionally, turn the screen off. Without a screensaver
+    /// to start it locks too: the PC must not stay open.
     /// </summary>
-    public static void LockAsConfigured(this IWorkstation workstation, Settings settings)
+    /// <returns>What came of it; <see cref="LockOutcome.None"/> if it did not work.</returns>
+    public static LockOutcome LockAsConfigured(this IWorkstation workstation, Settings settings)
     {
         ArgumentNullException.ThrowIfNull(workstation);
         ArgumentNullException.ThrowIfNull(settings);
 
-        if (settings.UseScreensaverToLock)
-        {
-            workstation.StartScreensaver();
-            return;
-        }
+        if (settings.UseScreensaverToLock && workstation.StartScreensaver())
+            return LockOutcome.ScreensaverStarted;
 
-        workstation.Lock();
+        if (!workstation.Lock())
+            return LockOutcome.None; // and leave the screen on: turned off, the PC would look locked
         if (settings.TurnOffScreenOnLock)
             workstation.TurnOffDisplay();
+        return LockOutcome.SessionLocked;
     }
 }
 
@@ -138,15 +169,16 @@ public sealed class ManualLock(IWorkstation workstation, Func<Settings> settings
 {
     private readonly IWorkstation _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
     private readonly Func<Settings> _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-    private readonly SingleListener<Action> _listener = new();
+    private readonly SingleListener<Action<LockOutcome>> _listener = new();
 
-    /// <summary>Report each <see cref="LockNow"/> until the returned handle is disposed.</summary>
+    /// <summary>Report each <see cref="LockNow"/> that worked, and what it came to, until the returned handle is disposed.</summary>
     /// <exception cref="InvalidOperationException">Someone already listens.</exception>
-    public IDisposable Listen(Action locked) => _listener.Listen(locked);
+    public IDisposable Listen(Action<LockOutcome> locked) => _listener.Listen(locked);
 
     public void LockNow()
     {
-        _workstation.LockAsConfigured(_settings());
-        _listener.Current?.Invoke();
+        var outcome = _workstation.LockAsConfigured(_settings());
+        if (outcome != LockOutcome.None)
+            _listener.Current?.Invoke(outcome);
     }
 }

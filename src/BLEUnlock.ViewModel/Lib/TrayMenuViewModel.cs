@@ -1,21 +1,6 @@
 namespace BLEUnlock.ViewModel;
 
 /// <summary>
-/// What the tray icon shows.
-/// </summary>
-public enum TrayIconState
-{
-    /// <summary>No device monitored.</summary>
-    Idle,
-    /// <summary>Monitoring, and the user counts as present.</summary>
-    Present,
-    /// <summary>Monitoring, and the user counts as away (locked, or would lock in a dry run).</summary>
-    Away,
-    /// <summary>Monitoring is suspended: system asleep or Bluetooth unavailable.</summary>
-    Paused,
-}
-
-/// <summary>
 /// Actions only the app shell can perform for the tray menu.
 /// </summary>
 public interface ITrayHost
@@ -76,16 +61,13 @@ public sealed class TrayMenuItem(string text, Action? invoke = null, bool isEnab
 }
 
 /// <summary>
-/// The tray icon's state, tooltip and menu, modelled on the macOS menu bar menu (AppDelegate.constructMenu).
+/// The tray icon's menu and status, modelled on the macOS menu bar menu (AppDelegate.constructMenu).
 /// Framework-neutral: the WinForms view rebuilds its menu from <see cref="BuildMenu"/> each time it opens.
 /// </summary>
 public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, ISettingsService settings, ProximityMonitor monitor,
     AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host, IStrings strings, UpdateChecker updates,
-    IUnlockRequester unlock)
+    IUnlockSupport unlockSupport)
 {
-    /// <summary>Windows limits a tray tooltip to 127 characters.</summary>
-    public const int MaxToolTipLength = 127;
-
     private static readonly int[] RssiLevels = [.. Enumerable.Range(0, 14).Select(i => -30 - 5 * i)];
     private static readonly int[] DelaySeconds = [2, 5, 15, 30, 60, 120, 300];
     private static readonly int[] TimeoutSeconds = [30, 60, 120, 300, 600];
@@ -94,66 +76,17 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
     private readonly IBleService _ble = ble ?? throw new ArgumentNullException(nameof(ble));
     private readonly DeviceViewModel _devices = devices ?? throw new ArgumentNullException(nameof(devices));
     private readonly ISettingsService _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-    private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly AutomationViewModel _automation = automation ?? throw new ArgumentNullException(nameof(automation));
     private readonly ILaunchAtLogin _launchAtLogin = launchAtLogin ?? throw new ArgumentNullException(nameof(launchAtLogin));
     private readonly ITrayHost _host = host ?? throw new ArgumentNullException(nameof(host));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
     private readonly DeviceMenu _deviceMenu = new(ble, settings, strings);
     private readonly UpdateChecker _updates = updates ?? throw new ArgumentNullException(nameof(updates));
-    private readonly IUnlockRequester _unlock = unlock ?? throw new ArgumentNullException(nameof(unlock));
+    private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
     private string? _saveError; // null: nothing to show
 
-    /// <summary>
-    /// The first menu line (macOS monitor status item): monitored device(s), signal and presence.
-    /// </summary>
-    public string StatusText
-    {
-        get
-        {
-            if (!_ble.IsBluetoothAvailable)
-                return _strings.DescribeBluetoothError(_ble.LastBluetoothError);
-
-            var monitored = _ble.GetMonitoredUuids();
-            if (monitored.Count == 0)
-                return _strings[Text.DeviceNotSet];
-
-            var nearby = _ble.GetNearbyDevices().ToDictionary(d => d.Uuid);
-            var presence = PresenceSuffix();
-
-            if (monitored.Count == 1)
-            {
-                var id = monitored.Single();
-                return nearby.TryGetValue(id, out var device)
-                    ? _strings.Format(Text.MonitorStatusDeviceDetected, _deviceMenu.NameOf(id), device.Rssi, presence)
-                    : _strings.Format(Text.MonitorStatusDeviceNotDetected, _deviceMenu.NameOf(id), _strings[Text.NotDetected]) + presence;
-            }
-
-            var detected = monitored.Where(nearby.ContainsKey).Select(id => nearby[id].Rssi).ToList();
-            return detected.Count == 0
-                ? _strings.Format(Text.MonitorStatusNotDetected, 0, monitored.Count) + presence
-                : _strings.Format(Text.MonitorStatusStrongestDetected, detected.Count, monitored.Count, detected.Max()) + presence;
-        }
-    }
-
-    public string ToolTip
-    {
-        get
-        {
-            var text = $"BLE Unlock Win\n{StatusText}";
-            return text.Length <= MaxToolTipLength ? text : text[..(MaxToolTipLength - 1)] + "…";
-        }
-    }
-
-    public TrayIconState IconState =>
-        !_ble.IsBluetoothAvailable || _monitor.IsSuspended ? TrayIconState.Paused
-        : _ble.GetMonitoredUuids().Count == 0 ? TrayIconState.Idle
-        : _monitor.ShouldLock ? TrayIconState.Away
-        : NotSeenSinceWake ? TrayIconState.Paused
-        : TrayIconState.Present;
-
-    /// <summary>After a wake, nothing yet counts as close and a device hasn't been seen: its presence is unknown.</summary>
-    private bool NotSeenSinceWake => !_monitor.Presence && _monitor.HasUnseenDevices;
+    /// <summary>The first menu line, and the icon's state and tooltip.</summary>
+    public TrayStatus Status { get; } = new(ble, monitor, strings);
 
     /// <summary>
     /// Build the menu from the current state. Call each time the menu opens.
@@ -161,7 +94,7 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
     public IReadOnlyList<TrayMenuItem> BuildMenu()
     {
         var settings = _settings.Settings;
-        var items = new List<TrayMenuItem> { TrayMenuItem.Label(StatusText, key: "status") };
+        var items = new List<TrayMenuItem> { TrayMenuItem.Label(Status.Line, key: "status") };
 
         if (_automation.IsDryRun)
             items.Add(TrayMenuItem.Label(_strings[Text.DryRunLabel]));
@@ -233,10 +166,10 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
             ]));
         // About the app itself rather than locking: installing the plug-in, starting with Windows, About.
         items.Add(TrayMenuItem.Separator("separator-2"));
-        if (_unlock.IsAvailable)
+        if (_unlockSupport.IsInstalled)
         {
             // Installed by an older copy of the app: installing again puts this copy's plug-in in its place.
-            if (_unlock.NeedsUpdate)
+            if (_unlockSupport.NeedsUpdate)
                 items.Add(new TrayMenuItem(_strings[Text.UpdateUnlockSupport], _host.InstallUnlockSupport));
             items.Add(new TrayMenuItem(_strings[Text.RemoveUnlockSupport], _host.RemoveUnlockSupport));
         }
@@ -307,6 +240,11 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
             isEnabled: level >= settings.LockRssiThreshold,
             isChecked: settings.UnlockEnabled && settings.UnlockRssiThreshold == level)));
         items.Add(TrayMenuItem.Label(_strings[Text.Farther]));
+        items.Add(TrayMenuItem.Separator("separator-name-devices"));
+        // A name can be copied, so a device followed by name only locks unless the user allows it (PLAN §6 decision 16).
+        items.Add(new TrayMenuItem(_strings[Text.UnlockWithNameDevices],
+            () => Change(x => x.UnlockWithDevicesFollowedByName = !x.UnlockWithDevicesFollowedByName),
+            isChecked: settings.UnlockWithDevicesFollowedByName, toolTip: _strings[Text.UnlockWithNameDevicesHelp]));
         return items;
     }
 
@@ -352,14 +290,6 @@ public sealed class TrayMenuViewModel(IBleService ble, DeviceViewModel devices, 
         _    => $"{seconds / 60} {_strings[Text.Minutes]}",
     };
 #pragma warning restore IDE0055
-
-    private string PresenceSuffix() =>
-        _monitor.MonitoredDevices.Count == 0 ? ""
-        : _monitor.IsSuspended ? " · " + _strings[Text.PresencePaused]
-        : _monitor.ShouldLock ? " · " + _strings[Text.PresenceAway]
-        : _monitor.Presence ? " · " + _strings[Text.PresencePresent]
-        : NotSeenSinceWake ? " · " + _strings[Text.PresenceNotSeenSinceWake]
-        : " · " + _strings[Text.PresenceNotAll];
 
     private void SetMonitoring(Guid id, bool monitor) =>
         _saveError = _devices.SetMonitoring(id, monitor, out var error) ? null : error;

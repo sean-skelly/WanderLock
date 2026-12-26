@@ -55,12 +55,14 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
             return;
         var title = locked.Reason == ProximityLockReason.Away ? _strings[Text.NotificationDeviceAway] : _strings[Text.NotificationLostSignal];
 #pragma warning disable IDE0055 // aligned by hand
-        var text = (locked.IsSimulated, locked.LockedSession) switch
+        var text = (locked.IsSimulated, locked.Outcome) switch
         {
-            (true,  true)  => _strings[Text.DryRunLocked],
-            (true,  false) => _strings[Text.DryRunDisplayOff],
-            (false, true)  => _strings[Text.NotificationLocked],
-            (false, false) => _strings[Text.NotificationDisplayOff],
+            (true,  LockOutcome.DisplayOff)         => _strings[Text.DryRunDisplayOff],
+            (true,  LockOutcome.ScreensaverStarted) => _strings[Text.DryRunScreensaver],
+            (true,  _)                              => _strings[Text.DryRunLocked],
+            (false, LockOutcome.DisplayOff)         => _strings[Text.NotificationDisplayOff],
+            (false, LockOutcome.ScreensaverStarted) => _strings[Text.NotificationScreensaver],
+            (false, _)                              => _strings[Text.NotificationLocked],
         };
 #pragma warning restore IDE0055
         _toasts.Show(LockTag, title, text);

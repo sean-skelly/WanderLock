@@ -210,6 +210,29 @@ public sealed class UnlockPipeServerTests : IDisposable
     }
 
     [Fact]
+    public void AClientThatHangsUpBeforeTheServerFirstWaits_DoesNotStopTheServer()
+    {
+        // .NET never saw this client connect, but Windows fails every wait until its connection is undone.
+        _server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, _ => _reply)
+        {
+            BeforeFirstWait = () =>
+            {
+                using var quitter = Connect();
+                quitter.Write(UnlockProtocol.EncodeUnlock("one"));
+                quitter.Flush();
+            },
+        };
+        _server.Start();
+        Assert.True(SpinWait.SpinUntil(() => _server.InstancesCreated == 1, HangLimit), "the pipe never opened");
+
+        var reply = Deadline.Run(HangLimit, "the request after a client that hung up early",
+            () => Send(_pipeName, UnlockProtocol.EncodeUnlock("two")));
+
+        Assert.Equal((byte)UnlockReply.Accepted, reply);
+        Assert.Equal(1, _server.InstancesCreated); // the same pipe: its name was never free
+    }
+
+    [Fact]
     public async Task Dispose_DoesNotWait_ForARequestStillBeingHandled()
     {
         // LogonUI calls Dispose (through UnAdvise) on its own thread, while the pipe thread may be inside

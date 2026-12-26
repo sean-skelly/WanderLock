@@ -18,7 +18,6 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
 {
     public const string AppId = "BLEUnlockWin";
     public const string AppIdKeyPath = @"Software\Classes\AppUserModelId\" + AppId;
-    private const string DisplayName = "BLE Unlock Win";
     private const string Group = "BLEUnlockWin";
 
     private readonly Action<string, string>? _fallback = fallback;
@@ -65,7 +64,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
         {
             if (_notifier is null)
             {
-                RegisterAppId(AppIdKeyPath, DisplayName, IconPath());
+                RegisterAppId(AppIdKeyPath, AppInfo.Name, IconPath());
                 _notifier = ToastNotificationManager.CreateToastNotifier(AppId);
             }
             var xml = new XmlDocument();

@@ -15,9 +15,11 @@ public static class Text
     public static readonly TextKey AboutOriginal = new("about_original");
     public static readonly TextKey AboutVersion = new("about_version");
     public static readonly TextKey ActionLocked = new("action_locked");
+    public static readonly TextKey ActionStartedScreensaver = new("action_started_screensaver");
     public static readonly TextKey ActionTurnedOffDisplay = new("action_turned_off_display");
     public static readonly TextKey ActionUnlockRequested = new("action_unlock_requested");
     public static readonly TextKey ActionWouldLock = new("action_would_lock");
+    public static readonly TextKey ActionWouldStartScreensaver = new("action_would_start_screensaver");
     public static readonly TextKey ActionWouldTurnOffDisplay = new("action_would_turn_off_display");
     public static readonly TextKey ActionWouldUnlock = new("action_would_unlock");
     public static readonly TextKey AllShort = new("all_short");
@@ -47,6 +49,7 @@ public static class Text
     public static readonly TextKey DryRunDisplayOff = new("dry_run_display_off");
     public static readonly TextKey DryRunLabel = new("dry_run_label");
     public static readonly TextKey DryRunLocked = new("dry_run_locked");
+    public static readonly TextKey DryRunScreensaver = new("dry_run_screensaver");
     public static readonly TextKey DryRunTag = new("dry_run_tag");
     public static readonly TextKey EnterPassword = new("enter_password");
     public static readonly TextKey Farther = new("farther");
@@ -71,6 +74,7 @@ public static class Text
     public static readonly TextKey NotificationDisplayOff = new("notification_display_off");
     public static readonly TextKey NotificationLocked = new("notification_locked");
     public static readonly TextKey NotificationLostSignal = new("notification_lost_signal");
+    public static readonly TextKey NotificationScreensaver = new("notification_screensaver");
     public static readonly TextKey NotificationUpdateAvailable = new("notification_update_available");
     public static readonly TextKey NotifyOnLock = new("notify_on_lock");
     public static readonly TextKey Ok = new("ok");
@@ -111,6 +115,7 @@ public static class Text
     public static readonly TextKey RunningHintTitle = new("running_hint_title");
     public static readonly TextKey SaveFailed = new("save_failed");
     public static readonly TextKey Scanning = new("scanning");
+    public static readonly TextKey ScreensaverLastStarted = new("screensaver_last_started");
     public static readonly TextKey Seconds = new("seconds");
     public static readonly TextKey SetPassword = new("set_password");
     public static readonly TextKey SleepDisplay = new("sleep_display");
@@ -123,6 +128,8 @@ public static class Text
     public static readonly TextKey UnlockSupportInstalled = new("unlock_support_installed");
     public static readonly TextKey UnlockSupportRemoveFailed = new("unlock_support_remove_failed");
     public static readonly TextKey UnlockSupportRemoved = new("unlock_support_removed");
+    public static readonly TextKey UnlockWithNameDevices = new("unlock_with_name_devices");
+    public static readonly TextKey UnlockWithNameDevicesHelp = new("unlock_with_name_devices_help");
     public static readonly TextKey UpdateAvailableMessage = new("update_available_message");
     public static readonly TextKey UpdateAvailableTitle = new("update_available_title");
     public static readonly TextKey UpdateCheckFailed = new("update_check_failed");

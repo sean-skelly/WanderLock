@@ -54,6 +54,14 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
+    public void TheDryRun_LooksForTheScreensaverOfThisPC()
+    {
+        var dryRun = Assert.IsType<DryRunWorkstation>(_services.Workstation); // a real one would start it
+
+        Assert.Equal(WindowsWorkstation.IsScreensaverSet(), dryRun.StartScreensaver());
+    }
+
+    [Fact]
     public void Workstation_IsReal_WithLiveLocking()
     {
         // --live: for a test machine (the VM) only.

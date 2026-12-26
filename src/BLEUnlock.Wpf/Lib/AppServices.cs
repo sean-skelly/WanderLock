@@ -45,14 +45,14 @@ public sealed class AppServices : IDisposable
             // Bluetooth. Real advertisements are posted to this thread; names are read over brief LE connections to
             // follow phones whose address rotates (PLAN §4 Risk 4 step 4).
             Ble = simulateBluetooth
-                ? Own(new BleService())
+                ? Own(new BleService(new SimulatedAdvertisementSource()))
                 : Own(new BleService(Own(new WinRtAdvertisementSource(SynchronizationContext.Current)),
                     nameReader: new WinRtDeviceNameReader()));
 
             // Windows. DRY RUN by default: lock actions are reported, not performed, until real readings have been
             // checked on this PC. --live uses the real workstation (the one Lock Screen Now uses) for a test machine.
             var realWorkstation = Own(new WindowsWorkstation());
-            Workstation = liveLocking ? realWorkstation : new DryRunWorkstation();
+            Workstation = liveLocking ? realWorkstation : new DryRunWorkstation(WindowsWorkstation.IsScreensaverSet);
             var power = Own(new WindowsPowerEvents(SynchronizationContext.Current));
             var session = Own(new WindowsSessionEvents(SynchronizationContext.Current));
             var display = Own(new WindowsDisplayEvents());
@@ -60,10 +60,9 @@ public sealed class AppServices : IDisposable
 
             // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place; the menu offers to
             // update it when it isn't the one this copy of the app carries
-            var installer = UnlockSupportInstaller.ForThisComputer();
+            var installer = UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild);
             var developmentSource = BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null;
-            UnlockRequester = new PipeUnlockRequester(() => installer.IsInstalled,
-                needsUpdate: () => installer.IsOutdated(() => BundledUnlockSupport.OpenCarried(developmentSource)));
+            UnlockSupport = new UnlockSupport(installer, () => BundledUnlockSupport.OpenCarried(developmentSource));
 
             // Toasts, with the tray balloon as the fallback once the tray icon exists
             var toasts = new WindowsToastNotifier(
@@ -99,8 +98,8 @@ public sealed class AppServices : IDisposable
             Engine = Own(new ProximityAutomationEngine(Monitor, new WindowsIdleTimeSource(), Workstation, Settings.Settings,
                 Reactions));
             var manualLock = new ManualLock(realWorkstation, settings);
-            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, manualLock, Workstation, session, display, UnlockRequester,
-                Passwords, MonotonicClock.Now, settings, Reactions));
+            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, manualLock, Workstation, session, display,
+                new PipeUnlockRequester(), UnlockSupport, Passwords, MonotonicClock.Now, settings, Reactions));
 
             // The saved monitored and paired devices go to Bluetooth, and the settings to the engine, now and after
             // each change; then the host connects Bluetooth and sleep and wake to the decision path.
@@ -111,7 +110,7 @@ public sealed class AppServices : IDisposable
             TrayHost = new AppTrayHost(manualLock, Passwords, Strings, urls);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, Settings, Monitor, Automation,
                 new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()), TrayHost, Strings, updates,
-                UnlockRequester);
+                UnlockSupport);
         }
         catch
         {
@@ -131,7 +130,7 @@ public sealed class AppServices : IDisposable
     /// <summary>What automation locks: the dry run unless <c>--live</c>.</summary>
     public IWorkstation Workstation { get; }
 
-    public IUnlockRequester UnlockRequester { get; }
+    public IUnlockSupport UnlockSupport { get; }
 
     public DeviceViewModel Devices { get; }
 

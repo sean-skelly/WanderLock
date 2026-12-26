@@ -35,11 +35,13 @@ public class ProximityAutomationEngineTests
 
     private sealed class FakeWorkstation : IWorkstation
     {
-        public int LockCount, DisplayOffCount, DisplayOnCount;
+        public int LockCount, ScreensaverCount, DisplayOffCount, DisplayOnCount;
+        public bool LockWorks { get; set; } = true;
+        public bool HasScreensaver { get; set; } = true;
         public bool IsSimulated { get; set; }
         public bool IsLocked { get; set; }
-        public void Lock() { LockCount++; IsLocked = true; }
-        public void StartScreensaver() { }
+        public bool Lock() { LockCount++; IsLocked = LockWorks; return LockWorks; }
+        public bool StartScreensaver() { ScreensaverCount++; return HasScreensaver; }
         public void TurnOffDisplay() => DisplayOffCount++;
         public void WakeDisplay() => DisplayOnCount++;
     }
@@ -73,7 +75,7 @@ public class ProximityAutomationEngineTests
         Assert.Equal(ProximityLockReason.Away, lockEvent.Reason);
         Assert.Equal(Phone, lockEvent.Device);
         Assert.Equal(-90, lockEvent.Rssi);
-        Assert.Equal(UnlockStrategy.LockWorkstation, lockEvent.Strategy);
+        Assert.Equal(LockOutcome.SessionLocked, lockEvent.Outcome);
         Assert.False(lockEvent.IsSimulated);
 
         Samples(-90, 11, 20);
@@ -341,6 +343,67 @@ public class ProximityAutomationEngineTests
         Assert.Empty(_returns);
     }
 
+    // ----- What locking came to -----
+
+    [Fact]
+    public void ALockWindowsRefuses_IsNotReported_AndIsTriedAgainUntilItWorks()
+    {
+        _workstation.LockWorks = false;
+        Samples(-90, 0, 10);
+        TickAt(11);
+        TickAt(12);
+        Assert.Equal(3, _workstation.LockCount); // at once, then with each tick
+        Assert.Empty(_locks);
+
+        _workstation.LockWorks = true;
+        TickAt(13);
+        TickAt(14);
+
+        Assert.Equal(4, _workstation.LockCount);
+        var locked = Assert.Single(_locks);
+        Assert.Equal((ProximityLockReason.Away, Phone, -90), (locked.Reason, locked.Device, locked.Rssi)); // as the first try
+    }
+
+    [Fact]
+    public void ALockWindowsRefuses_IsNotTriedAgain_OnceTheDeviceIsBack()
+    {
+        _workstation.LockWorks = false;
+        Samples(-90, 0, 10);
+        Samples(-55, 11, 15);
+        var tries = _workstation.LockCount;
+
+        TickAt(16);
+        TickAt(17);
+
+        Assert.Equal(tries, _workstation.LockCount);
+        Assert.Empty(_returns); // nothing was locked, so there is nothing to return to
+    }
+
+    [Fact]
+    public void AStartedScreensaver_IsReportedAsThat_Once()
+    {
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UseScreensaverToLock = true });
+
+        Samples(-90, 0, 20);
+        TickAt(21);
+
+        Assert.Equal(1, _workstation.ScreensaverCount);
+        Assert.Equal(LockOutcome.ScreensaverStarted, Assert.Single(_locks).Outcome);
+        Samples(-55, 22, 26);
+        Assert.Single(_returns);
+    }
+
+    [Fact]
+    public void WithoutAScreensaverToStart_ALockIsReported()
+    {
+        _workstation.HasScreensaver = false;
+        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UseScreensaverToLock = true });
+
+        Samples(-90, 0, 20);
+
+        Assert.Equal(LockOutcome.SessionLocked, Assert.Single(_locks).Outcome);
+    }
+
     // ----- Unlock strategy -----
 
     [Fact]
@@ -364,12 +427,32 @@ public class ProximityAutomationEngineTests
 
         Assert.Equal(0, _workstation.LockCount);
         Assert.Equal(1, _workstation.DisplayOffCount);
-        Assert.Equal(UnlockStrategy.BlankScreen, Assert.Single(_locks).Strategy);
+        Assert.Equal(LockOutcome.DisplayOff, Assert.Single(_locks).Outcome);
 
         Samples(-55, 11, 14);
 
         Assert.Equal(1, _workstation.DisplayOnCount);
         Assert.Single(_returns);
+    }
+
+    [Fact]
+    public void BlankScreenStrategy_ADeviceFollowedByNameThatOnlyLocks_StillWakesTheDisplayOnReturn()
+    {
+        // Decision 16 keeps such a device from unlocking; turning back on a display the app turned off unlocks nothing.
+        var settings = new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen };
+        settings.Follow("MyPhone", 0x004C);
+        var phone = settings.FollowedDevices[0].Id;
+        _engine.Configure(settings);
+        _monitor.SetMonitoredDevices([phone]);
+
+        for (var t = 0; t <= 14; t++)
+        {
+            At(t);
+            _monitor.OnSample(phone, t <= 10 ? -90 : -55);
+        }
+
+        Assert.Equal(1, _workstation.DisplayOffCount);
+        Assert.Equal(1, _workstation.DisplayOnCount);
     }
 
     [Fact]
@@ -496,7 +579,7 @@ public class ProximityAutomationEngineTests
     {
         var settings = new Settings { DelayToLock = 10_000 };
         var monitor = new ProximityMonitor(() => _now, settings);
-        using var engine = new ProximityAutomationEngine(monitor, _idle, _workstation, settings);
+        using var engine = new ProximityAutomationEngine(monitor, _idle, _workstation, settings, AutomationReactions.None);
         monitor.SetMonitoredDevices([Phone]);
 
         for (var t = 0; t <= 10; t++)
@@ -526,10 +609,11 @@ public class ProximityAutomationEngineTests
     public void Constructor_RejectsNullArguments()
     {
         var settings = new Settings();
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(null!, _idle, _workstation, settings));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, null!, _workstation, settings));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, _idle, null!, settings));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, _idle, _workstation, null!));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(null!, _idle, _workstation, settings, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, null!, _workstation, settings, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, _idle, null!, settings, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, _idle, _workstation, null!, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationEngine(_monitor, _idle, _workstation, settings, null!));
     }
 
     [Fact]
@@ -537,7 +621,9 @@ public class ProximityAutomationEngineTests
     {
         // The script, the notification and the menu tell "away" from "lost": a lock with neither would be reported as lost.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AutomaticLock(ProximityLockReason.None, UnlockStrategy.LockWorkstation, Device: null, Rssi: null));
+            new AutomaticLock(ProximityLockReason.None, LockOutcome.SessionLocked, Device: null, Rssi: null));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new AutomaticLock(ProximityLockReason.Away, LockOutcome.None, Device: null, Rssi: null));
         Assert.Equal(ProximityLockReason.None, default);
     }
 }

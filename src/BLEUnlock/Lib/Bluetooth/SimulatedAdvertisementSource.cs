@@ -1,7 +1,7 @@
 namespace BLEUnlock.Bluetooth;
 
 /// <summary>
-/// Simulated Bluetooth (--simulate, and the default in tests): three devices with fixed addresses and signal
+/// Simulated Bluetooth (--simulate, and most tests): three devices with fixed addresses and signal
 /// strengths, advertised when scanning starts and then on every app tick. They reach the app through the same path
 /// as real advertisements.
 /// </summary>

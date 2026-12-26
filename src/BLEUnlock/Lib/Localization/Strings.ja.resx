@@ -45,13 +45,18 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>スクリーンセーバーを開始しました</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>ディスプレイをオフにしました</value>
     <comment>en: Turned the display off
 [draft]</comment>
   </data>
   <data name="action_unlock_requested" xml:space="preserve">
-    <value>PC のアンロックを要求しました ({0})</value>
+    <value>PC のロック解除を要求しました ({0})</value>
     <comment>en: Asked to unlock the PC ({0})
 [draft]</comment>
   </data>
@@ -60,13 +65,18 @@
     <comment>en: Would lock the PC
 [draft]</comment>
   </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>スクリーンセーバーを開始します (ドライラン)</value>
+    <comment>en: Would start the screensaver
+[draft]</comment>
+  </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>ディスプレイをオフにします (ドライラン)</value>
     <comment>en: Would turn the display off
 [draft]</comment>
   </data>
   <data name="action_would_unlock" xml:space="preserve">
-    <value>PC をアンロックします (ドライラン、{0})</value>
+    <value>PC のロックを解除します (ドライラン、{0})</value>
     <comment>en: Would unlock the PC ({0})
 [draft]</comment>
   </data>
@@ -254,6 +264,11 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>ドライラン: スクリーンセーバーが開始されるところでした。</value>
+    <comment>en: Dry run: the screensaver would have been started.
+[draft]</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>ドライラン</value>
     <comment>en: dry run
@@ -268,7 +283,7 @@
     <comment>en: ⬇Farther</comment>
   </data>
   <data name="install_unlock_support" xml:space="preserve">
-    <value>アンロック機能をインストール…</value>
+    <value>ロック解除機能をインストール…</value>
     <comment>en: Install Unlock Support…
 [draft]</comment>
   </data>
@@ -299,7 +314,7 @@
     <comment>en: Lock Settings</comment>
   </data>
   <data name="minimum_rssi" xml:space="preserve">
-    <value>最小RSSI</value>
+    <value>最小 RSSI</value>
     <comment>en: Minimum RSSI
 [draft]</comment>
   </data>
@@ -346,8 +361,9 @@
     <comment>en: Signal not detected</comment>
   </data>
   <data name="notification_device_away" xml:space="preserve">
-    <value>デバイスが Mac から離れました</value>
-    <comment>en: Device is away</comment>
+    <value>デバイスが PC から離れました</value>
+    <comment>en: Device is away
+[draft]</comment>
   </data>
   <data name="notification_display_off" xml:space="preserve">
     <value>BLE Unlock Win がディスプレイをオフにしました。</value>
@@ -355,12 +371,18 @@
 [draft]</comment>
   </data>
   <data name="notification_locked" xml:space="preserve">
-    <value>Mac は BLE Unlock Win によってロックされました</value>
-    <comment>en: This computer has been locked by BLE Unlock Win</comment>
+    <value>この PC は BLE Unlock Win によってロックされました</value>
+    <comment>en: This computer has been locked by BLE Unlock Win
+[draft]</comment>
   </data>
   <data name="notification_lost_signal" xml:space="preserve">
     <value>デバイスからの信号がありません</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>BLE Unlock Win がスクリーンセーバーを開始しました。</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>アップデートが利用可能です</value>
@@ -385,17 +407,17 @@
     <comment>en: Open Releases</comment>
   </data>
   <data name="other_lock_after_delay" xml:space="preserve">
-    <value>{0} 秒後にアンロック</value>
+    <value>{0} 秒後にロックを解除</value>
     <comment>en: Unlock After {0} Seconds
 [draft]</comment>
   </data>
   <data name="other_lock_away_and_back" xml:space="preserve">
-    <value>離れて戻ったときのみアンロック</value>
+    <value>離れて戻ったときのみロックを解除</value>
     <comment>en: Unlock Only After Walking Away and Back
 [draft]</comment>
   </data>
   <data name="other_lock_screen_wake" xml:space="preserve">
-    <value>画面が復帰したときにアンロック</value>
+    <value>画面が復帰したときにロックを解除</value>
     <comment>en: Unlock When the Screen Is Woken
 [draft]</comment>
   </data>
@@ -486,7 +508,7 @@
     <comment>en: Release Notes</comment>
   </data>
   <data name="remove_unlock_support" xml:space="preserve">
-    <value>アンロック機能を削除…</value>
+    <value>ロック解除機能を削除…</value>
     <comment>en: Remove Unlock Support…
 [draft]</comment>
   </data>
@@ -514,6 +536,11 @@
     <value>スキャン中…</value>
     <comment>en: Scanning…</comment>
   </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>最後にスクリーンセーバーを開始した時刻</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
+  </data>
   <data name="seconds" xml:space="preserve">
     <value>秒</value>
     <comment>en: seconds</comment>
@@ -536,16 +563,17 @@
 [draft]</comment>
   </data>
   <data name="unlock_settings" xml:space="preserve">
-    <value>アンロック設定</value>
-    <comment>en: Unlock Settings</comment>
+    <value>ロック解除の設定</value>
+    <comment>en: Unlock Settings
+[draft]</comment>
   </data>
   <data name="unlock_support_install_failed" xml:space="preserve">
-    <value>アンロック機能をインストールできませんでした: {0}</value>
+    <value>ロック解除機能をインストールできませんでした: {0}</value>
     <comment>en: Unlock support could not be installed: {0}
 [draft]</comment>
   </data>
   <data name="unlock_support_installed" xml:space="preserve">
-    <value>アンロック機能をインストールしました。次にこの PC がロックされたときから使用されます。</value>
+    <value>ロック解除機能をインストールしました。次にこの PC がロックされたときから使用されます。</value>
     <comment>en: Unlock support was installed. It is used the next time this PC is locked.
 [draft]</comment>
   </data>
@@ -560,13 +588,23 @@
 [draft]</comment>
   </data>
   <data name="unlock_support_remove_failed" xml:space="preserve">
-    <value>アンロック機能を削除できませんでした: {0}</value>
+    <value>ロック解除機能を削除できませんでした: {0}</value>
     <comment>en: Unlock support could not be removed: {0}
 [draft]</comment>
   </data>
   <data name="unlock_support_removed" xml:space="preserve">
-    <value>アンロック機能を削除しました。</value>
+    <value>ロック解除機能を削除しました。</value>
     <comment>en: Unlock support was removed.
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>名前で認識したデバイスでロックを解除</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>デバイスには誰でも同じ名前を付けられます。オフの場合、名前で認識したデバイスは PC をロックするだけです。</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">
@@ -587,7 +625,7 @@
 [draft]</comment>
   </data>
   <data name="update_unlock_support" xml:space="preserve">
-    <value>アンロック機能を更新…</value>
+    <value>ロック解除機能を更新…</value>
     <comment>en: Update Unlock Support…
 [draft]</comment>
   </data>
@@ -620,8 +658,9 @@
     <comment>en: Wake Settings</comment>
   </data>
   <data name="wake_without_unlocking" xml:space="preserve">
-    <value>アンロックせずに画面復帰</value>
-    <comment>en: Wake without Unlocking</comment>
+    <value>ロックを解除せずに画面復帰</value>
+    <comment>en: Wake without Unlocking
+[draft]</comment>
   </data>
   <data name="when_away" xml:space="preserve">
     <value>離れたとき</value>

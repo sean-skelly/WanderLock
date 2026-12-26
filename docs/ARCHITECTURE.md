@@ -70,11 +70,11 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `ProximityEvidence`, `AutomaticLockSafety` | Ported line for line from `ProximityEvidence.swift`: median smoothing, stable-close and weak evidence, the lock decision |
 | `ProximityMonitor` | Per-device presence and the any/all rules; reports each update to the engine. The Mac's timers are deadlines checked by `Tick()` |
 | `ProximityAutomationEngine` | Acts on presence: locks or turns the display off, wakes it on return, waits for idle when asked; when both rules hold ("any away" with one device away and another close) the lock wins, as on the Mac; locking turned back on while a device is away locks a second later (`LockResumeDelay`); then passes the update on to the unlocker; then reports locks and returns to the reactions |
-| `ProximityUnlocker` | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; never while the lock rule holds; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; then reports to the reactions: `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionUnlocked` |
+| `ProximityUnlocker` | When to unlock (macOS `updatePresence`, `tryUnlockScreen`, `onUnlock`): asks `IUnlockRequester` with the stored password; never while the lock rule holds; wakes the display first if Wake on Proximity is on; the Lock Screen Now and Win+L rules; retries; then reports to the reactions: `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionLocked`, `SessionUnlocked` |
 | `SessionLock` | What the unlocker knows about one lock: who made it (`LockKind`), whether presence may undo it, the attempts made, a rejected password, the last request. A new one for each lock, so nothing carries over |
 | `AutomationReactions` (`IAutomationReaction`) | Tells the parts that react to automation and unlocking what happened, in a written order; a part that throws is logged and the others still hear the news |
-| `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents`, `IDisplayEvents`, `IUnlockRequester` | What the engine and services need from Windows. `IUnlockRequester` is the sign-in plug-in, reached by `PipeUnlockRequester`; it is available once the plug-in is installed (`UnlockSupportInstaller`). `IWorkstation.IsSimulated` marks the dry run |
-| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off); Lock Screen Now |
+| `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents`, `IDisplayEvents`, `IUnlockRequester`, `IUnlockSupport` | What the engine and services need from Windows. `IUnlockRequester` asks the sign-in plug-in to unlock (`PipeUnlockRequester`); `IUnlockSupport` tells whether the plug-in is installed and whether it needs an update (`UnlockSupport`). `IWorkstation.IsSimulated` marks the dry run |
+| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off), and what came of it (`LockOutcome`); Lock Screen Now |
 
 ### BLEUnlock.Services
 
@@ -99,6 +99,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | Type | Role |
 |---|---|
 | `TrayMenuViewModel` | Builds the whole tray menu (status, devices, every settings submenu) as `TrayMenuItem` trees; the Mac's `constructMenu` |
+| `TrayStatus` | The status line at the top of the menu, the tray tooltip and the icon state, worked out from the monitored devices and the monitor |
 | `DeviceMenu` | The Device submenu, built for `TrayMenuViewModel`: the pairing hint, nearby and monitored devices, and how each is named and described |
 | `TrayMenuReconciler` | Updates an open menu in place by item key, so it can refresh every second without closing submenus |
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
@@ -135,9 +136,10 @@ The decision path runs in a written order: the monitor reports each presence upd
 1. `WinRtAdvertisementSource` reports the address, RSSI, name, services and manufacturer data to `BleService`.
 2. `BleService` drops Exposure Notification beacons, resolves a paired device's rotating address to its identity, updates the device list and names, and reports an `RssiSample(deviceId, rssi)` to its listener.
 3. `ProximityAutomationHost` passes the sample to `ProximityMonitor.OnSample`, which updates that device's evidence and deadlines.
-4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then calls `LockAsConfigured` (`LockScreen`) on its workstation.
-5. The engine tells the unlocker, then the reactions (`AutomaticallyLocked`: reason, strategy, device, RSSI, `IsSimulated`): the status line, notifier, media pauser and event script, ignoring simulated locks where they would act on the PC.
-6. When the device is stably close again the engine wakes a turned-off display and reports `UserReturned`; the lock toast is removed.
+4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then calls `LockAsConfigured` (`LockScreen`) on its workstation. If that does not work (Windows refuses the lock), nothing is reported and the engine tries again each second while the lock rule holds.
+5. The engine tells the unlocker, then the reactions (`AutomaticallyLocked`: reason, outcome, device, RSSI, `IsSimulated`): the status line, notifier, media pauser and event script, ignoring simulated locks where they would act on the PC.
+6. With Use Screensaver to Lock and a screensaver set in Windows (without one the PC is locked normally) the outcome is `ScreensaverStarted`, not a lock: only Windows knows whether it locks the session, and when. If it does before the device is back (or within 5 s after), the unlocker takes it for the app's lock; the reactions hear `SessionLocked`. If it never does, media resumes on the return.
+7. When the device is stably close again the engine wakes a turned-off display and reports `UserReturned`; the lock toast is removed.
 
 ### From return to unlock
 
@@ -151,7 +153,7 @@ The sign-in plug-in is the other end of `IUnlockRequester`: `PipeUnlockRequester
 
 ### Settings changes
 
-A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, the change is reported to `SettingsBinding` (the service's one listener) and the file is saved. `SettingsBinding` reconfigures the engine (and through it the monitor) and re-registers paired devices. Monitoring changes go through `DeviceViewModel.SetMonitoring`, which updates `BleService` and the saved set.
+A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, the change is reported to `SettingsBinding` (the service's one listener) and the file is saved. `SettingsBinding` hands the monitored, paired and followed devices to `BleService` and reconfigures the engine (and through it the monitor). Monitoring changes are settings changes like any other, made by `DeviceViewModel.SetMonitoring`; `BleService` reports a new monitored set only if it differs, and `ProximityAutomationHost` copies it to the monitor.
 
 ### Sleep and Bluetooth off
 
@@ -162,7 +164,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 ## Persistence
 
 - **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`).
-- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; invalid values fall back to the defaults, keeping the monitored, paired and followed devices.
+- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
 - **Secrets:** a paired device's Identity Resolving Key (in the settings) and the unlock password (`password.bin`, beside the settings) are stored encrypted with DPAPI for the current user (`DpapiSecretProtector`).
 
 | Setting | Default | Setting | Default |

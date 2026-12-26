@@ -1,7 +1,9 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using BLEUnlock.Windows.CredentialProvider.Protocol;
+using Microsoft.Win32.SafeHandles;
 
 namespace BLEUnlock.Windows.CredentialProvider;
 
@@ -19,7 +21,7 @@ namespace BLEUnlock.Windows.CredentialProvider;
 /// client is bounded by the timeout (a client that stalls is dropped, and the next one served), and
 /// <see cref="Dispose"/> returns at once.
 /// </summary>
-internal sealed class UnlockPipeServer : IDisposable
+internal sealed partial class UnlockPipeServer : IDisposable
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(2);
 
@@ -95,6 +97,12 @@ internal sealed class UnlockPipeServer : IDisposable
     /// <summary>How many pipe instances the server has made: one, kept for its whole life (tests).</summary>
     internal int InstancesCreated { get; private set; }
 
+    /// <summary>
+    /// Runs once the pipe is open, before the server first waits for a client: the moment in which one can already
+    /// connect (tests).
+    /// </summary>
+    internal Action BeforeFirstWait { get; init; } = () => { };
+
     private async Task RunAsync(CancellationToken stop)
     {
         // One instance, made once with FirstPipeInstance and reused for every connection: re-creating it after
@@ -121,6 +129,7 @@ internal sealed class UnlockPipeServer : IDisposable
 
         using (pipe)
         {
+            BeforeFirstWait();
             while (!stop.IsCancellationRequested)
             {
                 try
@@ -152,20 +161,26 @@ internal sealed class UnlockPipeServer : IDisposable
     }
 
     /// <summary>Make the instance ready for the next client, whether this one hung up or not.</summary>
+    /// <returns>False if the pipe is broken, or closed by <see cref="Dispose"/>.</returns>
     private static bool TryDisconnect(NamedPipeServerStream pipe)
     {
         try
         {
-            pipe.Disconnect();
+            try
+            {
+                pipe.Disconnect();
+            }
+            catch (InvalidOperationException ex) when (ex is not ObjectDisposedException)
+            {
+                // .NET knows of no client. Windows may: one that connected and hung up before the server waited for it.
+                // Until that connection is undone, every wait fails. If there is none, this fails, which is harmless.
+                _ = DisconnectNamedPipe(pipe.SafePipeHandle);
+            }
             return true;
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
         {
-            return true; // never connected, or disconnected already: nothing to undo
-        }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
-        {
-            return false; // broken, or closed by Dispose
+            return false;
         }
     }
 
@@ -225,4 +240,9 @@ internal sealed class UnlockPipeServer : IDisposable
             return false;
         }
     }
+
+    [LibraryImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DisconnectNamedPipe(SafePipeHandle pipe);
 }

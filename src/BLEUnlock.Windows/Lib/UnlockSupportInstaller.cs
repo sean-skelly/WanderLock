@@ -1,6 +1,5 @@
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using BLEUnlock.Windows.CredentialProvider;
 using Microsoft.Win32;
 
@@ -15,26 +14,30 @@ namespace BLEUnlock.Windows;
 public sealed partial class UnlockSupportInstaller
 {
     public const string DllName = "BLEUnlockWin.CredentialProvider.dll";
-    private const string Title = "BLE Unlock Win";
 
     private readonly RegistryKey _hive;
     private readonly string _root;
     private readonly string _installFolder;
+    private readonly RegistryOptions _registration;
 
     /// <param name="hive">HKLM in the app; tests use HKCU.</param>
     /// <param name="root">A prefix under the hive; empty in the app.</param>
     /// <param name="installFolder">Where the DLL goes; <c>Program Files\BLEUnlockWin</c> in the app.</param>
-    public UnlockSupportInstaller(RegistryKey hive, string root, string installFolder)
+    /// <param name="untilRestart">Register in memory only: Windows forgets the plug-in at the next restart, before it
+    /// shows the sign-in screen, so a plug-in that breaks the lock screen can't keep anyone out for longer.</param>
+    public UnlockSupportInstaller(RegistryKey hive, string root, string installFolder, bool untilRestart)
     {
         _hive = hive ?? throw new ArgumentNullException(nameof(hive));
         _root = root ?? throw new ArgumentNullException(nameof(root));
         ArgumentException.ThrowIfNullOrEmpty(installFolder);
         _installFolder = installFolder;
+        _registration = untilRestart ? RegistryOptions.Volatile : RegistryOptions.None;
     }
 
     /// <summary>The real location: HKLM, and <c>C:\Program Files\BLEUnlockWin</c>.</summary>
-    public static UnlockSupportInstaller ForThisComputer() => new(Registry.LocalMachine, "",
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BLEUnlockWin"));
+    /// <param name="untilRestart">True in a development build, for testing the plug-in; see the constructor.</param>
+    public static UnlockSupportInstaller ForThisComputer(bool untilRestart) => new(Registry.LocalMachine, "",
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BLEUnlockWin"), untilRestart);
 
     /// <summary>Where the native build is looked for by default: <c>native\</c> next to the app.</summary>
     public static string DefaultSource => Path.Combine(AppContext.BaseDirectory, "native", DllName);
@@ -45,78 +48,28 @@ public sealed partial class UnlockSupportInstaller
 
     private string ClassKey => Join($@"SOFTWARE\Classes\CLSID\{Clsid}");
 
-    private string InstalledDll => Path.Combine(_installFolder, DllName);
+    private string TargetDll => Path.Combine(_installFolder, DllName);
 
     private string Join(string path) => _root.Length == 0 ? path : $@"{_root}\{path}";
 
     /// <summary>Registered, and the registered DLL is there.</summary>
-    public bool IsInstalled => RegisteredDll().Length > 0;
-
-    /// <summary>
-    /// Installed, but not the plug-in this app carries: the app was updated and the plug-in wasn't, so it should
-    /// be installed again. False when it isn't installed, or when the app carries none (a build not published for
-    /// a runtime). The carried plug-in is read once, and the installed one again only when its size or time
-    /// changes: the tray menu asks every second while it is open.
-    /// </summary>
-    /// <param name="carried">Opens the plug-in this app would install (<c>BundledUnlockSupport.Open</c>), or null.</param>
-    public bool IsOutdated(Func<Stream?> carried)
-    {
-        ArgumentNullException.ThrowIfNull(carried);
-        var installed = RegisteredDll();
-        if (installed.Length == 0)
-            return false;
-
-        if (!_carriedHashed)
-        {
-            using (var stream = carried())
-                _carriedHash = stream is null ? [] : SHA256.HashData(stream);
-            _carriedHashed = true;
-        }
-        if (_carriedHash.Length == 0)
-            return false;
-
-        var installedHash = HashOf(installed);
-        return installedHash.Length > 0 && !installedHash.AsSpan().SequenceEqual(_carriedHash);
-    }
-
-    private bool _carriedHashed;
-    private byte[] _carriedHash = [];
-    private (string Path, long Length, DateTime Written) _hashedFile;
-    private byte[] _installedHash = [];
-
-    /// <summary>The installed file's SHA-256, worked out again only when the file changes; empty if it can't be read.</summary>
-    private byte[] HashOf(string path)
-    {
-        try
-        {
-            var info = new FileInfo(path);
-            var file = (path, info.Length, info.LastWriteTimeUtc);
-            if (file != _hashedFile)
-            {
-                using var stream = File.OpenRead(path);
-                _installedHash = SHA256.HashData(stream);
-                _hashedFile = file;
-            }
-            return _installedHash;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
+    public bool IsInstalled => InstalledDll.Length > 0;
 
     /// <summary>The registered DLL's path, if the plug-in is registered and the DLL is there; otherwise "".</summary>
-    private string RegisteredDll()
+    public string InstalledDll
     {
-        try
+        get
         {
-            using var provider = _hive.OpenSubKey(ProviderKey);
-            using var server = _hive.OpenSubKey($@"{ClassKey}\InprocServer32");
-            return provider is not null && server?.GetValue("") is string path && File.Exists(path) ? path : "";
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
-        {
-            return "";
+            try
+            {
+                using var provider = _hive.OpenSubKey(ProviderKey);
+                using var server = _hive.OpenSubKey($@"{ClassKey}\InprocServer32");
+                return provider is not null && server?.GetValue("") is string path && File.Exists(path) ? path : "";
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                return "";
+            }
         }
     }
 
@@ -144,32 +97,42 @@ public sealed partial class UnlockSupportInstaller
                 "This is the .NET build of the sign-in plug-in; install its native build (dotnet publish -r win-x64).");
 
         Directory.CreateDirectory(_installFolder);
-        File.WriteAllBytes(InstalledDll, image);
+        File.WriteAllBytes(TargetDll, image);
 
-        using (var provider = _hive.CreateSubKey(ProviderKey))
-            provider.SetValue("", Title);
-        using (var server = _hive.CreateSubKey(ClassKey))
-            server.SetValue("", Title);
-        using var inproc = _hive.CreateSubKey($@"{ClassKey}\InprocServer32");
-        inproc.SetValue("", InstalledDll);
-        inproc.SetValue("ThreadingModel", "Apartment");
+        // Anew: Windows ignores "in memory only" for a key that exists already, and refuses a lasting key in one that is.
+        Unregister();
+        using (var server = _hive.CreateSubKey(ClassKey, writable: true, _registration))
+            server.SetValue("", AppInfo.Name);
+        using (var inproc = _hive.CreateSubKey($@"{ClassKey}\InprocServer32", writable: true, _registration))
+        {
+            inproc.SetValue("", TargetDll);
+            inproc.SetValue("ThreadingModel", "Apartment");
+        }
+        // Last: from here on LogonUI loads the plug-in.
+        using var provider = _hive.CreateSubKey(ProviderKey, writable: true, _registration);
+        provider.SetValue("", AppInfo.Name);
     }
 
     /// <summary>Unregister and delete the DLL (at the next restart if the lock screen still has it loaded).</summary>
     public void Uninstall()
     {
-        _hive.DeleteSubKeyTree(ProviderKey, throwOnMissingSubKey: false);
-        _hive.DeleteSubKeyTree(ClassKey, throwOnMissingSubKey: false);
-        if (!File.Exists(InstalledDll))
+        Unregister();
+        if (!File.Exists(TargetDll))
             return;
         try
         {
-            File.Delete(InstalledDll);
+            File.Delete(TargetDll);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MoveFileEx(InstalledDll, null, MoveFileDelayUntilReboot);
+            MoveFileEx(TargetDll, null, MoveFileDelayUntilReboot);
         }
+    }
+
+    private void Unregister()
+    {
+        _hive.DeleteSubKeyTree(ProviderKey, throwOnMissingSubKey: false);
+        _hive.DeleteSubKeyTree(ClassKey, throwOnMissingSubKey: false);
     }
 
     private static byte[] ReadAll(Stream stream)

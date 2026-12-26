@@ -19,27 +19,39 @@ How the app's text is organised, and how to add or update a language.
 - **Code:** classes that show text take `IStrings` in their constructor; `AppServices` passes them `ResourceStrings`, for the Windows display language. Nothing reads it statically; windows get their text through their view models.
 - **Numbers** in the text are formatted for the language (Swedish writes `−52`, with a real minus sign).
 
-### Status (2026-12-22)
+### Status (2026-12-24)
 
-Every language has all 137 strings. Two kinds of translation:
+Every language has all 144 strings. Two kinds of translation:
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
-- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13 and 2026-12-22 and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them.
+- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13 and from 2026-12-22 to 2026-12-24 and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
 | Language | Done | Draft | Of |
 |----------|-----:|------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 55 | 82 | 137 |
-| Japanese (`ja`) | 49 | 88 | 137 |
-| Danish (`da`), German (`de`), Norwegian Bokmål (`nb`), Swedish (`sv`), Turkish (`tr`) | 39 | 98 | 137 |
+| Chinese, Simplified (`zh-Hans`) | 54 | 90 | 144 |
+| Japanese (`ja`) | 45 | 99 | 144 |
+| Danish (`da`) | 38 | 106 | 144 |
+| Swedish (`sv`) | 35 | 109 | 144 |
+| Norwegian Bokmål (`nb`) | 34 | 110 | 144 |
+| German (`de`) | 31 | 113 | 144 |
+| Turkish (`tr`) | 29 | 115 | 144 |
 
-On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name. On 2026-12-22 one was added: "Not seen since wake", the tray status after the PC wakes (or Bluetooth comes back) until a monitored device has been seen close again; every language has a draft of it. Later that day another: "Update Unlock Support…", the tray menu item shown when the installed sign-in plug-in came from an older copy of the app; every language has a draft of it too.
+On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name. On 2026-12-22 one was added: "Not seen since wake", the tray status after the PC wakes (or Bluetooth comes back) until a monitored device has been seen close again; every language has a draft of it. Later that day another: "Update Unlock Support…", the tray menu item shown when the installed sign-in plug-in came from an older copy of the app; every language has a draft of it too. On 2026-12-23 two were added: "Unlock with Devices Recognised by Name", an Unlock Settings checkbox, and its tooltip; every language has drafts of both. On 2026-12-24 five were added for the screensaver used instead of a lock ("Started the screensaver", "Screensaver last started" and the notifications), which is no longer called a lock; every language has drafts of them.
 
-The drafts reuse the Mac translations' wording where the meaning is the same (German "Passwort setzen…", Japanese アンロック and 画面復帰) and Windows' own terms elsewhere (German "Infobereich der Taskleiste", Japanese "タスクバーの通知領域"). Points a reviewer should look at:
+On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 
-- **German** uses "Passwort", as the Mac translations do, rather than Windows' "Kennwort"; "Testlauf" for dry run.
-- **Japanese** keeps the Mac's アンロック rather than Windows' ロック解除; the dry-run "Would …" lines read "… (ドライラン)".
+- **German** "Kennwort" (not the Mac's "Passwort"); the menu item is "Kennwort festlegen…".
+- **Japanese** ロック解除 (not the Mac's アンロック), including "ロック解除の設定" for Unlock Settings.
+- **Turkish** "cihaz" (not "aygıt"), "parola" (not "şifre", which also clashed with "şifrelenerek", encrypted) and "güncelleştirme" (not "güncelleme").
+
+The same check corrected mistakes in the Mac translations: typos and untranslated words (Norwegian "minutn", "kcanning…"; German "seconds", "Scanning"; Danish and Norwegian "seconder"; Swedish "updatering"), wrong meanings (Swedish "Signal not detected" read "no device detected"; Chinese 未检测到信息 read "no information detected"; Turkish "Wake on Proximity"), and two Japanese notifications that said "Mac" instead of PC.
+
+The drafts keep Windows' own terms elsewhere too (German "Infobereich der Taskleiste", Japanese "タスクバーの通知領域"). Points a reviewer should look at:
+
+- **German** "Testlauf" for dry run.
+- **Japanese** keeps the Mac's 画面復帰 for waking the screen; the dry-run "Would …" lines read "… (ドライラン)".
 - **Turkish** About credits put the names in brackets ("BLEUnlock (Takeshi Sone)") to avoid suffixes on them.
-- **"Lock Settings"** is still English in Danish, Norwegian, Swedish and Turkish: the Mac translations left it untranslated, and it was imported as done.
+- **"Lock Settings" and "Unlock Settings"** are still English in Danish, German, Norwegian, Swedish and Turkish: the Mac translations left them untranslated, and they were imported as done.
 - **"Find My accessory"** uses Apple's own name for Find My in each language (German „Wo ist?“, Japanese 「探す」, Chinese “查找”, Danish Find, Swedish Hitta, Norwegian Hvor er, Turkish Bul); "Fast Pair" and "Tile" stay in English.
 
 Run `./tools/Export-Strings.ps1` for the current figures.
@@ -118,4 +130,4 @@ To see the app in another language, change the Windows display language (Setting
 
 ---
 
-Last updated: 2026-12-12
+Last updated: 2026-12-24

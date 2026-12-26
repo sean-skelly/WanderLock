@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Startede screensaveren</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Slukkede skærmen</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>Ville låse pc'en</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Ville starte screensaveren</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -205,7 +215,7 @@
 [draft]</comment>
   </data>
   <data name="device_name_unreadable" xml:space="preserve">
-    <value>Kunne ikke læse navnet på {0}. Bring den tættere på pc'en, og prøv igen.</value>
+    <value>Kunne ikke læse navnet på {0}. Flyt den tættere på pc'en, og prøv igen.</value>
     <comment>en: Couldn't read the name of {0}. Bring it closer to the PC and try again.
 [draft]</comment>
   </data>
@@ -255,6 +265,11 @@
   <data name="dry_run_locked" xml:space="preserve">
     <value>Prøvekørsel: Denne computer ville være blevet låst.</value>
     <comment>en: Dry run: this computer would have been locked.
+[draft]</comment>
+  </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Prøvekørsel: Screensaveren ville være blevet startet.</value>
+    <comment>en: Dry run: the screensaver would have been started.
 [draft]</comment>
   </data>
   <data name="dry_run_tag" xml:space="preserve">
@@ -365,6 +380,11 @@
     <value>Signalet er tabt</value>
     <comment>en: Signal is lost</comment>
   </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>Screensaveren er blevet startet af BLE Unlock Win.</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Opdatering er tilgængelig.</value>
     <comment>en: Update is available.</comment>
@@ -452,7 +472,7 @@
 [draft]</comment>
   </data>
   <data name="presence_not_seen_since_wake" xml:space="preserve">
-    <value>Ikke set siden vågning</value>
+    <value>Ikke set, siden pc'en vågnede</value>
     <comment>en: Not seen since wake
 [draft]</comment>
   </data>
@@ -481,7 +501,7 @@
 [draft]</comment>
   </data>
   <data name="reason_lost" xml:space="preserve">
-    <value>mistet</value>
+    <value>signal mistet</value>
     <comment>en: lost
 [draft]</comment>
   </data>
@@ -518,9 +538,15 @@
     <value>Scanning…</value>
     <comment>en: Scanning…</comment>
   </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Screensaver sidst startet</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
+  </data>
   <data name="seconds" xml:space="preserve">
-    <value>seconder</value>
-    <comment>en: seconds</comment>
+    <value>sekunder</value>
+    <comment>en: seconds
+[draft]</comment>
   </data>
   <data name="set_password" xml:space="preserve">
     <value>Indstil adgangskode…</value>
@@ -573,6 +599,16 @@
     <comment>en: Unlock support was removed.
 [draft]</comment>
   </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Lås op med enheder genkendt på navn</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Alle kan give en enhed det samme navn. Når dette er slået fra, låser en enhed, der genkendes på sit navn, kun pc'en.</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+[draft]</comment>
+  </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} er tilgængelig.</value>
     <comment>en: BLE Unlock Win {0} is available.
@@ -609,7 +645,7 @@
 [draft]</comment>
   </data>
   <data name="updates_available" xml:space="preserve">
-    <value>Opdateringer (tilgængelig)</value>
+    <value>Opdateringer (tilgængelige)</value>
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>
@@ -634,7 +670,7 @@
     <comment>en: Wake without Unlocking</comment>
   </data>
   <data name="when_away" xml:space="preserve">
-    <value>Når væk</value>
+    <value>Når du er væk</value>
     <comment>en: When Away
 [draft]</comment>
   </data>

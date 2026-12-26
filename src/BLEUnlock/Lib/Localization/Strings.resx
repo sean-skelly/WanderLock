@@ -40,6 +40,10 @@
     <value>Locked the PC</value>
     <comment>Tray menu: the latest automatic action (a lock is shown by the Last lock line instead).</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Started the screensaver</value>
+    <comment>Tray menu: the latest automatic action, when the screensaver is used to lock.</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Turned the display off</value>
     <comment>Tray menu: the latest automatic action (a lock is shown by the Last lock line instead).</comment>
@@ -50,6 +54,10 @@
   </data>
   <data name="action_would_lock" xml:space="preserve">
     <value>Would lock the PC</value>
+    <comment>Tray menu, dry run: what would have happened.</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Would start the screensaver</value>
     <comment>Tray menu, dry run: what would have happened.</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -168,6 +176,10 @@
     <value>Dry run: this computer would have been locked.</value>
     <comment>Notification text in dry run.</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Dry run: the screensaver would have been started.</value>
+    <comment>Notification text in dry run.</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>dry run</value>
     <comment>Added in brackets after "Last lock".</comment>
@@ -263,6 +275,10 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>Signal is lost</value>
     <comment>Notification title after an automatic lock.</comment>
+  </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>The screensaver has been started by BLE Unlock Win.</value>
+    <comment>Notification text.</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update is available.</value>
@@ -424,6 +440,10 @@
     <value>Scanning…</value>
     <comment>Device submenu while nothing has been heard yet.</comment>
   </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Screensaver last started</value>
+    <comment>Tray menu: label before the time.</comment>
+  </data>
   <data name="seconds" xml:space="preserve">
     <value>seconds</value>
     <comment>After a number in Delay to Lock and No-Signal Timeout.</comment>
@@ -471,6 +491,14 @@
   <data name="unlock_support_removed" xml:space="preserve">
     <value>Unlock support was removed.</value>
     <comment>Message after removing the sign-in plug-in.</comment>
+  </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Unlock with Devices Recognised by Name</value>
+    <comment>Unlock Settings submenu, a checkbox: whether a device recognised by the name it gives (followed as its address changes) may unlock the PC. Off by default.</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.</value>
+    <comment>Tooltip of Unlock with Devices Recognised by Name.</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} is available.</value>

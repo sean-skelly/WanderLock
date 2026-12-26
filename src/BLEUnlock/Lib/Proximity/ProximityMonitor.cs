@@ -51,15 +51,14 @@ public sealed class ProximityMonitor
 
     private readonly Func<TimeSpan> _clock;
     private readonly Dictionary<Guid, DeviceState> _states = [];
-    private Settings _settings = null!;
+    private Settings _settings; // a copy: later edits to the caller's object don't leak in
 
     /// <param name="clock">Monotonic time source.</param>
     /// <param name="settings">Thresholds, delays and device logic; a copy is taken.</param>
     public ProximityMonitor(Func<TimeSpan> clock, Settings settings)
     {
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        ArgumentNullException.ThrowIfNull(settings);
-        ApplySettings(settings);
+        _settings = ValidCopy(settings);
     }
 
     private readonly SingleListener<Action<PresenceUpdate>> _listener = new();
@@ -118,8 +117,7 @@ public sealed class ProximityMonitor
     /// </summary>
     public void Configure(Settings settings)
     {
-        ArgumentNullException.ThrowIfNull(settings);
-        ApplySettings(settings);
+        _settings = ValidCopy(settings);
         UpdateAggregate(device: null, rssi: null, notify: true);
     }
 
@@ -231,14 +229,38 @@ public sealed class ProximityMonitor
     /// <summary>
     /// Whether the unlock rule is backed by fresh, stable close evidence (not just the initial benefit of the doubt).
     /// </summary>
-    public bool HasStableUnlockEvidence()
+    public bool HasStableUnlockEvidence() => HasStableUnlockEvidence([.. _states.Values]);
+
+    /// <summary>
+    /// <see cref="HasStableUnlockEvidence()"/> among the devices that <paramref name="mayUnlock"/> accepts, leaving out
+    /// devices that may only lock (PLAN §6 decision 16): with "all close", only the accepted devices need to be close.
+    /// A stably close device is always present, so this also means the unlock rule holds among them.
+    /// </summary>
+    public bool MayUnlock(Func<Guid, bool> mayUnlock)
     {
-        if (_states.Count == 0)
+        ArgumentNullException.ThrowIfNull(mayUnlock);
+        return HasStableUnlockEvidence([.. _states.Where(s => mayUnlock(s.Key)).Select(s => s.Value)]);
+    }
+
+    /// <summary>The strongest stably close device that <paramref name="mayUnlock"/> accepts, with its smoothed RSSI.</summary>
+    public (Guid Device, int Rssi)? StrongestUnlockingDevice(Func<Guid, bool> mayUnlock)
+    {
+        ArgumentNullException.ThrowIfNull(mayUnlock);
+        var now = _clock();
+        return _states
+            .Where(s => mayUnlock(s.Key) && s.Value.Evidence.IsStablyClose(now) && s.Value.LastRssi is not null)
+            .Select(s => ((Guid Device, int Rssi)?)(s.Key, s.Value.LastRssi!.Value))
+            .MaxBy(s => s!.Value.Rssi);
+    }
+
+    private bool HasStableUnlockEvidence(List<DeviceState> states)
+    {
+        if (states.Count == 0)
             return false;
         var now = _clock();
         return _settings.UnlockDeviceLogic == UnlockDeviceLogic.AllClose
-            ? _states.Values.All(s => s.Evidence.IsStablyClose(now))
-            : _states.Values.Any(s => s.Evidence.IsStablyClose(now));
+            ? states.All(s => s.Evidence.IsStablyClose(now))
+            : states.Any(s => s.Evidence.IsStablyClose(now));
     }
 
     /// <summary>Whether any monitored device is currently measuring weak (an away delay may be running).</summary>
@@ -264,20 +286,12 @@ public sealed class ProximityMonitor
             lockOnSignalLoss: _settings.LockOnSignalLoss,
             protectWhileActive: protectWhileActive);
 
-    private void ApplySettings(Settings settings)
+    /// <summary>All of the settings, so that a new one can't be left out and silently keep its default here.</summary>
+    private static Settings ValidCopy(Settings settings)
     {
+        ArgumentNullException.ThrowIfNull(settings);
         settings.Validate();
-        _settings = new Settings
-        {
-            UnlockRssiThreshold = settings.UnlockRssiThreshold,
-            LockRssiThreshold = settings.LockRssiThreshold,
-            DelayToLock = settings.DelayToLock,
-            SignalTimeout = settings.SignalTimeout,
-            LockOnSignalLoss = settings.LockOnSignalLoss,
-            PreventLockWhileActive = settings.PreventLockWhileActive,
-            UnlockDeviceLogic = settings.UnlockDeviceLogic,
-            LockDeviceLogic = settings.LockDeviceLogic,
-        };
+        return settings.Clone();
     }
 
     private static void ResetForSuspend(DeviceState state)

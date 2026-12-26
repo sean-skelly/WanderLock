@@ -10,7 +10,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     private readonly DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
     private readonly FakeLaunchAtLogin _launch = new();
     private readonly Mock<ITrayHost> _host = new();
-    private readonly Mock<IUnlockRequester> _unlock = new();
+    private readonly Mock<IUnlockSupport> _unlockSupport = new();
     private BleService _ble = null!;
     private SettingsService _settings = null!;
     private DeviceViewModel _devices = null!;
@@ -22,7 +22,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     private readonly Mock<IReleaseSource> _releases = new();
     private UpdateChecker _updates = null!;
 
-    public TrayMenuViewModelTests() => Create(new BleService());
+    public TrayMenuViewModelTests() => Create(new BleService(new SimulatedAdvertisementSource()));
 
     private void Create(BleService ble)
     {
@@ -33,7 +33,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _settings.Settings.MinimumRssi = null;
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>());
         _monitor = new ProximityMonitor(() => _now, _settings.Settings);
-        var workstation = new DryRunWorkstation();
+        var workstation = new DryRunWorkstation(() => true);
         _automation = new AutomationViewModel(workstation, _ble, TestStrings.English, () => _wallClock);
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation,
             _settings.Settings, _automation);
@@ -43,7 +43,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     private void CreateTray() =>
-        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlock.Object);
+        _tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object);
 
     /// <summary>Rebuild the menu with update checks on (they are off in the default fixture).</summary>
     private void UseUpdates(bool enabled = true, string release = "v1.3.0")
@@ -236,8 +236,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void NoDeviceMonitored_IsIdle()
     {
-        Assert.Equal("Device not selected", _tray.StatusText);
-        Assert.Equal(TrayIconState.Idle, _tray.IconState);
+        Assert.Equal("Device not selected", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Idle, _tray.Status.IconState);
     }
 
     [Fact]
@@ -246,8 +246,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Phone");
         RunSeconds(3);
 
-        Assert.Equal("Simulated Phone: -52dBm · Present", _tray.StatusText);
-        Assert.Equal(TrayIconState.Present, _tray.IconState);
+        Assert.Equal("Simulated Phone: -52dBm · Present", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
     }
 
     [Fact]
@@ -256,8 +256,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8);
 
-        Assert.Equal("Simulated Tag: -81dBm · Away", _tray.StatusText);
-        Assert.Equal(TrayIconState.Away, _tray.IconState);
+        Assert.Equal("Simulated Tag: -81dBm · Away", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Away, _tray.Status.IconState);
     }
 
     [Fact]
@@ -267,7 +267,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Watch");
         RunSeconds(3);
 
-        Assert.Equal("Detected 2/2, strongest -52dBm · Present", _tray.StatusText);
+        Assert.Equal("Detected 2/2, strongest -52dBm · Present", _tray.Status.Line);
     }
 
     [Fact]
@@ -276,7 +276,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         var unknown = Guid.NewGuid();
         _devices.SetMonitoring(unknown, true, out _);
 
-        Assert.StartsWith($"Device {unknown.ToString()[..8]}: Signal not detected", _tray.StatusText);
+        Assert.StartsWith($"Device {unknown.ToString()[..8]}: Signal not detected", _tray.Status.Line);
     }
 
     [Fact]
@@ -286,8 +286,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Create(new BleService(source, () => _now));
         _ble.StartWatching();
 
-        Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", _tray.StatusText);
-        Assert.Equal(TrayIconState.Paused, _tray.IconState);
+        Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Paused, _tray.Status.IconState);
         var devices = DeviceItems();
         Assert.Equal("Bluetooth is off, or this PC has no Bluetooth", devices[0].Text); // translatable, not the Windows code name
         Assert.False(devices[0].IsEnabled);
@@ -301,7 +301,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         _engine.Suspend();
 
-        Assert.Equal(TrayIconState.Paused, _tray.IconState);
+        Assert.Equal(TrayIconState.Paused, _tray.Status.IconState);
     }
 
     [Fact]
@@ -313,13 +313,13 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _engine.Suspend();
         _engine.Resume(); // awake, the phone not heard yet
 
-        Assert.EndsWith(" · Not seen since wake", _tray.StatusText);
-        Assert.Equal(TrayIconState.Paused, _tray.IconState);
+        Assert.EndsWith(" · Not seen since wake", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Paused, _tray.Status.IconState);
 
         RunSeconds(3);
 
-        Assert.EndsWith(" · Present", _tray.StatusText);
-        Assert.Equal(TrayIconState.Present, _tray.IconState);
+        Assert.EndsWith(" · Present", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
     }
 
     [Fact]
@@ -330,8 +330,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8); // the tag (-81 dBm) is away, the phone close: neither rule holds with "all away"
 
-        Assert.Equal("Detected 2/2, strongest -52dBm · Not all present", _tray.StatusText);
-        Assert.Equal(TrayIconState.Present, _tray.IconState);
+        Assert.Equal("Detected 2/2, strongest -52dBm · Not all present", _tray.Status.Line);
+        Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
     }
 
     [Fact]
@@ -340,8 +340,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         for (var i = 0; i < 10; i++)
             _devices.SetMonitoring(Guid.NewGuid(), true, out _);
 
-        Assert.StartsWith("BLE Unlock Win\n", _tray.ToolTip);
-        Assert.True(_tray.ToolTip.Length <= TrayMenuViewModel.MaxToolTipLength);
+        Assert.StartsWith("BLE Unlock Win\n", _tray.Status.ToolTip);
+        Assert.True(_tray.Status.ToolTip.Length <= TrayStatus.MaxToolTipLength);
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void UnlockSupport_Installed_OffersToRemove()
     {
-        _unlock.SetupGet(u => u.IsAvailable).Returns(true);
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
 
         _tray.BuildMenu().Single(i => i.Text == "Remove Unlock Support…").Invoke();
 
@@ -466,8 +466,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void UnlockSupport_FromAnOlderApp_OffersToUpdateIt_AndStillToRemoveIt()
     {
         // A new exe carries a new plug-in; the one installed by the old exe stays until it is installed again.
-        _unlock.SetupGet(u => u.IsAvailable).Returns(true);
-        _unlock.SetupGet(u => u.NeedsUpdate).Returns(true);
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
+        _unlockSupport.SetupGet(u => u.NeedsUpdate).Returns(true);
         var texts = _tray.BuildMenu().Select(i => i.Text).ToList();
 
         _tray.BuildMenu().Single(i => i.Text == "Update Unlock Support…").Invoke();
@@ -694,7 +694,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         for (var i = 0; i < DeviceMenu.MaxListedDevices + 5; i++)
             source.Advertise(0x001122334400 + (ulong)i, -40 - i, addressType: BleAddressType.Public);
         var weakest = BleService.CreateDeviceGuid("00:11:22:33:44:18");
-        _ble.AddMonitoredDevice(weakest);
+        _devices.SetMonitoring(weakest, true, out _);
 
         var items = DeviceItems();
 
@@ -737,6 +737,30 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void UnlockSettings_DevicesRecognisedByName_OnlyLockUntilAllowed()
+    {
+        // PLAN §6 decision 16: off by default, after a separator below the thresholds, with the reason in its tooltip.
+        var item = Submenu("Unlock Settings", "Unlock with Devices Recognised by Name");
+        var children = Menu("Unlock Settings").Children;
+        Assert.False(item.IsChecked);
+        Assert.True(item.IsEnabled);
+        Assert.True(children[^2].IsSeparator);
+        Assert.Equal(
+            "Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.",
+            item.ToolTip);
+
+        item.Invoke();
+
+        Assert.True(_settings.Settings.UnlockWithDevicesFollowedByName);
+        Assert.True(Submenu("Unlock Settings", "Unlock with Devices Recognised by Name").IsChecked);
+        Assert.Contains("\"UnlockWithDevicesFollowedByName\": true", File.ReadAllText(Path.Combine(_dir, "settings.json")));
+
+        Submenu("Unlock Settings", "Unlock with Devices Recognised by Name").Invoke(); // and back
+
+        Assert.False(_settings.Settings.UnlockWithDevicesFollowedByName);
+    }
+
+    [Fact]
     public void LockSettings_AnyOrAll()
     {
         Assert.True(Submenu("Lock Settings", "All").IsChecked);
@@ -757,7 +781,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         var lockItems = Menu("Lock Settings").Children.Where(i => !i.IsSeparator).Select(i => i.Text).ToList();
         var levels = Enumerable.Range(0, 14).Select(i => $"{-30 - 5 * i} dBm");
 
-        Assert.Equal(["Any", "All", "Disable", "⬆Closer", .. levels, "⬇Farther"], unlock);
+        Assert.Equal(["Any", "All", "Disable", "⬆Closer", .. levels, "⬇Farther", "Unlock with Devices Recognised by Name"], unlock);
         Assert.Equal(["Any", "All", "⬆Closer", .. levels, "⬇Farther", "Disable"], lockItems);
         Assert.False(Submenu("Unlock Settings", "⬆Closer").IsEnabled); // labels only
     }
@@ -793,7 +817,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         RunSeconds(8);
 
         Assert.Equal(-65, _settings.Settings.LockRssiThreshold);
-        Assert.Equal(TrayIconState.Away, _tray.IconState);
+        Assert.Equal(TrayIconState.Away, _tray.Status.IconState);
     }
 
     [Fact]
@@ -1107,7 +1131,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Menu_UsesTheLanguageItIsGiven()
     {
         var german = new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
-        var tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, german, _updates, _unlock.Object);
+        var tray = new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, german, _updates, _unlockSupport.Object);
 
         var texts = tray.BuildMenu().Select(i => i.Text).ToList();
 
@@ -1119,13 +1143,13 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Constructor_RejectsNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlock.Object));
+            new TrayMenuViewModel(null!, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, null!, TestStrings.English, _updates, _unlock.Object));
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, null!, TestStrings.English, _updates, _unlockSupport.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, null!, _updates, _unlock.Object));
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, null!, _updates, _unlockSupport.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, null!, _unlock.Object));
+            new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, null!, _unlockSupport.Object));
         Assert.Throws<ArgumentNullException>(() =>
             new TrayMenuViewModel(_ble, _devices, _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, null!));
     }

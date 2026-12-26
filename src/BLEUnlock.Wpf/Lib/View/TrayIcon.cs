@@ -72,14 +72,14 @@ public sealed partial class TrayIcon : IDisposable
         if (_menu.Visible)
             _builder.Reconcile(_menu.Items, _viewModel.BuildMenu());
 
-        var state = _viewModel.IconState;
+        var state = _viewModel.Status.IconState;
         if (state != _shownState)
         {
             _notifyIcon.Icon = _icons[state];
             _shownState = state;
         }
 
-        var tip = _viewModel.ToolTip;
+        var tip = _viewModel.Status.ToolTip;
         if (_notifyIcon.Text != tip)
             _notifyIcon.Text = tip;
     }
@@ -124,7 +124,7 @@ public sealed partial class TrayIcon : IDisposable
 
     // There's no WinForms message loop to catch a failed menu action; keep the tray app alive and report it.
     private static void ShowError(string message) =>
-        System.Windows.MessageBox.Show(message, "BLE Unlock Win", System.Windows.MessageBoxButton.OK,
+        System.Windows.MessageBox.Show(message, AppInfo.Name, System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Error);
 
     /// <summary>The macOS padlocks (filled while the device is close), in the taskbar's colour.</summary>

@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Startade skärmsläckaren</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Stängde av skärmen</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>Skulle låsa datorn</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Skulle starta skärmsläckaren</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -89,7 +99,7 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_error_disabled_by_policy" xml:space="preserve">
-    <value>Bluetooth har stängts av av din organisation</value>
+    <value>Din organisation har stängt av Bluetooth</value>
     <comment>en: Bluetooth is turned off by your organization
 [draft]</comment>
   </data>
@@ -128,8 +138,9 @@
 [draft]</comment>
   </data>
   <data name="cancel" xml:space="preserve">
-    <value>Avbryta</value>
-    <comment>en: Cancel</comment>
+    <value>Avbryt</value>
+    <comment>en: Cancel
+[draft]</comment>
   </data>
   <data name="changing_address" xml:space="preserve">
     <value>växlande adress</value>
@@ -238,7 +249,7 @@
 [draft]</comment>
   </data>
   <data name="download_update" xml:space="preserve">
-    <value>Hämta</value>
+    <value>Ladda ned</value>
     <comment>en: Download
 [draft]</comment>
   </data>
@@ -255,6 +266,11 @@
   <data name="dry_run_locked" xml:space="preserve">
     <value>Testkörning: Den här datorn skulle ha låsts.</value>
     <comment>en: Dry run: this computer would have been locked.
+[draft]</comment>
+  </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Testkörning: Skärmsläckaren skulle ha startats.</value>
+    <comment>en: Dry run: the screensaver would have been started.
 [draft]</comment>
   </data>
   <data name="dry_run_tag" xml:space="preserve">
@@ -345,15 +361,16 @@
 [draft]</comment>
   </data>
   <data name="not_detected" xml:space="preserve">
-    <value>Ingen enhet upptäcktes</value>
-    <comment>en: Signal not detected</comment>
+    <value>Ingen signal upptäcktes</value>
+    <comment>en: Signal not detected
+[draft]</comment>
   </data>
   <data name="notification_device_away" xml:space="preserve">
     <value>Enheten är borta</value>
     <comment>en: Device is away</comment>
   </data>
   <data name="notification_display_off" xml:space="preserve">
-    <value>Skärmen har stängts av av BLE Unlock Win.</value>
+    <value>BLE Unlock Win har stängt av skärmen.</value>
     <comment>en: The display has been turned off by BLE Unlock Win.
 [draft]</comment>
   </data>
@@ -365,9 +382,15 @@
     <value>Signalen är förlorad</value>
     <comment>en: Signal is lost</comment>
   </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>BLE Unlock Win har startat skärmsläckaren.</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
-    <value>En updatering finns tillgänglig.</value>
-    <comment>en: Update is available.</comment>
+    <value>En uppdatering finns tillgänglig.</value>
+    <comment>en: Update is available.
+[draft]</comment>
   </data>
   <data name="notify_on_lock" xml:space="preserve">
     <value>Meddela vid låsning</value>
@@ -423,8 +446,9 @@
 [draft]</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
-    <value>Inget lösenordet har angetts.</value>
-    <comment>en: Password is not set.</comment>
+    <value>Inget lösenord har angetts.</value>
+    <comment>en: Password is not set.
+[draft]</comment>
   </data>
   <data name="password_rejected" xml:space="preserve">
     <value>Det sparade lösenordet fungerade inte. Om ditt Windows-lösenord har ändrats använder du Ange lösenord…</value>
@@ -452,7 +476,7 @@
 [draft]</comment>
   </data>
   <data name="presence_not_seen_since_wake" xml:space="preserve">
-    <value>Inte sedd sedan uppvaknandet</value>
+    <value>Inte sedd sedan datorn vaknade</value>
     <comment>en: Not seen since wake
 [draft]</comment>
   </data>
@@ -481,7 +505,7 @@
 [draft]</comment>
   </data>
   <data name="reason_lost" xml:space="preserve">
-    <value>förlorad</value>
+    <value>signal förlorad</value>
     <comment>en: lost
 [draft]</comment>
   </data>
@@ -517,6 +541,11 @@
   <data name="scanning" xml:space="preserve">
     <value>Skannar…</value>
     <comment>en: Scanning…</comment>
+  </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Skärmsläckaren senast startad</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
   </data>
   <data name="seconds" xml:space="preserve">
     <value>sekunder</value>
@@ -573,6 +602,16 @@
     <comment>en: Unlock support was removed.
 [draft]</comment>
   </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Lås upp med enheter som känns igen på namn</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Vem som helst kan ge en enhet samma namn. När detta är av låser en enhet som känns igen på sitt namn bara datorn.</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+[draft]</comment>
+  </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} är tillgänglig.</value>
     <comment>en: BLE Unlock Win {0} is available.
@@ -609,7 +648,7 @@
 [draft]</comment>
   </data>
   <data name="updates_available" xml:space="preserve">
-    <value>Uppdateringar (tillgänglig)</value>
+    <value>Uppdateringar (tillgängliga)</value>
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>

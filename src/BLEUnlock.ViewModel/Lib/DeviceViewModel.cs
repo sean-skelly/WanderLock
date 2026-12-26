@@ -1,17 +1,16 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace BLEUnlock.ViewModel;
 
 /// <summary>
 /// Starting and stopping monitoring of a device, for the tray menu's Devices list, and following a device with
-/// changing addresses by its name. The BLE service's monitored set is the single source of truth.
+/// changing addresses by its name.
 /// </summary>
 /// <remarks>
-/// Monitoring changes are saved through the settings service.
+/// The settings own the set of monitored devices: it is changed only there, and <see cref="SettingsBinding"/> hands it to
+/// Bluetooth.
 /// </remarks>
 /// <param name="toasts">Reports the result of following a device by name, which ends after the menu has closed.</param>
-public partial class DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService,
-    IToastNotifier toasts) : ObservableObject
+public class DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService,
+    IToastNotifier toasts)
 {
     private readonly IBleService _bleService = bleService ?? throw new ArgumentNullException(nameof(bleService));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
@@ -22,8 +21,7 @@ public partial class DeviceViewModel(IBleService bleService, IStrings strings, I
     /// The outcome of the latest start ("Monitoring …") or name read, shown as a notification after a name read;
     /// empty before either, and after a device is stopped.
     /// </summary>
-    [ObservableProperty]
-    public partial string StatusText { get; set; } = string.Empty;
+    public string StatusText { get; private set; } = string.Empty;
 
     /// <summary>The tag of the notification reporting the result of following a device by name.</summary>
     public const string FollowTag = "follow";
@@ -48,11 +46,6 @@ public partial class DeviceViewModel(IBleService bleService, IStrings strings, I
             error = "";
             return true;
         }
-
-        if (monitor)
-            _bleService.AddMonitoredDevice(id);
-        else
-            _bleService.RemoveMonitoredDevice(id);
 
         var name = _bleService.GetDeviceName(id) ?? id.ToString();
         StatusText = monitor ? _strings.Format(Text.MonitoringDevice, name) : string.Empty;

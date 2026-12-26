@@ -37,9 +37,11 @@ internal sealed class FakeAdvertisementSource : IAdvertisementSource
 internal sealed class RecordingWorkstation : IWorkstation
 {
     public readonly List<string> Actions = [];
+    public bool LockWorks { get; set; } = true;
+    public bool HasScreensaver { get; set; } = true;
     public bool IsLocked => false;
-    public void Lock() => Actions.Add("lock");
-    public void StartScreensaver() => Actions.Add("screensaver");
+    public bool Lock() { Actions.Add("lock"); return LockWorks; }
+    public bool StartScreensaver() { Actions.Add("screensaver"); return HasScreensaver; }
     public void TurnOffDisplay() => Actions.Add("off");
     public void WakeDisplay() => Actions.Add("wake");
 }
@@ -60,7 +62,8 @@ internal sealed class XorProtector : ISecretProtector
 internal static class TestEngine
 {
     public static ProximityAutomationEngine Create(Settings settings) =>
-        new(new ProximityMonitor(() => TimeSpan.Zero, settings), Mock.Of<IIdleTimeSource>(), new DryRunWorkstation(), settings);
+        new(new ProximityMonitor(() => TimeSpan.Zero, settings), Mock.Of<IIdleTimeSource>(), new DryRunWorkstation(() => true), settings,
+            AutomationReactions.None);
 }
 
 /// <summary>Reads device names over a connection; each test completes the reads by hand.</summary>

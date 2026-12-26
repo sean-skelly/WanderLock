@@ -82,7 +82,8 @@ public interface IAutomationReaction
 {
     void AutomaticallyLocked(AutomaticLock locked) { }
     void UserReturned(PresenceUpdate update) { }
-    void ManuallyLocked() { }                              // Lock Screen Now
+    void ManuallyLocked(LockOutcome outcome) { }           // Lock Screen Now
+    void SessionLocked(LockKind kind) { }                  // Windows locked the session, for whatever reason
     void SessionUnlocked() { }                             // by anyone, after Unlocked or Intruded
     void UnlockRequested(UnlockRequest request) { }
     void Unlocked(UnlockRequest request) { }      // script "unlocked"
@@ -123,8 +124,7 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     void Tick();                              // once a second: retries scanning after a failure
     List<Device> GetNearbyDevices();          // heard in the last 30 s, strongest first, without waiting
 
-    void AddMonitoredDevice(Guid deviceId);
-    void RemoveMonitoredDevice(Guid deviceId);
+    void SetMonitoredDevices(IEnumerable<Guid> devices);  // from the settings, by SettingsBinding only
     HashSet<Guid> GetMonitoredUuids();        // a copy
 
     void SetPairedDevices(IEnumerable<PairedIdentity> devices);
@@ -134,8 +134,8 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
 
 public sealed class BleService : IBleService, IDisposable
 {
-    // No source: the three simulated devices (--simulate and most tests).
-    public BleService(IAdvertisementSource? source = null, Func<TimeSpan>? clock = null,
+    // The source: real Bluetooth, or SimulatedAdvertisementSource (--simulate and most tests).
+    public BleService(IAdvertisementSource source, Func<TimeSpan>? clock = null,
         IDeviceNameReader? nameReader = null);
 
     bool IsSimulated { get; }
@@ -146,7 +146,7 @@ public sealed class BleService : IBleService, IDisposable
 }
 ```
 
-The monitored set in `BleService` is the single source of truth for "is this device monitored"; `SettingsBinding` keeps it and the saved settings in step.
+The settings (`MonitoringUuids`) are the single source of truth for "is this device monitored"; `SettingsBinding` hands the set to `BleService`, at startup and after each change. To monitor a device, change the settings.
 
 ### IAdvertisementSource (scanning)
 
@@ -197,7 +197,7 @@ public interface ISettingsService
 
 For example, `Change(s => s.MonitoringUuids.Add(id))`, or `Change(s => s.Follow(name, companyId, model))` and `Change(s => s.Unfollow(name))` for a device followed by name.
 
-`SettingsService(string filePath, ISecretProtector protector)` is the implementation. It also has `AddPairedDevice(identityAddress, name, irk)`, which encrypts the key, and `RemovePairedDevice(identityAddress)`; both go through `Change`. A missing, unreadable or corrupt file gives the defaults; values that fail `Validate()` (a hand-edited file) give the defaults but keep the monitored, paired and followed devices. Saving errors are `IOException` or `UnauthorizedAccessException`.
+`SettingsService(string filePath, ISecretProtector protector)` is the implementation. It also has `AddPairedDevice(identityAddress, name, irk)`, which encrypts the key, and `RemovePairedDevice(identityAddress)`; both go through `Change`. A missing, unreadable or corrupt file gives the defaults; in a hand-edited file, each value that `Validate()` refuses gets its default (`Settings.ResetInvalidValues`) and the others are kept, so unlocking that was turned off stays off. Saving errors are `IOException` or `UnauthorizedAccessException`.
 
 ### IWorkstation and the proximity engine
 
@@ -205,24 +205,25 @@ For example, `Change(s => s.MonitoringUuids.Add(id))`, or `Change(s => s.Follow(
 public interface IWorkstation
 {
     bool IsLocked { get; }
-    void Lock();                 // LockWorkStation()
-    void StartScreensaver();
+    bool Lock();                 // LockWorkStation(); false if Windows refused
+    bool StartScreensaver();     // false if no screensaver is set
     void TurnOffDisplay();
     void WakeDisplay();
     bool IsSimulated => false;   // the dry run
 }
 ```
 
-`WindowsWorkstation` acts for real; `DryRunWorkstation` (the default until `--live`) only reports. Nothing is sent to the phone: it is only a source of RSSI readings (PLAN §4 Risk 1).
+`WindowsWorkstation` acts for real; `DryRunWorkstation(Func<bool> isScreensaverSet)` (the default until `--live`) only reports, and like the real one starts no screensaver when none is set in Windows (`WindowsWorkstation.IsScreensaverSet`). Nothing is sent to the phone: it is only a source of RSSI readings (PLAN §4 Risk 1).
 
 | Type | Role (macOS equivalent) |
 |------|-------------------------|
 | `ProximityMonitor` | Presence per monitored device from RSSI samples, combined with the any/all rules; reports each update to its one listener, the engine (`BLE.swift` monitoring timers) |
 | `ProximityAutomationEngine` | Decides to lock; then passes each update, and each lock as it happens, to its one listener, the unlocker (`Listen`); then reports locks and returns to the reactions (`IAutomationReaction`) |
-| `ProximityUnlocker` | Unlocks through the sign-in plug-in (`IUnlockRequester`); listens to the engine, Lock Screen Now and the session; then reports `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked` and `SessionUnlocked` to the reactions |
+| `ProximityUnlocker` | Unlocks through the sign-in plug-in (`IUnlockRequester`); listens to the engine, Lock Screen Now and the session; then reports `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionLocked` and `SessionUnlocked` to the reactions |
 | `AutomationReactions` | Tells the parts that react, in a written order, each failure isolated (see Interfaces) |
 | `ProximityAutomationHost` | Feeds Bluetooth samples, sleep/wake and Bluetooth availability into the engine |
-| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off); Lock Screen Now |
+| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off; also locked when no screensaver is set); Lock Screen Now |
+| `LockOutcome` | What locking came to: `SessionLocked`, `ScreensaverStarted` (Windows may lock the session with it, or not), `DisplayOff`, or `None` when Windows refused. `AutomaticLock.Outcome` and `ManuallyLocked` carry it; a lock with `None` is not reported, and the engine tries again each second |
 
 ### Notifications
 
@@ -265,7 +266,7 @@ The tray menu (macOS `AppDelegate`'s status menu). `TrayIcon` rebuilds the WinFo
 | Member | Behavior |
 |--------|----------|
 | `BuildMenu()` | The whole menu as `TrayMenuItem`s: status, Devices, lock and unlock settings, Minimum RSSI, app items, Quit |
-| `StatusText`, `ToolTip`, `IconState` | The status line, the tray tooltip (at most 127 characters) and the icon (present, away, paused…) |
+| `Status` | A `TrayStatus`: `Line` (the status line), `ToolTip` (at most 127 characters) and `IconState` (present, away, paused…) |
 | `ShowDeviceDetails` | Shift held: device entries show their address and ID |
 | `CheckForUpdatesAsync()` | Check for Updates… |
 
@@ -316,7 +317,7 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 
 - **Dry run by default:** locking and unlocking are reported, not performed, until `--live` (PLAN §6).
 - **Following by name** depends on the phone being paired with the PC (an unpaired iPhone only says "iPhone") and hasn't yet been tested with a phone in the app.
-- **Simulated Bluetooth** (`--simulate`, and `new BleService()` in tests): after `StartWatching()`, `GetNearbyDevices()` returns "Simulated Phone" (`00:11:22:33:44:55`, −52 dBm), "Simulated Watch" (`AA:BB:CC:DD:EE:FF`, −67 dBm) and "Simulated Tag" (`12:34:56:78:9A:BC`, −81 dBm).
+- **Simulated Bluetooth** (`--simulate`, and `new BleService(new SimulatedAdvertisementSource())` in tests): after `StartWatching()`, `GetNearbyDevices()` returns "Simulated Phone" (`00:11:22:33:44:55`, −52 dBm), "Simulated Watch" (`AA:BB:CC:DD:EE:FF`, −67 dBm) and "Simulated Tag" (`12:34:56:78:9A:BC`, −81 dBm).
 
 ---
 

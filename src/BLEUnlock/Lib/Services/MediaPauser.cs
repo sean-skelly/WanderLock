@@ -17,7 +17,8 @@ public interface IMediaSessions
 /// <summary>
 /// Pause media while locked (macOS "Pause Now Playing while Locked", AppDelegate.pauseNowPlaying and
 /// playNowPlaying): pause what is playing when the app locks the PC or turns the display off, and resume only
-/// that after the session is unlocked, or when the user returns to a display that was only turned off.
+/// that after the session is unlocked, or when the user returns to a PC that was never locked (only the display was
+/// turned off, or the screensaver ran).
 /// </summary>
 /// <param name="settings">The current settings, read at each lock.</param>
 public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) : IAutomationReaction
@@ -25,29 +26,38 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
     private readonly IMediaSessions _media = media ?? throw new ArgumentNullException(nameof(media));
     private readonly Func<Settings> _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly HashSet<string> _paused = [];
-    private bool _onlyDisplayOff; // the last lock only turned the display off
+    private bool _resumeOnReturn; // the last lock has not locked the session: only the display is off, or the screensaver runs
     private Task _pausing = Task.CompletedTask; // pauses still waiting for Windows' answer; a resume waits for them
 
-    // A lock the user asked for (Lock Screen Now) is always real.
-    public void ManuallyLocked()
+    // A lock the user asked for (Lock Screen Now) is always real. A screensaver may lock nothing, though, and nobody
+    // reports when it ends, so with it media waits for SessionLocked: paused now, it might never be resumed.
+    public void ManuallyLocked(LockOutcome outcome)
     {
-        _onlyDisplayOff = false;
-        Pause();
+        _resumeOnReturn = false;
+        if (outcome != LockOutcome.ScreensaverStarted)
+            Pause();
+    }
+
+    // Now only an unlock brings the user back, also when it was the screensaver or a display turned off before.
+    public void SessionLocked(LockKind kind)
+    {
+        _resumeOnReturn = false;
+        if (kind == LockKind.Manual)
+            Pause(); // finds nothing left to pause, unless Lock Screen Now started the screensaver
     }
 
     public void AutomaticallyLocked(AutomaticLock locked)
     {
         if (locked.IsSimulated)
             return;
-        _onlyDisplayOff = !locked.LockedSession;
+        _resumeOnReturn = locked.Outcome != LockOutcome.SessionLocked;
         Pause();
     }
 
-    // With a real lock the user is back only once the session is unlocked; a display that was only
-    // turned off is back on as soon as the engine reports the return.
+    // With a locked session the user is back only once it is unlocked; without one, as soon as the engine reports it.
     public void UserReturned(PresenceUpdate update)
     {
-        if (_onlyDisplayOff)
+        if (_resumeOnReturn)
             _ = ResumeAsync();
     }
 
@@ -73,7 +83,7 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
 
     private async Task ResumeAsync()
     {
-        _onlyDisplayOff = false;
+        _resumeOnReturn = false;
         await _pausing; // an unlock right after the lock: resume what that pause paused, not leave it paused
         if (_paused.Count == 0)
             return;

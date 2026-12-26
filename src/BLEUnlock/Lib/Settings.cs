@@ -39,8 +39,8 @@ public enum UnlockStrategy
 public static class UnlockStrategyExtensions
 {
     /// <summary>
-    /// Whether the strategy locks the session, rather than only turning the display off. The one place this is
-    /// decided: the engine, the unlocker and the parts that react all ask here, so they can't disagree. A value this
+    /// Whether the strategy locks the session, rather than only turning the display off. Only the
+    /// engine asks, before it acts: what came of it is <see cref="LockOutcome"/>. A value this
     /// version doesn't know (a hand-edited settings file) is a lock, as the engine performs it.
     /// </summary>
     public static bool LocksSession(this UnlockStrategy strategy) => strategy != UnlockStrategy.BlankScreen;
@@ -137,6 +137,12 @@ public class Settings
     public OtherLockUnlock OtherLockUnlock { get; set; } = OtherLockUnlock.AwayAndBack;
 
     /// <summary>
+    /// Whether a device followed by its name may unlock the PC; off, it only locks it (PLAN §6 decision 16: anyone can
+    /// give a device the same name)
+    /// </summary>
+    public bool UnlockWithDevicesFollowedByName { get; set; } = false;
+
+    /// <summary>
     /// Devices weaker than this (dBm) are left out of the device list unless monitored; null lists every device
     /// (macOS "Set Minimum RSSI", default -70)
     /// </summary>
@@ -201,6 +207,13 @@ public class Settings
         FollowedDevices.Add(new FollowedDevice(name, companyId, model));
     }
 
+    /// <summary>
+    /// Whether <paramref name="device"/> may unlock the PC: any device, except one followed by name while
+    /// <see cref="UnlockWithDevicesFollowedByName"/> is off
+    /// </summary>
+    public bool MayUnlockWith(Guid device) =>
+        UnlockWithDevicesFollowedByName || !FollowedDevices.Any(followed => followed.Id == device);
+
     /// <summary>Stop following a device by name.</summary>
     public void Unfollow(string name) => FollowedDevices.RemoveAll(f => f.Name == name);
 
@@ -227,22 +240,49 @@ public class Settings
     /// <summary>
     /// Validate settings are within acceptable ranges
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Names the first setting that isn't.</exception>
     public void Validate()
     {
-        if (UnlockRssiThreshold >= 0)
-            throw new ArgumentOutOfRangeException(nameof(UnlockRssiThreshold), "RSSI threshold must be negative");
+        foreach (var (name, problem, _) in InvalidValues())
+            throw new ArgumentOutOfRangeException(name, problem);
+    }
 
+    /// <summary>
+    /// Give each setting that <see cref="Validate"/> refuses (a hand-edited file) its default, and leave the others as
+    /// they are: resetting them too could turn unlocking back on for a user who turned it off
+    /// </summary>
+    public void ResetInvalidValues()
+    {
+        var defaults = new Settings();
+        foreach (var (_, _, reset) in InvalidValues())
+            reset(defaults);
+    }
+
+    /// <summary>
+    /// The settings outside their range, one after the other: each check sees the values already reset by the ones before
+    /// </summary>
+    private IEnumerable<(string Name, string Problem, Action<Settings> Reset)> InvalidValues()
+    {
+        if (UnlockRssiThreshold >= 0)
+            yield return (nameof(UnlockRssiThreshold), "RSSI threshold must be negative",
+                defaults => UnlockRssiThreshold = defaults.UnlockRssiThreshold);
+
+        // Either threshold may be the wrong one, and one default need not fit the other value: reset the pair.
         if (LockRssiThreshold > UnlockRssiThreshold)
-            throw new ArgumentOutOfRangeException(nameof(LockRssiThreshold), "Lock RSSI threshold must be worse than unlock threshold");
+            yield return (nameof(LockRssiThreshold), "Lock RSSI threshold must be worse than unlock threshold",
+                defaults => (UnlockRssiThreshold, LockRssiThreshold) = (defaults.UnlockRssiThreshold, defaults.LockRssiThreshold));
 
         if (DelayToLock < 0)
-            throw new ArgumentOutOfRangeException(nameof(DelayToLock), "Delay to lock must not be negative");
+            yield return (nameof(DelayToLock), "Delay to lock must not be negative",
+                defaults => DelayToLock = defaults.DelayToLock);
 
         if (SignalTimeout <= 0)
-            throw new ArgumentOutOfRangeException(nameof(SignalTimeout), "Signal timeout must be positive");
+            yield return (nameof(SignalTimeout), "Signal timeout must be positive",
+                defaults => SignalTimeout = defaults.SignalTimeout);
 
         if (MinimumRssi >= 0)
-            throw new ArgumentOutOfRangeException(nameof(MinimumRssi), "Minimum RSSI must be negative");
+            yield return (nameof(MinimumRssi), "Minimum RSSI must be negative",
+                defaults => MinimumRssi = defaults.MinimumRssi);
     }
 }
 

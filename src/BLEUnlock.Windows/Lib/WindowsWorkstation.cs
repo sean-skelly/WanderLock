@@ -11,6 +11,9 @@ namespace BLEUnlock.Windows;
 /// </summary>
 public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
 {
+    private const string UserDesktopKey = @"Control Panel\Desktop";
+    private const string PolicyDesktopKey = @"Software\Policies\Microsoft\Windows\Control Panel\Desktop";
+
     private volatile bool _isLocked;
     private bool _disposed;
 
@@ -22,21 +25,25 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
     public bool IsLocked => _isLocked;
 
     [ExcludeFromCodeCoverage(Justification = "Calls Win32 LockWorkStation, which would lock the test machine")]
-    public void Lock()
+    public bool Lock()
     {
         // LockWorkStation is asynchronous; record the lock now so a second check can't lock again
         // before the SessionLock notification arrives.
         if (LockWorkStation())
+        {
             _isLocked = true;
-        else
-            Debug.WriteLine($"[Workstation] LockWorkStation failed ({Marshal.GetLastPInvokeError()})");
+            return true;
+        }
+        Debug.WriteLine($"[Workstation] LockWorkStation failed ({Marshal.GetLastPInvokeError()})");
+        return false;
     }
 
     [ExcludeFromCodeCoverage(Justification = "Posts a Win32 message that starts the screensaver")]
-    public void StartScreensaver()
+    public bool StartScreensaver()
     {
-        // The default window procedure starts the configured screensaver; nothing happens if none is set.
-        PostMessageW(GetDesktopWindow(), WM_SYSCOMMAND, SC_SCREENSAVE, 0);
+        // The default window procedure starts the configured screensaver, and silently does nothing if none is set.
+        return IsScreensaverSet()
+            && PostMessageW(GetDesktopWindow(), WM_SYSCOMMAND, SC_SCREENSAVE, 0);
     }
 
     [ExcludeFromCodeCoverage(Justification = "Broadcasts the Win32 message that turns the display off")]
@@ -61,6 +68,21 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
         if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) != inputs.Length)
             Debug.WriteLine($"[Workstation] SendInput failed ({Marshal.GetLastPInvokeError()})");
     }
+
+    /// <summary>Whether a screensaver is set in Windows, by the user or by a policy: without one there is none to start.</summary>
+    public static bool IsScreensaverSet() => HasScreensaver(PolicyDesktopKey, UserDesktopKey);
+
+    /// <summary>
+    /// Whether one of these keys under HKCU names a screensaver. With none chosen, as on a new Windows 11, the value is
+    /// missing.
+    /// </summary>
+    /// <param name="keyPaths">The keys to look in (tests use their own).</param>
+    public static bool HasScreensaver(params IEnumerable<string> keyPaths) =>
+        keyPaths.Any(path =>
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(path);
+            return key?.GetValue("SCRNSAVE.EXE") is string { Length: > 0 };
+        });
 
     /// <summary>
     /// Update the locked state from a session-switch notification.

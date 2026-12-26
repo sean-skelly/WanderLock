@@ -23,7 +23,7 @@ public sealed class BleService : IBleService, IDisposable
     public static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(5);
 
     private readonly Lock _lock = new();
-    private readonly HashSet<Guid> _monitoredDevices = [];
+    private HashSet<Guid> _monitoredDevices = []; // as the settings say (SettingsBinding)
     private readonly Dictionary<Guid, SeenDevice> _seenDevices = [];
     private readonly IAdvertisementSource _source;
     private readonly PairedDeviceResolver _paired = new();
@@ -52,16 +52,16 @@ public sealed class BleService : IBleService, IDisposable
     private static readonly Guid ExposureNotificationService = Guid.Parse("0000fd6f-0000-1000-8000-00805f9b34fb");
 
     /// <summary>
-    /// Create a BLE service; with no source it simulates Bluetooth.
+    /// Create a BLE service.
     /// </summary>
-    /// <param name="source">Where advertisements come from; null simulates Bluetooth.</param>
+    /// <param name="source">Where advertisements come from: real Bluetooth, or <see cref="SimulatedAdvertisementSource"/>.</param>
     /// <param name="clock">Monotonic time; defaults to <see cref="MonotonicClock"/>.</param>
     /// <param name="nameReader">Reads the name a device gives over a connection, for following devices by name;
     /// null: names can't be read (the simulated devices).</param>
-    public BleService(IAdvertisementSource? source = null, Func<TimeSpan>? clock = null,
+    public BleService(IAdvertisementSource source, Func<TimeSpan>? clock = null,
         IDeviceNameReader? nameReader = null)
     {
-        _source = source ?? new SimulatedAdvertisementSource();
+        _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? MonotonicClock.Now;
         _canReadNames = nameReader is not null;
         _named = new NameFollower(nameReader ?? new NoNameReader(), _clock);
@@ -144,31 +144,20 @@ public sealed class BleService : IBleService, IDisposable
     }
 
     /// <summary>
-    /// Add a device to the monitoring list
+    /// The devices to monitor; replaces any set before. The settings own the set: only <see cref="SettingsBinding"/>
+    /// hands it over, after each change of any setting, so the listener is told only if it differs.
     /// </summary>
-    public void AddMonitoredDevice(Guid deviceId)
+    public void SetMonitoredDevices(IEnumerable<Guid> devices)
     {
-        bool changed;
+        ArgumentNullException.ThrowIfNull(devices);
+        var wanted = devices.ToHashSet();
         lock (_lock)
         {
-            changed = _monitoredDevices.Add(deviceId);
+            if (_monitoredDevices.SetEquals(wanted))
+                return;
+            _monitoredDevices = wanted;
         }
-        if (changed)
-            _listener.Current.MonitoredChanged?.Invoke();
-    }
-
-    /// <summary>
-    /// Remove a device from the monitoring list
-    /// </summary>
-    public void RemoveMonitoredDevice(Guid deviceId)
-    {
-        bool changed;
-        lock (_lock)
-        {
-            changed = _monitoredDevices.Remove(deviceId);
-        }
-        if (changed)
-            _listener.Current.MonitoredChanged?.Invoke();
+        _listener.Current.MonitoredChanged?.Invoke();
     }
 
     /// <summary>

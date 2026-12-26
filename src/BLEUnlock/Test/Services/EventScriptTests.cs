@@ -9,7 +9,7 @@ public sealed class EventScriptTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
     private readonly Mock<IProcessLauncher> _launcher = new();
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
-    private readonly BleService _ble = new(); // simulated devices
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource()); // simulated devices
     private readonly Settings _settings = new() { DelayToLock = 2000, SignalTimeout = 30_000 };
     private readonly ProximityMonitor _monitor;
 
@@ -36,7 +36,7 @@ public sealed class EventScriptTests : IDisposable
     {
         var script = new EventScript(_monitor, _ble, _launcher.Object, ScriptPath);
         _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings, script);
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock() && w.StartScreensaver()), _settings, script);
         return script;
     }
 

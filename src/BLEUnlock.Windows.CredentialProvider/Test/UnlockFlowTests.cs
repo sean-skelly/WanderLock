@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
+using System.Security.Principal;
 using BLEUnlock.Windows.CredentialProvider.Interop;
 using BLEUnlock.Windows.CredentialProvider.Protocol;
 
@@ -15,13 +16,14 @@ public sealed unsafe partial class UnlockFlowTests
     private const uint Negotiate = 42;
 
     private TimeSpan _now = TimeSpan.FromSeconds(100);
+    private SecurityIdentifier? _signedIn; // the user signed in to the lock screen's session, for a "logon"
     private readonly Mock<ICredentialProviderEvents> _events = new();
     private readonly BleUnlockCredentialProvider _provider;
 
     public UnlockFlowTests()
     {
         _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>())).Returns(HResults.S_OK);
-        _provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null);
+        _provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
     }
 
     // The user and user array stay hand-written: their methods take raw pointers, which Moq can't set up.
@@ -111,7 +113,7 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(CredentialProviderGetSerializationResponse.ReturnCredentialFinished, response);
         Assert.Equal(Negotiate, serialization.AuthenticationPackage);
         Assert.Equal(Exports.ProviderClsid, serialization.CredentialProvider);
-        Assert.Equal(KerbUnlockLogon.Pack("MicrosoftAccount", "alex@example.com", "pw!"), bytes);
+        Assert.Equal(KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "MicrosoftAccount", "alex@example.com", "pw!"), bytes);
         var (Response, _, Bytes) = Serialize(credential);
         Assert.Equal(CredentialProviderGetSerializationResponse.NoCredentialFinished, Response);
         Assert.Empty(Bytes);
@@ -123,7 +125,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void AFailedPackageLookup_OffersNoCredential_AndUsesUpThePassword()
     {
         // The lookup comes before the password is packed, so nothing packed is left behind in unmanaged memory.
-        var provider = new BleUnlockCredentialProvider(() => _now, () => throw new InvalidOperationException("LSA"), "THISPC",
+        var provider = new BleUnlockCredentialProvider(() => _now, () => throw new InvalidOperationException("LSA"), "THISPC", () => _signedIn,
             startServer: _ => null);
         LockScreen(provider);
         Request(provider, "pw");
@@ -153,7 +155,7 @@ public sealed unsafe partial class UnlockFlowTests
         LockScreen(new FakeUser(UserSid, "alex"));
         Request(_provider, "pw");
 
-        Assert.Equal(KerbUnlockLogon.Pack("THISPC", "alex", "pw"), Serialize(OfferedCredential()).Bytes);
+        Assert.Equal(KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "THISPC", "alex", "pw"), Serialize(OfferedCredential()).Bytes);
     }
 
     [Fact]
@@ -162,7 +164,7 @@ public sealed unsafe partial class UnlockFlowTests
         LockScreen();
         Request(_provider, "pw");
 
-        _now += BleUnlockCredentialProvider.RequestLifetime + TimeSpan.FromSeconds(1);
+        _now += PendingPassword.Lifetime + TimeSpan.FromSeconds(1);
 
         Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
         Assert.Equal(0u, count);
@@ -202,7 +204,7 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(UnlockReply.PasswordRejected, Request(_provider, "old password"));
 
         // The next lock screen creates a new provider, which starts afresh.
-        var nextLock = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null);
+        var nextLock = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
         LockScreen(nextLock);
         Assert.Equal(UnlockReply.Accepted, Request(nextLock, "new password"));
     }
@@ -225,7 +227,7 @@ public sealed unsafe partial class UnlockFlowTests
     {
         var expiries = new List<Action>();
         var stopped = 0;
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
             schedule: (_, action) =>
             {
                 expiries.Add(action);
@@ -263,10 +265,10 @@ public sealed unsafe partial class UnlockFlowTests
     public void ARequestNobodyTakes_IsWipedByTheTimer()
     {
         var expiries = new List<Action>();
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
             schedule: (delay, action) =>
             {
-                Assert.Equal(BleUnlockCredentialProvider.RequestLifetime, delay);
+                Assert.Equal(PendingPassword.Lifetime, delay);
                 expiries.Add(action);
                 return new NoOpDisposable();
             });
@@ -288,9 +290,10 @@ public sealed unsafe partial class UnlockFlowTests
     [Fact]
     public void NotAdvised_OrAnotherScenario_IsNotLocked()
     {
+        _signedIn = new SecurityIdentifier(UserSid);
         Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
 
-        _provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0);
+        Assert.Equal(HResults.E_NOTIMPL, _provider.SetUsageScenario(CredentialProviderUsageScenario.CredUI, 0));
         _provider.SetUserArray(new FakeUsers(new FakeUser(UserSid, "alex")));
         _provider.Advise(_events.Object, 1);
         Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
@@ -300,8 +303,160 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
     }
 
+    // ----- A locked session that Windows reports as a "logon" (since Windows 10, with fast user switching on) -----
+
+    /// <summary>What LogonUI does in CPUS_LOGON.</summary>
+    /// <returns>Whether the provider takes part.</returns>
+    private bool LogonScreen(BleUnlockCredentialProvider provider, params ICredentialProviderUser[] users)
+    {
+        var hr = provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0);
+        provider.SetUserArray(new FakeUsers(users));
+        provider.Advise(_events.Object, 7);
+        return hr == HResults.S_OK;
+    }
+
     [Fact]
-    public void SeveralUsers_FailClosed()
+    public void ALogon_ToASessionSomeoneIsSignedInTo_IsUnlocked_WithALogonMessage()
+    {
+        _signedIn = new SecurityIdentifier(UserSid);
+
+        Assert.True(LogonScreen(_provider, new FakeUser(UserSid, @"MicrosoftAccount\alex@example.com")));
+        Assert.Equal(UnlockReply.Accepted, Request(_provider, "pw"));
+
+        Assert.Equal(KerbUnlockLogon.Pack(KerbLogonType.InteractiveLogon, "MicrosoftAccount", "alex@example.com", "pw"),
+            Serialize(OfferedCredential()).Bytes);
+    }
+
+    [Fact]
+    public void TheSignInAfterARestart_IsLeftAlone()
+    {
+        var started = 0;
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => null, startServer: _ =>
+        {
+            started++;
+            return null;
+        });
+
+        Assert.False(LogonScreen(provider, new FakeUser(UserSid, "alex")));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(provider, "pw"));
+        Assert.Equal(0, started); // no pipe either
+    }
+
+    [Fact]
+    public void ALogon_ListingAnotherUser_FailsClosed()
+    {
+        _signedIn = new SecurityIdentifier("S-1-5-21-1-2-3-1002");
+
+        LogonScreen(_provider, new FakeUser(UserSid, "alex"));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralUsers_TheSignedInOneIsUnlocked(bool isLogon)
+    {
+        // A PC with several accounts: LogonUI may list them all, and only one of them locked this session.
+        _signedIn = new SecurityIdentifier(UserSid);
+        FakeUser[] users = [new("S-1-5-21-1-2-3-1000", "a"), new(UserSid, "alex"), new("S-1-5-21-1-2-3-1002", "b")];
+        if (isLogon)
+            LogonScreen(_provider, users);
+        else
+            LockScreen(users);
+
+        Assert.Equal(UnlockReply.Accepted, Request(_provider, "pw"));
+
+        var credential = OfferedCredential();
+        Assert.Equal(HResults.S_OK, credential.GetUserSid(out var sid)); // the tile it belongs to
+        Assert.Equal(UserSid, Marshal.PtrToStringUni(sid));
+        Marshal.FreeCoTaskMem(sid);
+        Assert.Equal(KerbUnlockLogon.Pack(isLogon ? KerbLogonType.InteractiveLogon : KerbLogonType.WorkstationUnlock,
+            "THISPC", "alex", "pw"), Serialize(credential).Bytes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SeveralUsers_WithoutTheSignedInOne_FailClosed(bool isLogon)
+    {
+        _signedIn = new SecurityIdentifier("S-1-5-21-1-2-3-1009");
+        FakeUser[] users = [new(UserSid, "alex"), new("S-1-5-21-1-2-3-1002", "b")];
+        if (isLogon)
+            LogonScreen(_provider, users);
+        else
+            LockScreen(users);
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void AnUnlock_ListingAnotherUserThanTheSignedInOne_FailsClosed()
+    {
+        _signedIn = new SecurityIdentifier("S-1-5-21-1-2-3-1002");
+        LockScreen(new FakeUser(UserSid, "alex"));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void AUserWhoCannotBeRead_DoesNotHideTheSignedInOne()
+    {
+        _signedIn = new SecurityIdentifier(UserSid);
+        LogonScreen(_provider, new FakeUser("", ""), new FakeUser(UserSid, "alex"));
+
+        Assert.Equal(UnlockReply.Accepted, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void AUserWhoCannotBeRead_StillCountsAsListed()
+    {
+        // Who is signed in isn't known here, and two users are listed: it could be either.
+        LockScreen(new FakeUser("", ""), new FakeUser(UserSid, "alex"));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(_provider, "pw"));
+    }
+
+    [Fact]
+    public void ThePipe_OpensForTheSignedInUser_AmongSeveral()
+    {
+        var started = new List<string>();
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => new SecurityIdentifier(UserSid),
+            startServer: sid =>
+            {
+                started.Add(sid.Value);
+                return null;
+            });
+
+        LogonScreen(provider, new FakeUser("S-1-5-21-1-2-3-1002", "b"), new FakeUser(UserSid, "alex"));
+
+        Assert.Equal([UserSid], started);
+    }
+
+    [Fact]
+    public void IfTheSignedInUserCannotBeFound_ALogonIsLeftAlone()
+    {
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+            () => throw new InvalidOperationException("WTS"), startServer: _ => null);
+
+        Assert.False(LogonScreen(provider, new FakeUser(UserSid, "alex")));
+
+        Assert.Equal(UnlockReply.NotLocked, Request(provider, "pw"));
+    }
+
+    [Fact]
+    public void AnUnlock_DoesNotDependOnFindingTheSignedInUser()
+    {
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+            () => throw new InvalidOperationException("WTS"), startServer: _ => null);
+        LockScreen(provider);
+
+        Assert.Equal(UnlockReply.Accepted, Request(provider, "pw"));
+    }
+
+    [Fact]
+    public void SeveralUsers_FailClosed_IfTheSignedInOneIsNotKnown()
     {
         LockScreen(new FakeUser(UserSid, "a"), new FakeUser("S-1-5-21-1-2-3-1002", "b"));
 
@@ -313,7 +468,7 @@ public sealed unsafe partial class UnlockFlowTests
     {
         var started = new List<string>();
         var stopped = 0;
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: sid =>
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: sid =>
         {
             started.Add(sid.Value);
             return new Disposable(() => stopped++);
@@ -430,7 +585,7 @@ public sealed unsafe partial class UnlockFlowTests
             () => Request(_provider, "pw"));
 
         Assert.Equal(UnlockReply.Accepted, reply);
-        Assert.Equal(KerbUnlockLogon.Pack("MicrosoftAccount", "alex@example.com", "pw"), signedInWith);
+        Assert.Equal(KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "MicrosoftAccount", "alex@example.com", "pw"), signedInWith);
         Assert.Null(_provider.TakePassword()); // used once
     }
 
@@ -438,7 +593,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void RequestsTimersSignInsAndUnadvise_AtOnce_NeverDeadlock_AndUseEachPasswordOnce()
     {
         // The pipe thread, the expiry timers and LogonUI's thread all reach the provider at once.
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
             schedule: (_, action) => new Timer(_ => action(), null, TimeSpan.FromMilliseconds(Random.Shared.Next(0, 3)),
                 Timeout.InfiniteTimeSpan));
         LockScreen(provider);
@@ -498,5 +653,86 @@ public sealed unsafe partial class UnlockFlowTests
 
         Assert.Empty(errors);
         Assert.InRange(signIns, 0, accepted);
+    }
+
+    // ----- Crashes and hangs: whatever goes wrong here, LogonUI must carry on -----
+
+    /// <summary>Whether a call by LogonUI returns, on a thread of its own so that a hang fails the test only.</summary>
+    private static bool Answers(Action call)
+    {
+        var thread = new Thread(() => call()) { IsBackground = true };
+        thread.Start();
+        return thread.Join(TimeSpan.FromSeconds(5));
+    }
+
+    [Fact]
+    public void ASignedInUserLookupThatHangs_DoesNotHoldUpTheLockScreen()
+    {
+        // For a domain account the lookup may wait on the network; LogonUI calls on the thread that draws the lock screen.
+        using var never = new ManualResetEventSlim();
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+            () =>
+            {
+                never.Wait(TestContext.Current.CancellationToken);
+                return new SecurityIdentifier(UserSid);
+            }, startServer: _ => null)
+        { AnswerLimit = TimeSpan.FromMilliseconds(50) };
+
+        var result = HResults.S_OK;
+        var answered = Answers(() => result = provider.SetUsageScenario(CredentialProviderUsageScenario.Logon, 0));
+        never.Set();
+
+        Assert.True(answered);
+        Assert.Equal(HResults.E_NOTIMPL, result); // not known to be a locked session: left alone
+    }
+
+    [Fact]
+    public void ASignInPackageLookupThatHangs_DoesNotHoldUpTheLockScreen()
+    {
+        using var never = new ManualResetEventSlim();
+        var provider = new BleUnlockCredentialProvider(() => _now,
+            () =>
+            {
+                never.Wait(TestContext.Current.CancellationToken);
+                return Negotiate;
+            }, "THISPC", () => _signedIn, startServer: _ => null)
+        { AnswerLimit = TimeSpan.FromMilliseconds(50) };
+        LockScreen(provider);
+        Assert.Equal(UnlockReply.Accepted, Request(provider, "pw"));
+        Assert.Equal(HResults.S_OK, provider.GetCredentialAt(0, out var credential));
+
+        var response = CredentialProviderGetSerializationResponse.ReturnCredentialFinished;
+        var answered = Answers(() => credential!.GetSerialization(out response, out _, out _, out _));
+        never.Set();
+
+        Assert.True(answered);
+        Assert.Equal(CredentialProviderGetSerializationResponse.NoCredentialFinished, response);
+    }
+
+    [Fact]
+    public void AnUnexpectedException_ReachesLogonUIAsAnErrorCode()
+    {
+        // Methods without a try/catch of their own rely on the generated COM code to catch: an exception that got
+        // through to native code would end LogonUI.
+        var fail = false;
+        var provider = new BleUnlockCredentialProvider(() => fail ? throw new InvalidOperationException("broken") : _now,
+            () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
+        LockScreen(provider);
+        Assert.Equal(UnlockReply.Accepted, Request(provider, "pw"));
+        var native = ComInterfaceMarshaller<ICredentialProvider>.ConvertToUnmanaged(provider);
+        try
+        {
+            fail = true;
+
+            // Called through the COM vtable, as LogonUI does: IUnknown's three methods, then ICredentialProvider's.
+            var getCredentialCount = ((delegate* unmanaged<void*, uint*, uint*, int*, int>**)native)[0][9];
+            uint count, defaultIndex;
+            int autoLogon;
+            Assert.True(getCredentialCount(native, &count, &defaultIndex, &autoLogon) < 0); // FAILED(hr)
+        }
+        finally
+        {
+            ComInterfaceMarshaller<ICredentialProvider>.Free(native);
+        }
     }
 }

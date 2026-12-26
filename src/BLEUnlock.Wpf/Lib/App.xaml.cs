@@ -27,8 +27,8 @@ public partial class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         // The elevated copy started by Install / Remove Unlock Support: do that, report it, and exit.
-        var exitCode = UnlockSupportCommand.Run(e.Args, UnlockSupportInstaller.ForThisComputer(), new ResourceStrings(),
-            (text, isError) => MessageBox.Show(text, "BLE Unlock Win", MessageBoxButton.OK,
+        var exitCode = UnlockSupportCommand.Run(e.Args, UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild), new ResourceStrings(),
+            (text, isError) => MessageBox.Show(text, AppInfo.Name, MessageBoxButton.OK,
                 isError ? MessageBoxImage.Error : MessageBoxImage.Information),
             BundledUnlockSupport.Open, BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null);
         if (exitCode is { } code)
@@ -43,7 +43,7 @@ public partial class App : Application
             _singleInstance.Dispose();
             _singleInstance = null;
             MessageBox.Show(new ResourceStrings()[Text.AlreadyRunning],
-                "BLE Unlock Win", MessageBoxButton.OK, MessageBoxImage.Information);
+                AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -59,7 +59,7 @@ public partial class App : Application
             tray.ShowHint(_services.Strings[Text.RunningHintTitle], _services.Strings[Text.RunningHintText]);
 
         // macOS: ask for the password at launch when unlocking would need it and none is stored.
-        if (SetPasswordViewModel.ShouldAskAtLaunch(_services.Settings.Settings, _services.Passwords, _services.UnlockRequester.IsAvailable))
+        if (SetPasswordViewModel.ShouldAskAtLaunch(_services.Settings.Settings, _services.Passwords, _services.UnlockSupport.IsInstalled))
             _services.TrayHost.ShowSetPassword();
     }
 

@@ -48,4 +48,33 @@ public class WindowsWorkstationTests
         workstation.Dispose();
         workstation.Dispose();
     }
+
+    // ----- Whether there is a screensaver to start -----
+
+    [Theory]
+    [InlineData(null, null, false)] // as on a new Windows 11: starting it would silently do nothing
+    [InlineData("", null, false)]
+    [InlineData(@"C:\Windows\system32\Bubbles.scr", null, true)]
+    [InlineData(null, @"C:\Windows\system32\Bubbles.scr", true)] // set by policy
+    public void HasScreensaver_WhenTheUserOrAPolicyNamesOne(string? user, string? policy, bool expected)
+    {
+        var root = $@"Software\BLEUnlockWinTests\{Guid.NewGuid():N}";
+        try
+        {
+            string[] keys = [$@"{root}\User", $@"{root}\Policy"];
+            foreach (var (path, value) in keys.Zip([user, policy]))
+            {
+                if (value is null)
+                    continue;
+                using var key = Registry.CurrentUser.CreateSubKey(path);
+                key.SetValue("SCRNSAVE.EXE", value);
+            }
+
+            Assert.Equal(expected, WindowsWorkstation.HasScreensaver(keys));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
 }

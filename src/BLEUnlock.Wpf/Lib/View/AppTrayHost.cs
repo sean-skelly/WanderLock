@@ -97,7 +97,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     [ExcludeFromCodeCoverage(Justification = "Shows message boxes")]
     public void ShowUpdateResult(UpdateCheckResult result)
     {
-        const string caption = "BLE Unlock Win";
+        const string caption = AppInfo.Name;
         switch (result.Status)
         {
             case UpdateCheckStatus.Available:
@@ -123,7 +123,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
         };
         var page = new System.Windows.Forms.TaskDialogPage
         {
-            Caption = "BLE Unlock Win",
+            Caption = AppInfo.Name,
             Heading = _strings[Text.UpdateAvailableTitle],
             Text = _strings.Format(Text.UpdateAvailableMessage, result.Version),
             Icon = System.Windows.Forms.TaskDialogIcon.Information,

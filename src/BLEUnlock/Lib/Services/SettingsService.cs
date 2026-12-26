@@ -27,7 +27,7 @@ public sealed partial class SettingsService : ISettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "settings.json");
 
     /// <summary>
-    /// Load the settings file (defaults if missing or unreadable; invalid values fall back to their defaults).
+    /// Load the settings file (defaults if missing or unreadable; each invalid value falls back to its default).
     /// </summary>
     /// <param name="filePath">The settings file, usually <see cref="DefaultFilePath"/>.</param>
     /// <param name="protector">Encrypts paired-device keys (DPAPI for the current user in the app).</param>
@@ -130,33 +130,12 @@ public sealed partial class SettingsService : ISettingsService
             settings.MonitoringUuids ??= [];
             settings.PairedDevices ??= [];
             settings.FollowedDevices ??= [];
-            return WithValidValues(settings);
+            settings.ResetInvalidValues();
+            return settings;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             return GetDefaultSettings();
-        }
-    }
-
-    /// <summary>
-    /// Settings that fail <see cref="Settings.Validate"/> (a hand-edited file) fall back to the defaults,
-    /// keeping the monitored, paired and followed devices.
-    /// </summary>
-    private static Settings WithValidValues(Settings loaded)
-    {
-        try
-        {
-            loaded.Validate();
-            return loaded;
-        }
-        catch (ArgumentOutOfRangeException)
-        {
-            return new Settings
-            {
-                MonitoringUuids = loaded.MonitoringUuids,
-                PairedDevices = loaded.PairedDevices,
-                FollowedDevices = loaded.FollowedDevices,
-            };
         }
     }
 

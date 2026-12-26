@@ -17,7 +17,10 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     public UnlockSupportInstallerTests()
     {
         Directory.CreateDirectory(_dir);
-        _installer = new UnlockSupportInstaller(Registry.CurrentUser, _root, Path.Combine(_dir, "Program Files"));
+        _installer = Installer(untilRestart: false);
+        // Windows' own keys, there on every PC
+        foreach (var parent in new[] { ProviderKey, ClassKey })
+            Registry.CurrentUser.CreateSubKey($@"{_root}\{Path.GetDirectoryName(parent)}").Dispose();
     }
 
     public void Dispose()
@@ -33,6 +36,13 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     }
 
     private static string Clsid => Exports.ProviderClsid.ToString("B").ToUpperInvariant();
+
+    private static string ProviderKey => $@"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{Clsid}";
+
+    private static string ClassKey => $@"SOFTWARE\Classes\CLSID\{Clsid}";
+
+    private UnlockSupportInstaller Installer(bool untilRestart) =>
+        new(Registry.CurrentUser, _root, Path.Combine(_dir, "Program Files"), untilRestart);
 
     /// <summary>A stand-in for the native DLL: a file with no .NET metadata.</summary>
     private string NativeDll()
@@ -50,6 +60,13 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     }
 
     [Fact]
+    public void ThePlugIn_HasTheAppsName()
+    {
+        // The plug-in can't refer to the model, so its tile's name is a copy.
+        Assert.Equal(AppInfo.Name, BleUnlockCredentialProvider.Label);
+    }
+
+    [Fact]
     public void Install_CopiesTheDll_AndRegistersIt()
     {
         _installer.Install(NativeDll());
@@ -60,6 +77,7 @@ public sealed class UnlockSupportInstallerTests : IDisposable
         Assert.Equal("BLE Unlock Win", Value($@"SOFTWARE\Classes\CLSID\{Clsid}"));
         Assert.Equal(installed, Value($@"SOFTWARE\Classes\CLSID\{Clsid}\InprocServer32"));
         Assert.Equal("Apartment", Value($@"SOFTWARE\Classes\CLSID\{Clsid}\InprocServer32", "ThreadingModel"));
+        Assert.Equal(installed, _installer.InstalledDll);
         Assert.True(_installer.IsInstalled);
     }
 
@@ -93,11 +111,13 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     public void NotInstalled_AtFirst_OrWhenTheDllIsMissing()
     {
         Assert.False(_installer.IsInstalled);
+        Assert.Equal("", _installer.InstalledDll);
 
         _installer.Install(NativeDll());
         File.Delete(Path.Combine(_dir, "Program Files", "BLEUnlockWin.CredentialProvider.dll"));
 
         Assert.False(_installer.IsInstalled);
+        Assert.Equal("", _installer.InstalledDll);
     }
 
     [Fact]
@@ -131,66 +151,82 @@ public sealed class UnlockSupportInstallerTests : IDisposable
         Assert.False(_installer.IsInstalled);
     }
 
-    // ----- Whether the installed plug-in is the one this app carries -----
-
-    private static Func<Stream?> Carried(params byte[] image) => () => new MemoryStream(image);
-
-    [Fact]
-    public void NotOutdated_WhenNotInstalled()
-    {
-        Assert.False(_installer.IsOutdated(Carried(0x4D, 0x5A, 2)));
-    }
-
-    [Fact]
-    public void NotOutdated_WhenTheInstalledPlugInIsTheCarriedOne()
-    {
-        _installer.Install(new MemoryStream([0x4D, 0x5A, 2]));
-
-        Assert.False(_installer.IsOutdated(Carried(0x4D, 0x5A, 2)));
-    }
-
-    [Fact]
-    public void Outdated_WhenTheAppCarriesADifferentPlugIn_UntilItIsInstalled()
-    {
-        // The app was updated, the plug-in installed by the old one wasn't.
-        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
-        var carried = Carried(0x4D, 0x5A, 2, 2);
-
-        Assert.True(_installer.IsOutdated(carried));
-
-        using (var stream = carried())
-            _installer.Install(stream!);
-
-        Assert.False(_installer.IsOutdated(carried));
-    }
-
-    [Fact]
-    public void NotOutdated_WhenTheAppCarriesNoPlugIn()
-    {
-        // A normal (not published) build: there is nothing to update to.
-        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
-
-        Assert.False(_installer.IsOutdated(() => null));
-    }
-
-    [Fact]
-    public void TheCarriedPlugIn_IsReadOnce_AndTheInstalledOne_OnlyWhenItChanges()
-    {
-        // The tray menu asks every second while it is open.
-        _installer.Install(new MemoryStream([0x4D, 0x5A, 1]));
-        var opened = 0;
-        Func<Stream?> carried = () => { opened++; return new MemoryStream([0x4D, 0x5A, 2]); };
-
-        for (var i = 0; i < 5; i++)
-            Assert.True(_installer.IsOutdated(carried));
-
-        Assert.Equal(1, opened);
-    }
-
     [Fact]
     public void DefaultSource_IsTheNativeFolderNextToTheApp()
     {
         Assert.Equal(Path.Combine(AppContext.BaseDirectory, "native", "BLEUnlockWin.CredentialProvider.dll"),
             UnlockSupportInstaller.DefaultSource);
+    }
+
+    /// <summary>
+    /// Whether Windows keeps the key in memory only, so that a restart removes it: it then refuses a lasting key inside.
+    /// </summary>
+    private bool IsGoneAfterARestart(string subKey)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey($@"{_root}\{subKey}", writable: true);
+        Assert.NotNull(key);
+        try
+        {
+            key.CreateSubKey("probe").Dispose();
+            key.DeleteSubKey("probe");
+            return false;
+        }
+        catch (IOException)
+        {
+            return true;
+        }
+    }
+
+    private bool[] AreGoneAfterARestart() =>
+        [IsGoneAfterARestart(ProviderKey), IsGoneAfterARestart(ClassKey), IsGoneAfterARestart($@"{ClassKey}\InprocServer32")];
+
+    [Fact]
+    public void InstallUntilRestart_RegistersInMemoryOnly()
+    {
+        // If the plug-in ever broke the lock screen, a restart must bring back the normal sign-in, with none of our code.
+        var installer = Installer(untilRestart: true);
+
+        installer.Install(NativeDll());
+
+        Assert.Equal([true, true, true], AreGoneAfterARestart());
+        Assert.True(installer.IsInstalled);
+        Assert.Equal("Apartment", Value($@"{ClassKey}\InprocServer32", "ThreadingModel"));
+    }
+
+    [Fact]
+    public void Install_Normally_Lasts()
+    {
+        _installer.Install(NativeDll());
+
+        Assert.Equal([false, false, false], AreGoneAfterARestart());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Install_ReplacesTheOtherKindOfRegistration(bool untilRestart)
+    {
+        // Windows ignores "in memory only" for a key that exists already.
+        Installer(!untilRestart).Install(NativeDll());
+
+        Installer(untilRestart).Install(NativeDll());
+
+        Assert.Equal([untilRestart, untilRestart, untilRestart], AreGoneAfterARestart());
+        Assert.True(_installer.IsInstalled);
+    }
+
+    [Fact]
+    public void AfterTheRestart_ItCountsAsNotInstalled_AndCanBeInstalledAgain()
+    {
+        var installer = Installer(untilRestart: true);
+        installer.Install(NativeDll());
+
+        // What the restart leaves: the DLL, without its registration.
+        Registry.CurrentUser.DeleteSubKeyTree($@"{_root}\{ProviderKey}");
+        Registry.CurrentUser.DeleteSubKeyTree($@"{_root}\{ClassKey}");
+
+        Assert.False(installer.IsInstalled);
+        installer.Install(NativeDll());
+        Assert.True(installer.IsInstalled);
     }
 }

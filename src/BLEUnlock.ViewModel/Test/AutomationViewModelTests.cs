@@ -7,7 +7,7 @@ public class AutomationViewModelTests
 {
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
-    private readonly BleService _ble = new();
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
     private readonly ProximityMonitor _monitor;
 
     public AutomationViewModelTests()
@@ -42,17 +42,17 @@ public class AutomationViewModelTests
     [Fact]
     public void IsDryRun_FollowsTheWorkstation()
     {
-        var (dryRun, first) = Create(new DryRunWorkstation());
+        var (dryRun, first) = Create(new DryRunWorkstation(() => true));
         Assert.True(dryRun.IsDryRun);
         first.Dispose(); // the monitor reports to one engine
 
-        Assert.False(Create(Mock.Of<IWorkstation>()).ViewModel.IsDryRun);
+        Assert.False(Create(Mock.Of<IWorkstation>(w => w.Lock())).ViewModel.IsDryRun);
     }
 
     [Fact]
     public void TheLock_IsTheLastAction_UntilSomethingElseHappens()
     {
-        var (vm, _) = Create(new DryRunWorkstation());
+        var (vm, _) = Create(new DryRunWorkstation(() => true));
         var tag = SimulatedTag;
         _monitor.SetMonitoredDevices([tag]);
         Assert.False(vm.LastActionIsLock);
@@ -67,7 +67,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_DescribesDryRunLock_WithDeviceName()
     {
-        var (vm, _) = Create(new DryRunWorkstation());
+        var (vm, _) = Create(new DryRunWorkstation(() => true));
         _monitor.SetMonitoredDevices([SimulatedTag]);
 
         Samples(SimulatedTag, -81, 6);
@@ -78,7 +78,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_DescribesRealLock_AndUnknownDevice()
     {
-        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
 
         _now += TimeSpan.FromSeconds(60);
@@ -91,7 +91,7 @@ public class AutomationViewModelTests
     public void LastActionText_DescribesBlankScreen_AndReturn()
     {
         var settings = new Settings { UnlockStrategy = UnlockStrategy.BlankScreen };
-        var (vm, _) = Create(new DryRunWorkstation(), settings);
+        var (vm, _) = Create(new DryRunWorkstation(() => true), settings);
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -106,7 +106,7 @@ public class AutomationViewModelTests
     public void LastActionText_DescribesARealBlankScreen_AndReturn()
     {
         var settings = new Settings { UnlockStrategy = UnlockStrategy.BlankScreen };
-        var (vm, _) = Create(Mock.Of<IWorkstation>(), settings);
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()), settings);
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -120,7 +120,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_DescribesReturnAfterLock()
     {
-        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -133,7 +133,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastActionText_IsEmptyInitially()
     {
-        var (vm, _) = Create(new DryRunWorkstation());
+        var (vm, _) = Create(new DryRunWorkstation(() => true));
 
         Assert.Equal("", vm.LastActionText);
         Assert.Equal("", vm.LastLockText);
@@ -144,7 +144,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastLockText_HasTheTimeAndReason_AndSurvivesTheReturn()
     {
-        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         var id = Guid.NewGuid();
         _monitor.SetMonitoredDevices([id]);
 
@@ -161,7 +161,7 @@ public class AutomationViewModelTests
     [Fact]
     public void LastLockText_SaysDryRun_AndDisplayOff()
     {
-        var (vm, _) = Create(new DryRunWorkstation(), new Settings { UnlockStrategy = UnlockStrategy.BlankScreen });
+        var (vm, _) = Create(new DryRunWorkstation(() => true), new Settings { UnlockStrategy = UnlockStrategy.BlankScreen });
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
 
         _now += TimeSpan.FromSeconds(60);
@@ -170,10 +170,41 @@ public class AutomationViewModelTests
         Assert.Equal($"Display last turned off (dry run): {_wallClock:t}, lost (unknown device)", vm.LastLockText);
     }
 
+    [Theory]
+    [InlineData(true, "Would start the screensaver", "Screensaver last started (dry run)")]
+    [InlineData(false, "Started the screensaver", "Screensaver last started")]
+    public void AStartedScreensaver_IsNotCalledALock(bool isDryRun, string action, string label)
+    {
+        var workstation = Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.StartScreensaver());
+        var (vm, _) = Create(workstation, new Settings { UseScreensaverToLock = true });
+        var id = Guid.NewGuid();
+        _monitor.SetMonitoredDevices([id]);
+
+        Samples(id, -90, 6);
+        Assert.Equal($"{action} (away: unknown device, -90 dBm)", vm.LastActionText);
+        Assert.Equal($"{label}: {_wallClock:t}, away (unknown device, -90 dBm)", vm.LastLockText);
+
+        Samples(id, -55, 5);
+        Assert.Equal("Returned: unknown device", vm.LastActionText);
+    }
+
+    [Theory]
+    [InlineData(true, "Would start the screensaver")]
+    [InlineData(false, "Would lock the PC")]
+    public void DryRun_SaysWhatTheScreensaverOptionWouldDoOnThisPC(bool isScreensaverSet, string action)
+    {
+        var (vm, _) = Create(new DryRunWorkstation(() => isScreensaverSet), new Settings { UseScreensaverToLock = true });
+        _monitor.SetMonitoredDevices([Guid.NewGuid()]);
+
+        Samples(_monitor.MonitoredDevices.Single(), -90, 6);
+
+        Assert.Equal($"{action} (away: unknown device, -90 dBm)", vm.LastActionText);
+    }
+
     [Fact]
     public void LastLockText_FromAnEarlierDay_IncludesTheDate()
     {
-        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
         var lockedAt = _wallClock;
 
@@ -189,7 +220,7 @@ public class AutomationViewModelTests
     [Fact]
     public void Constructor_RejectsNullArguments()
     {
-        var workstation = new DryRunWorkstation();
+        var workstation = new DryRunWorkstation(() => true);
 
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(null!, _ble, TestStrings.English));
         Assert.Throws<ArgumentNullException>(() => new AutomationViewModel(workstation, null!, TestStrings.English));
@@ -201,7 +232,7 @@ public class AutomationViewModelTests
     [InlineData(false, "Asked to unlock the PC (Simulated Tag)")]
     public void UnlockRequested_ShowsAsTheLastAction(bool simulated, string expected)
     {
-        var (vm, _) = Create(new DryRunWorkstation());
+        var (vm, _) = Create(new DryRunWorkstation(() => true));
 
         vm.UnlockRequested(new UnlockRequest(SimulatedTag, -55, simulated));
 

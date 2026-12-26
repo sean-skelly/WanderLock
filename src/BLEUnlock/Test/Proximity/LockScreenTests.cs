@@ -11,7 +11,9 @@ public class LockScreenTests
     [Fact]
     public void Default_LocksOnly()
     {
-        _workstation.LockAsConfigured(new Settings());
+        var outcome = _workstation.LockAsConfigured(new Settings());
+
+        Assert.Equal(LockOutcome.SessionLocked, outcome);
 
         Assert.Equal(["lock"], _workstation.Actions);
     }
@@ -28,19 +30,56 @@ public class LockScreenTests
     public void UseScreensaver_StartsTheScreensaverInsteadOfLocking()
     {
         // As on macOS, the screen-off option only applies to a real lock.
-        _workstation.LockAsConfigured(new Settings { UseScreensaverToLock = true, TurnOffScreenOnLock = true });
+        var outcome = _workstation.LockAsConfigured(new Settings { UseScreensaverToLock = true, TurnOffScreenOnLock = true });
 
         Assert.Equal(["screensaver"], _workstation.Actions);
+        Assert.Equal(LockOutcome.ScreensaverStarted, outcome);
+    }
+
+    [Fact]
+    public void ALockWindowsRefuses_LeavesTheScreenOn_AndSaysSo()
+    {
+        _workstation.LockWorks = false;
+
+        var outcome = _workstation.LockAsConfigured(new Settings { TurnOffScreenOnLock = true });
+
+        Assert.Equal(["lock"], _workstation.Actions); // a dark screen would look locked
+        Assert.Equal(LockOutcome.None, outcome);
+    }
+
+    [Fact]
+    public void WithoutAScreensaverToStart_LocksNormally()
+    {
+        // Nothing would happen otherwise, and the PC would stay open.
+        _workstation.HasScreensaver = false;
+
+        var outcome = _workstation.LockAsConfigured(new Settings { UseScreensaverToLock = true, TurnOffScreenOnLock = true });
+
+        Assert.Equal(["screensaver", "lock", "off"], _workstation.Actions);
+        Assert.Equal(LockOutcome.SessionLocked, outcome);
     }
 
     [Fact]
     public void DryRun_ReportsTheScreensaver()
     {
-        var dryRun = new DryRunWorkstation();
+        var dryRun = new DryRunWorkstation(() => true);
 
-        dryRun.LockAsConfigured(new Settings { UseScreensaverToLock = true });
+        var outcome = dryRun.LockAsConfigured(new Settings { UseScreensaverToLock = true });
 
         Assert.Equal(["Start screensaver"], dryRun.Actions);
+        Assert.Equal(LockOutcome.ScreensaverStarted, outcome);
+        Assert.Equal(LockOutcome.SessionLocked, dryRun.LockAsConfigured(new Settings()));
+    }
+
+    [Fact]
+    public void DryRun_WithoutAScreensaver_ReportsTheLock_AsTheRealAppWouldLock()
+    {
+        var dryRun = new DryRunWorkstation(() => false);
+
+        var outcome = dryRun.LockAsConfigured(new Settings { UseScreensaverToLock = true, TurnOffScreenOnLock = true });
+
+        Assert.Equal(["Lock workstation", "Turn display off"], dryRun.Actions);
+        Assert.Equal(LockOutcome.SessionLocked, outcome);
     }
 
     [Fact]
@@ -49,7 +88,7 @@ public class LockScreenTests
         var now = TimeSpan.FromSeconds(1000);
         var settings = new Settings { DelayToLock = 2000, TurnOffScreenOnLock = true };
         var monitor = new ProximityMonitor(() => now, settings);
-        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
+        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 
@@ -68,7 +107,7 @@ public class LockScreenTests
         var now = TimeSpan.FromSeconds(1000);
         var settings = new Settings { DelayToLock = 2000 };
         var monitor = new ProximityMonitor(() => now, settings);
-        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
+        using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         engine.Configure(new Settings { DelayToLock = 2000, UseScreensaverToLock = true });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
@@ -89,14 +128,27 @@ public class LockScreenTests
     {
         var settings = new Settings();
         var manual = new ManualLock(_workstation, () => settings);
-        var reported = 0;
-        using var listening = manual.Listen(() => reported++);
+        var reported = new List<LockOutcome>();
+        using var listening = manual.Listen(reported.Add);
         settings = new Settings { TurnOffScreenOnLock = true }; // read when locking, not when created
 
         manual.LockNow();
 
         Assert.Equal(["lock", "off"], _workstation.Actions);
-        Assert.Equal(1, reported);
+        Assert.Equal([LockOutcome.SessionLocked], reported);
+    }
+
+    [Fact]
+    public void ManualLock_ThatWindowsRefuses_IsNotReported()
+    {
+        _workstation.LockWorks = false;
+        var manual = new ManualLock(_workstation, () => new Settings());
+        var reported = new List<LockOutcome>();
+        using var listening = manual.Listen(reported.Add);
+
+        manual.LockNow();
+
+        Assert.Empty(reported);
     }
 
     [Fact]
@@ -112,7 +164,7 @@ public class LockScreenTests
     [Fact]
     public void OnlyTheDryRunWorkstation_IsSimulated()
     {
-        Assert.True(new DryRunWorkstation().IsSimulated);
+        Assert.True(new DryRunWorkstation(() => true).IsSimulated);
         Assert.False(((IWorkstation)_workstation).IsSimulated);
     }
 }

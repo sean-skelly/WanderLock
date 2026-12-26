@@ -10,6 +10,7 @@ How a release of BLE Unlock Win is numbered, built, checked and published, and w
 
 - **No release yet:** no tags, no GitHub releases. The repository is private.
 - **Automation is still a dry run:** without `--live` the app only reports "Would lock the PC" (to-do 1).
+- **Devices followed by name only lock by default:** the decision 16 setting, *Unlock Settings* → *Unlock with Devices Recognised by Name*, is off unless the user turns it on (PLAN.md §6 decision 16).
 - **The build works:** `dotnet publish` gives one `BLEUnlockWin.exe` (about 86 MB) with the .NET runtime and the sign-in plug-in inside (README "Release Build").
 - **Versions come from publishing:** `-p:Version=1.3.0`; a build not given one reports 0.0.0 (`BLEUnlock.Wpf.csproj`, `BuildInfo.Version`). The sign-in plug-in built into the exe gets the same version.
 - **A new exe updates the installed plug-in on request:** when the installed plug-in isn't the one the exe carries (compared by SHA-256), the menu offers **Update Unlock Support…**, which installs the carried one with one UAC prompt.
@@ -94,10 +95,9 @@ What changed for users, anything they must do (for example choose **Update Unloc
 In order of importance. Code changes are test-first, as everywhere in this project.
 
 1. **Locking for real.** Automation is still a dry run: `AppServices` uses `DryRunWorkstation` unless the app is started with `--live`, which lasts one run and is meant for a test machine. A release built today would only report "Would lock the PC". Check the lock threshold with a real device, then make `WindowsWorkstation` the default (PLAN.md "Suggested next tasks").
-2. **Decision 16: what a device followed by name may do.** A name isn't secret, and today a device followed by name can unlock like any other. Before a release, build the decision 16 setting, or at least make such a device lock-only by default (PLAN.md D4, §6 decision 16).
-3. **Replacing a plug-in the lock screen has loaded** isn't checked. Removing one that is in use already falls back to deleting it at the next restart; installing over one doesn't. Check in the VM whether installing over a loaded plug-in can fail (normally LogonUI isn't running while the user is signed in), and handle it the same way if it can.
-4. **Going public** (decision 11): make the repository public, set `AppServices.UpdateChecksEnabled` to `true`, and check that an older build finds the release.
-5. **Code signing** (decision 14), before announcing the app: likely Microsoft's Trusted Signing (Artifact Signing), signing the exe and the plug-in DLL inside it. Until then Smart App Control blocks the app.
+2. **Replacing a plug-in the lock screen has loaded** isn't checked. Removing one that is in use already falls back to deleting it at the next restart; installing over one doesn't. Check in the VM whether installing over a loaded plug-in can fail (normally LogonUI isn't running while the user is signed in), and handle it the same way if it can.
+3. **Going public** (decision 11): make the repository public, set `AppServices.UpdateChecksEnabled` to `true`, and check that an older build finds the release.
+4. **Code signing** (decision 14), before announcing the app: likely Microsoft's Trusted Signing (Artifact Signing), signing the exe and the plug-in DLL inside it. Until then Smart App Control blocks the app.
 
 ---
 

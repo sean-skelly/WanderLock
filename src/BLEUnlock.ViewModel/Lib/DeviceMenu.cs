@@ -63,7 +63,10 @@ public sealed class DeviceMenu(IBleService ble, ISettingsService settings, IStri
     }
 
     /// <summary>The name a device was heard under, else its address, else the start of its ID.</summary>
-    public string NameOf(Guid id) => _ble.GetDeviceName(id) ?? _strings.Format(Text.DeviceUnnamed, id.ToString()[..8]);
+    public static string NameOf(Guid id, IDeviceDirectory devices, IStrings strings) =>
+        devices.GetDeviceName(id) ?? strings.Format(Text.DeviceUnnamed, id.ToString()[..8]);
+
+    private string NameOf(Guid id) => NameOf(id, _ble, _strings);
 
     private static string KeyOf(Guid id) => $"device:{id}";
 

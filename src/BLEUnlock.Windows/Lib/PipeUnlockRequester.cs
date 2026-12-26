@@ -10,28 +10,19 @@ namespace BLEUnlock.Windows;
 /// (<see cref="UnlockProtocol"/>). The password is sent only if the pipe's owner is SYSTEM: a pipe created
 /// by any other process of the user can't have that owner, so it never receives the password.
 /// </summary>
-/// <param name="isInstalled">Whether the plug-in is installed (<see cref="UnlockSupportInstaller.IsInstalled"/>).</param>
 /// <param name="expectedOwner">The pipe's required owner; SYSTEM unless a test says otherwise.</param>
 /// <param name="pipeName">The pipe; this session's by default.</param>
 /// <param name="timeout">The limit for connecting, and again for the reply; one second each by default.</param>
-/// <param name="needsUpdate">Whether the installed plug-in differs from the one the app carries
-/// (<see cref="UnlockSupportInstaller.IsOutdated"/>); never, unless given.</param>
-public sealed class PipeUnlockRequester(Func<bool> isInstalled, SecurityIdentifier? expectedOwner = null, string? pipeName = null,
-    TimeSpan? timeout = null, Func<bool>? needsUpdate = null) : IUnlockRequester
+public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null, string? pipeName = null,
+    TimeSpan? timeout = null) : IUnlockRequester
 {
     private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(1);
 
-    private readonly Func<bool> _isInstalled = isInstalled ?? throw new ArgumentNullException(nameof(isInstalled));
     private readonly TimeSpan _timeout = timeout ?? DefaultTimeout;
-    private readonly Func<bool> _needsUpdate = needsUpdate ?? (() => false);
 
     public SecurityIdentifier ExpectedOwner { get; } = expectedOwner ?? new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
 
     public string PipeName { get; } = pipeName ?? UnlockProtocol.PipeName(Process.GetCurrentProcess().SessionId);
-
-    public bool IsAvailable => _isInstalled();
-
-    public bool NeedsUpdate => _needsUpdate();
 
     public UnlockRequestResult RequestUnlock(string password)
     {

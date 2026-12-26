@@ -22,7 +22,7 @@
 [draft]</comment>
   </data>
   <data name="about_description" xml:space="preserve">
-    <value>Bluetooth aygıtınız uzaklaştığında bu bilgisayarı kilitler.</value>
+    <value>Bluetooth cihazınız uzaklaştığında bu bilgisayarı kilitler.</value>
     <comment>en: Locks this PC when your Bluetooth device moves away.
 [draft]</comment>
   </data>
@@ -45,6 +45,11 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
+  <data name="action_started_screensaver" xml:space="preserve">
+    <value>Ekran koruyucu başlatıldı</value>
+    <comment>en: Started the screensaver
+[draft]</comment>
+  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Ekran kapatıldı</value>
     <comment>en: Turned the display off
@@ -58,6 +63,11 @@
   <data name="action_would_lock" xml:space="preserve">
     <value>Bilgisayar kilitlenecekti</value>
     <comment>en: Would lock the PC
+[draft]</comment>
+  </data>
+  <data name="action_would_start_screensaver" xml:space="preserve">
+    <value>Ekran koruyucu başlatılacaktı</value>
+    <comment>en: Would start the screensaver
 [draft]</comment>
   </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
@@ -84,7 +94,7 @@
     <comment>en: Any</comment>
   </data>
   <data name="automatically_check_for_updates" xml:space="preserve">
-    <value>Güncellemeleri otomatik denetle</value>
+    <value>Güncelleştirmeleri otomatik denetle</value>
     <comment>en: Automatically Check for Updates
 [draft]</comment>
   </data>
@@ -119,8 +129,9 @@
 [draft]</comment>
   </data>
   <data name="bluetooth_power_warn" xml:space="preserve">
-    <value>Bluetooth Kapalı. BLE Unlock Win çalışması için Bluetooth u açın</value>
-    <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.</comment>
+    <value>Bluetooth kapalı. BLE Unlock Win'in çalışması için Bluetooth'u açın.</value>
+    <comment>en: Bluetooth is turned off. For BLE Unlock Win to work, turn it on.
+[draft]</comment>
   </data>
   <data name="bluetooth_unavailable" xml:space="preserve">
     <value>Bluetooth kullanılamıyor: {0}</value>
@@ -137,7 +148,7 @@
 [draft]</comment>
   </data>
   <data name="check_for_updates" xml:space="preserve">
-    <value>Güncellemeleri denetle…</value>
+    <value>Güncelleştirmeleri denetle…</value>
     <comment>en: Check for Updates…
 [draft]</comment>
   </data>
@@ -151,8 +162,9 @@
 [draft]</comment>
   </data>
   <data name="device" xml:space="preserve">
-    <value>Aygıt</value>
-    <comment>en: Device</comment>
+    <value>Cihaz</value>
+    <comment>en: Device
+[draft]</comment>
   </data>
   <data name="device_kind_apple_airplay" xml:space="preserve">
     <value>Apple TV, HomePod veya Mac</value>
@@ -190,7 +202,7 @@
 [draft]</comment>
   </data>
   <data name="device_kind_maker" xml:space="preserve">
-    <value>{0} aygıtı</value>
+    <value>{0} cihazı</value>
     <comment>en: {0} device
 [draft]</comment>
   </data>
@@ -200,21 +212,22 @@
 [draft]</comment>
   </data>
   <data name="device_name_default" xml:space="preserve">
-    <value>Bu aygıt yalnızca "{0}" adını veriyor, bu yüzden diğerlerinden ayırt edilemiyor. Bluetooth ayarlarından bu bilgisayarla eşleştirin, ardından yeniden seçin.</value>
+    <value>Bu cihaz yalnızca "{0}" adını veriyor, bu yüzden diğerlerinden ayırt edilemiyor. Bluetooth ayarlarından bu bilgisayarla eşleştirin, ardından yeniden seçin.</value>
     <comment>en: This device only gives the name "{0}", so it can't be told apart from others. Pair it with this PC in Bluetooth settings, then select it again.
 [draft]</comment>
   </data>
   <data name="device_name_unreadable" xml:space="preserve">
-    <value>{0} adı okunamadı. Aygıtı bilgisayara yaklaştırıp yeniden deneyin.</value>
+    <value>Şu cihazın adı okunamadı: {0}. Cihazı bilgisayara yaklaştırıp yeniden deneyin.</value>
     <comment>en: Couldn't read the name of {0}. Bring it closer to the PC and try again.
 [draft]</comment>
   </data>
   <data name="device_not_set" xml:space="preserve">
-    <value>Aygıt seçilmedi</value>
-    <comment>en: Device not selected</comment>
+    <value>Cihaz seçilmedi</value>
+    <comment>en: Device not selected
+[draft]</comment>
   </data>
   <data name="device_unnamed" xml:space="preserve">
-    <value>Aygıt {0}</value>
+    <value>Cihaz {0}</value>
     <comment>en: Device {0}
 [draft]</comment>
   </data>
@@ -233,7 +246,7 @@
 [draft]</comment>
   </data>
   <data name="do_not_lock_help" xml:space="preserve">
-    <value>Eksik sinyaller yalnızca aygıtın durumunu günceller. Sürekli zayıf sinyaller yine de mesafeye dayalı kilitlemeyi tetikleyebilir.</value>
+    <value>Eksik sinyaller yalnızca cihazın durumunu günceller. Sürekli zayıf sinyaller yine de mesafeye dayalı kilitlemeyi tetikleyebilir.</value>
     <comment>en: Missing advertisements only update device status. Sustained weak signals can still trigger distance-based locking.
 [draft]</comment>
   </data>
@@ -248,7 +261,7 @@
 [draft]</comment>
   </data>
   <data name="dry_run_label" xml:space="preserve">
-    <value>Deneme çalıştırması: Kilitleme yalnızca taklit ediliyor</value>
+    <value>Deneme çalıştırması: Kilitleme yalnızca simüle ediliyor</value>
     <comment>en: Dry run: locking is simulated
 [draft]</comment>
   </data>
@@ -257,14 +270,20 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
+  <data name="dry_run_screensaver" xml:space="preserve">
+    <value>Deneme çalıştırması: Ekran koruyucu başlatılacaktı.</value>
+    <comment>en: Dry run: the screensaver would have been started.
+[draft]</comment>
+  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>deneme</value>
     <comment>en: dry run
 [draft]</comment>
   </data>
   <data name="enter_password" xml:space="preserve">
-    <value>Kilit ekranı açmak için şifrenizi girin</value>
-    <comment>en: Enter password to unlock the lock screen.</comment>
+    <value>Kilit ekranını açmak için parolanızı girin</value>
+    <comment>en: Enter password to unlock the lock screen.
+[draft]</comment>
   </data>
   <data name="farther" xml:space="preserve">
     <value>⬇Uzak</value>
@@ -349,8 +368,9 @@
     <comment>en: Signal not detected</comment>
   </data>
   <data name="notification_device_away" xml:space="preserve">
-    <value>Aygıt uzakta</value>
-    <comment>en: Device is away</comment>
+    <value>Cihaz uzakta</value>
+    <comment>en: Device is away
+[draft]</comment>
   </data>
   <data name="notification_display_off" xml:space="preserve">
     <value>Ekran, BLE Unlock Win tarafından kapatıldı.</value>
@@ -365,9 +385,15 @@
     <value>Sinyal kayboldu</value>
     <comment>en: Signal is lost</comment>
   </data>
+  <data name="notification_screensaver" xml:space="preserve">
+    <value>Ekran koruyucu, BLE Unlock Win tarafından başlatıldı.</value>
+    <comment>en: The screensaver has been started by BLE Unlock Win.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
-    <value>Güncelleme var</value>
-    <comment>en: Update is available.</comment>
+    <value>Güncelleştirme var</value>
+    <comment>en: Update is available.
+[draft]</comment>
   </data>
   <data name="notify_on_lock" xml:space="preserve">
     <value>Kilitlenince bildir</value>
@@ -375,8 +401,9 @@
 [draft]</comment>
   </data>
   <data name="ok" xml:space="preserve">
-    <value>TAMAM</value>
-    <comment>en: OK</comment>
+    <value>Tamam</value>
+    <comment>en: OK
+[draft]</comment>
   </data>
   <data name="open_release_page" xml:space="preserve">
     <value>Sürüm sayfası açılsın mı?</value>
@@ -413,26 +440,27 @@
     <comment>en: Pair to stabilize random address tracking →</comment>
   </data>
   <data name="password_empty" xml:space="preserve">
-    <value>Bir şifre girin.</value>
+    <value>Bir parola girin.</value>
     <comment>en: Enter a password.
 [draft]</comment>
   </data>
   <data name="password_info" xml:space="preserve">
-    <value>PIN'inizi değil, Windows hesabınızın şifresini kullanın. Şifre, Windows hesabınız için şifrelenerek saklanır.</value>
+    <value>PIN'inizi değil, Windows hesabınızın parolasını kullanın. Parola, Windows hesabınız için şifrelenerek saklanır.</value>
     <comment>en: Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.
 [draft]</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
-    <value>Şifre belirlenmedi.</value>
-    <comment>en: Password is not set.</comment>
+    <value>Parola belirlenmedi.</value>
+    <comment>en: Password is not set.
+[draft]</comment>
   </data>
   <data name="password_rejected" xml:space="preserve">
-    <value>Kaydedilen şifre çalışmadı. Windows şifreniz değiştiyse Şifre belirle… seçeneğini kullanın.</value>
+    <value>Kaydedilen parola çalışmadı. Windows parolanız değiştiyse Parola belirle… seçeneğini kullanın.</value>
     <comment>en: The stored password didn't work. If your Windows password changed, use Set Password…
 [draft]</comment>
   </data>
   <data name="password_save_failed" xml:space="preserve">
-    <value>Şifre kaydedilemedi: {0}</value>
+    <value>Parola kaydedilemedi: {0}</value>
     <comment>en: The password could not be saved: {0}
 [draft]</comment>
   </data>
@@ -500,7 +528,7 @@
 [draft]</comment>
   </data>
   <data name="running_hint_text" xml:space="preserve">
-    <value>İzlenecek aygıtı seçmek için bu simgeye tıklayın.</value>
+    <value>İzlenecek cihazı seçmek için bu simgeye tıklayın.</value>
     <comment>en: Click this icon to choose the device to monitor.
 [draft]</comment>
   </data>
@@ -518,13 +546,19 @@
     <value>Taranıyor…</value>
     <comment>en: Scanning…</comment>
   </data>
+  <data name="screensaver_last_started" xml:space="preserve">
+    <value>Ekran koruyucunun son başlatılışı</value>
+    <comment>en: Screensaver last started
+[draft]</comment>
+  </data>
   <data name="seconds" xml:space="preserve">
     <value>saniye</value>
     <comment>en: seconds</comment>
   </data>
   <data name="set_password" xml:space="preserve">
-    <value>Şifre belirle…</value>
-    <comment>en: Set Password…</comment>
+    <value>Parola belirle…</value>
+    <comment>en: Set Password…
+[draft]</comment>
   </data>
   <data name="sleep_display" xml:space="preserve">
     <value>Kilitli Ekranı Kapat</value>
@@ -535,7 +569,7 @@
     <comment>en: No-Signal Timeout</comment>
   </data>
   <data name="unknown_device" xml:space="preserve">
-    <value>bilinmeyen aygıt</value>
+    <value>bilinmeyen cihaz</value>
     <comment>en: unknown device
 [draft]</comment>
   </data>
@@ -573,18 +607,28 @@
     <comment>en: Unlock support was removed.
 [draft]</comment>
   </data>
+  <data name="unlock_with_name_devices" xml:space="preserve">
+    <value>Adından tanınan cihazlarla kilidi aç</value>
+    <comment>en: Unlock with Devices Recognised by Name
+[draft]</comment>
+  </data>
+  <data name="unlock_with_name_devices_help" xml:space="preserve">
+    <value>Herkes bir cihaza aynı adı verebilir. Bu kapalıyken, adından tanınan bir cihaz bilgisayarı yalnızca kilitler.</value>
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+[draft]</comment>
+  </data>
   <data name="update_available_message" xml:space="preserve">
     <value>BLE Unlock Win {0} kullanılabilir.</value>
     <comment>en: BLE Unlock Win {0} is available.
 [draft]</comment>
   </data>
   <data name="update_available_title" xml:space="preserve">
-    <value>Güncelleme var</value>
+    <value>Güncelleştirme var</value>
     <comment>en: Update Available
 [draft]</comment>
   </data>
   <data name="update_check_failed" xml:space="preserve">
-    <value>Güncellemeler denetlenemedi</value>
+    <value>Güncelleştirmeler denetlenemedi</value>
     <comment>en: Failed to Check for Updates
 [draft]</comment>
   </data>
@@ -604,12 +648,12 @@
 [draft]</comment>
   </data>
   <data name="updates" xml:space="preserve">
-    <value>Güncellemeler</value>
+    <value>Güncelleştirmeler</value>
     <comment>en: Updates
 [draft]</comment>
   </data>
   <data name="updates_available" xml:space="preserve">
-    <value>Güncellemeler (yeni sürüm var)</value>
+    <value>Güncelleştirmeler (yeni sürüm var)</value>
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>
@@ -622,8 +666,9 @@
     <comment>en: Visit Homepage</comment>
   </data>
   <data name="wake_on_proximity" xml:space="preserve">
-    <value>Uyandırma yakınlığı</value>
-    <comment>en: Wake on Proximity</comment>
+    <value>Yaklaşınca uyandır</value>
+    <comment>en: Wake on Proximity
+[draft]</comment>
   </data>
   <data name="wake_settings" xml:space="preserve">
     <value>Uyandırma Ayarları</value>

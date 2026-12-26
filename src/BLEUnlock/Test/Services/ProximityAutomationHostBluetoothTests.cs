@@ -13,7 +13,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     private readonly BleService _ble;
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationHost _host;
-    private readonly DryRunWorkstation _workstation = new();
+    private readonly DryRunWorkstation _workstation = new(() => true);
     private Action _suspending = () => { };
     private Action _resumed = () => { };
 
@@ -22,7 +22,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         _ble = new BleService(_source, () => _now);
         var settings = new Settings();
         _monitor = new ProximityMonitor(() => _now, settings);
-        var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings);
+        var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         _power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))
             .Callback((Action s, Action r) => (_suspending, _resumed) = (s, r))
             .Returns(Mock.Of<IDisposable>());
@@ -68,7 +68,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     [Fact]
     public void RealAdvertisements_DriveTheEngine()
     {
-        _ble.AddMonitoredDevice(Phone);
+        _ble.SetMonitoredDevices([Phone]);
         _host.Start();
 
         Advertise(-55, 3);
@@ -80,7 +80,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     [Fact]
     public void BluetoothFailure_SuspendsMonitoring_AndNothingLocks()
     {
-        _ble.AddMonitoredDevice(Phone);
+        _ble.SetMonitoredDevices([Phone]);
         _host.Start();
         Advertise(-55, 3);
 

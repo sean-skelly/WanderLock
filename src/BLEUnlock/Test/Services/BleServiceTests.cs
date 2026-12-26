@@ -7,7 +7,7 @@ public class BleServiceTests
     public BleServiceTests()
     {
         // Zero scan duration keeps the simulated scan fast in tests
-        _bleService = new BleService();
+        _bleService = new BleService(new SimulatedAdvertisementSource());
     }
 
     [Fact]
@@ -38,33 +38,40 @@ public class BleServiceTests
     {
         var deviceId = Guid.NewGuid();
 
-        _bleService.AddMonitoredDevice(deviceId);
+        _bleService.SetMonitoredDevices([deviceId]);
         var result = _bleService.IsMonitoring(deviceId);
 
         Assert.True(result);
     }
 
     [Fact]
-    public void AddMonitoredDevice_AddsToDeviceList()
+    public void SetMonitoredDevices_ReplacesTheSet()
     {
-        var deviceId = Guid.NewGuid();
+        var kept = Guid.NewGuid();
+        var dropped = Guid.NewGuid();
+        var added = Guid.NewGuid();
+        _bleService.SetMonitoredDevices([kept, dropped]);
 
-        _bleService.AddMonitoredDevice(deviceId);
-        var monitoredUuids = _bleService.GetMonitoredUuids();
+        _bleService.SetMonitoredDevices([kept, added]);
 
-        Assert.Contains(deviceId, monitoredUuids);
+        Assert.Equal([kept, added], _bleService.GetMonitoredUuids());
     }
 
     [Fact]
-    public void RemoveMonitoredDevice_RemovesFromList()
+    public void SetMonitoredDevices_KeepsItsOwnCopy()
     {
-        var deviceId = Guid.NewGuid();
+        var devices = new HashSet<Guid> { Guid.NewGuid() };
+        _bleService.SetMonitoredDevices(devices);
 
-        _bleService.AddMonitoredDevice(deviceId);
-        _bleService.RemoveMonitoredDevice(deviceId);
-        var monitoredUuids = _bleService.GetMonitoredUuids();
+        devices.Clear();
 
-        Assert.DoesNotContain(deviceId, monitoredUuids);
+        Assert.Single(_bleService.GetMonitoredUuids());
+    }
+
+    [Fact]
+    public void SetMonitoredDevices_RejectsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => _bleService.SetMonitoredDevices(null!));
     }
 
     [Fact]
@@ -73,27 +80,6 @@ public class BleServiceTests
         var result = _bleService.GetMonitoredUuids();
 
         Assert.Empty(result);
-    }
-
-    [Fact]
-    public void GetMonitoredUuids_ReturnsCollection_SizeCorrect()
-    {
-        var count = 5;
-        var deviceId1 = Guid.NewGuid();
-        var deviceId2 = Guid.NewGuid();
-        var deviceId3 = Guid.NewGuid();
-        var deviceId4 = Guid.NewGuid();
-        var deviceId5 = Guid.NewGuid();
-
-        _bleService.AddMonitoredDevice(deviceId1);
-        _bleService.AddMonitoredDevice(deviceId2);
-        _bleService.AddMonitoredDevice(deviceId3);
-        _bleService.AddMonitoredDevice(deviceId4);
-        _bleService.AddMonitoredDevice(deviceId5);
-
-        var result = _bleService.GetMonitoredUuids();
-
-        Assert.Equal(count, result.Count);
     }
 
     [Fact]
@@ -128,7 +114,7 @@ public class BleServiceTests
     public void StopScanning_DoesNotClearMonitoredDevices()
     {
         var deviceId = Guid.NewGuid();
-        _bleService.AddMonitoredDevice(deviceId);
+        _bleService.SetMonitoredDevices([deviceId]);
 
         _bleService.StopScanning();
 
@@ -139,7 +125,7 @@ public class BleServiceTests
     public void StartWatching_DoesNotClearMonitoredDevices()
     {
         var deviceId = Guid.NewGuid();
-        _bleService.AddMonitoredDevice(deviceId);
+        _bleService.SetMonitoredDevices([deviceId]);
 
         _bleService.StartWatching();
 
@@ -177,7 +163,7 @@ public class BleServiceTests
         _bleService.StartWatching();
         var devices = _bleService.GetNearbyDevices();
         var monitored = devices[0];
-        _bleService.AddMonitoredDevice(monitored.Uuid);
+        _bleService.SetMonitoredDevices([monitored.Uuid]);
 
         var rescanned = _bleService.GetNearbyDevices();
 

@@ -1,12 +1,10 @@
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace BLEUnlock.ViewModel;
 
 /// <summary>
 /// What automation last did, for the tray menu: when and why it last locked, and the latest action since
 /// (a return, or "Would unlock the PC" in a dry run).
 /// </summary>
-public sealed partial class AutomationViewModel : ObservableObject, IAutomationReaction
+public sealed class AutomationViewModel : IAutomationReaction
 {
     private readonly IDeviceDirectory _devices;
     private readonly IStrings _strings;
@@ -30,18 +28,16 @@ public sealed partial class AutomationViewModel : ObservableObject, IAutomationR
     public bool IsDryRun { get; }
 
     /// <summary>The latest thing automation did (or in a dry run would have done); empty until then.</summary>
-    [ObservableProperty]
-    public partial string LastActionText { get; private set; } = "";
+    public string LastActionText { get; private set; } = "";
 
     /// <summary>Whether the latest action is the lock <see cref="LastLockText"/> already describes.</summary>
     public bool LastActionIsLock { get; private set; }
 
     /// <summary>
-    /// When and why the PC was last locked (or the display turned off), kept after the user returns, so an
+    /// When and why the PC was last locked (or the screensaver started, or the display turned off), kept after the user returns, so an
     /// unexpected lock can be explained afterwards. Empty until the first automatic lock.
     /// </summary>
-    [ObservableProperty]
-    public partial string LastLockText { get; private set; } = "";
+    public string LastLockText { get; private set; } = "";
 
     /// <summary>Bring the last lock's time up to date (it gains the date once the lock is from an earlier day).</summary>
     public void Refresh()
@@ -61,20 +57,27 @@ public sealed partial class AutomationViewModel : ObservableObject, IAutomationR
 
     public void AutomaticallyLocked(AutomaticLock locked)
     {
-        _onlyDisplayOff = !locked.LockedSession;
+        _onlyDisplayOff = locked.Outcome == LockOutcome.DisplayOff;
 #pragma warning disable IDE0055 // aligned by hand
-        var action = (locked.LockedSession, IsDryRun) switch
+        var action = (locked.Outcome, IsDryRun) switch
         {
-            (true,  true)  => _strings[Text.ActionWouldLock],
-            (true,  false) => _strings[Text.ActionLocked],
-            (false, true)  => _strings[Text.ActionWouldTurnOffDisplay],
-            (false, false) => _strings[Text.ActionTurnedOffDisplay],
+            (LockOutcome.DisplayOff,         true)  => _strings[Text.ActionWouldTurnOffDisplay],
+            (LockOutcome.DisplayOff,         false) => _strings[Text.ActionTurnedOffDisplay],
+            (LockOutcome.ScreensaverStarted, true)  => _strings[Text.ActionWouldStartScreensaver],
+            (LockOutcome.ScreensaverStarted, false) => _strings[Text.ActionStartedScreensaver],
+            (_,                              true)  => _strings[Text.ActionWouldLock],
+            (_,                              false) => _strings[Text.ActionLocked],
+        };
+        var what = locked.Outcome switch
+        {
+            LockOutcome.DisplayOff         => _strings[Text.DisplayLastTurnedOff],
+            LockOutcome.ScreensaverStarted => _strings[Text.ScreensaverLastStarted],
+            _                              => _strings[Text.LastLock],
         };
 #pragma warning restore IDE0055
         var rssi = locked.Rssi is { } value ? $", {value} dBm" : "";
         SetAction($"{action} ({ReasonText(locked.Reason)}: {DeviceName(locked.Device)}{rssi})", isLock: true);
 
-        var what = locked.LockedSession ? _strings[Text.LastLock] : _strings[Text.DisplayLastTurnedOff];
         var dryRun = IsDryRun ? $" ({_strings[Text.DryRunTag]})" : "";
         // The time is added in Refresh, which also adds the date once the lock is from an earlier day.
         _lastLock = (_clock(), $"{what}{dryRun}", $"{ReasonText(locked.Reason)} ({DeviceName(locked.Device)}{rssi})");

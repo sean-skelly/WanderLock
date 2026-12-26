@@ -47,13 +47,32 @@ public class SettingsTests
     [Fact]
     public void UnlockOptions_SurviveCloneAndJson()
     {
-        var settings = new Settings { WakeOnProximity = true, WakeWithoutUnlocking = true };
+        var settings = new Settings { WakeOnProximity = true, WakeWithoutUnlocking = true, UnlockWithDevicesFollowedByName = true };
 
         var copy = settings.Clone();
         var json = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
 
-        Assert.True(copy.WakeOnProximity && copy.WakeWithoutUnlocking);
-        Assert.True(json.WakeOnProximity && json.WakeWithoutUnlocking);
+        Assert.True(copy.WakeOnProximity && copy.WakeWithoutUnlocking && copy.UnlockWithDevicesFollowedByName);
+        Assert.True(json.WakeOnProximity && json.WakeWithoutUnlocking && json.UnlockWithDevicesFollowedByName);
+    }
+
+    [Fact]
+    public void DevicesFollowedByName_OnlyLockByDefault()
+    {
+        // PLAN §6 decision 16: a name can be copied, so unlocking with such a device is the user's choice.
+        var settings = new Settings();
+        settings.Follow("MyPhone", 0x004C);
+        var followed = settings.FollowedDevices[0].Id;
+        var fixedAddress = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+        Assert.False(settings.UnlockWithDevicesFollowedByName);
+        Assert.False(settings.MayUnlockWith(followed));
+        Assert.True(settings.MayUnlockWith(fixedAddress));
+
+        settings.UnlockWithDevicesFollowedByName = true;
+
+        Assert.True(settings.MayUnlockWith(followed));
+        Assert.True(settings.MayUnlockWith(fixedAddress));
     }
 
     [Theory]
@@ -160,6 +179,38 @@ public class SettingsTests
     public void LocksSession_IsTrue_ForEveryStrategyButTurningTheDisplayOff(UnlockStrategy strategy, bool locks)
     {
         Assert.Equal(locks, strategy.LocksSession());
-        Assert.Equal(locks, new AutomaticLock(ProximityLockReason.Away, strategy, Device: null, Rssi: null).LockedSession);
+    }
+
+    [Theory]
+    [InlineData(0, -80, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold))]
+    [InlineData(-60, -80, -1, 60000, -70, nameof(Settings.DelayToLock))]
+    [InlineData(-60, -80, 5000, 0, -70, nameof(Settings.SignalTimeout))]
+    [InlineData(-60, -80, 5000, 60000, 0, nameof(Settings.MinimumRssi))]
+    [InlineData(-90, -50, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold), nameof(Settings.LockRssiThreshold))] // only wrong together
+    [InlineData(0, -50, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold), nameof(Settings.LockRssiThreshold))] // wrong once the first is reset
+    [InlineData(-55, -75, 1, 1, -1)]
+    public void ResetInvalidValues_ResetsThoseValues_AndNoOthers(int unlock, int lockRssi, int delay, int timeout, int minimum,
+        params string[] expected)
+    {
+        var settings = new Settings
+        {
+            UnlockRssiThreshold = unlock,
+            LockRssiThreshold = lockRssi,
+            DelayToLock = delay,
+            SignalTimeout = timeout,
+            MinimumRssi = minimum,
+            UnlockEnabled = false,
+        };
+        var before = settings.Clone();
+
+        settings.ResetInvalidValues();
+
+        settings.Validate();
+        var defaults = new Settings();
+        foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite && p.PropertyType.IsValueType))
+        {
+            var source = expected.Contains(property.Name) ? defaults : before;
+            Assert.True(Equals(property.GetValue(source), property.GetValue(settings)), property.Name);
+        }
     }
 }

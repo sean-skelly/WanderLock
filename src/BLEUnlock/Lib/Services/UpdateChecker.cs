@@ -114,7 +114,7 @@ public sealed class UpdateChecker
         if (result.Status == UpdateCheckStatus.Available && !_notified)
         {
             _notified = true;
-            _toasts.Show(ToastTag, "BLE Unlock Win", _strings[Text.NotificationUpdateAvailable]);
+            _toasts.Show(ToastTag, AppInfo.Name, _strings[Text.NotificationUpdateAvailable]);
         }
     }
 

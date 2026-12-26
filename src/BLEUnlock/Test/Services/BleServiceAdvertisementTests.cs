@@ -35,10 +35,17 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     }
 
     [Fact]
-    public void IsSimulated_OnlyWithoutASource()
+    public void IsSimulated_IsWhatTheSourceSays()
     {
         Assert.False(_ble.IsSimulated);
-        Assert.True(new BleService().IsSimulated);
+        using var simulated = new BleService(new SimulatedAdvertisementSource());
+        Assert.True(simulated.IsSimulated);
+    }
+
+    [Fact]
+    public void ASourceIsRequired_NeverSimulatedUnasked()
+    {
+        Assert.Throws<ArgumentNullException>(() => new BleService(null!));
     }
 
     [Fact]
@@ -52,7 +59,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     [Fact]
     public void GetNearbyDevices_ListsRecentDevicesStrongestFirst()
     {
-        _ble.AddMonitoredDevice(Phone);
+        _ble.SetMonitoredDevices([Phone]);
         _source.Advertise(TagAddress, -81);
         _source.Advertise(PhoneAddress, -60, "Pixel");
 
@@ -188,7 +195,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     [Fact]
     public void SimulatedService_IsAlwaysAvailable()
     {
-        var simulated = new BleService();
+        var simulated = new BleService(new SimulatedAdvertisementSource());
 
         simulated.StartWatching();
         simulated.Tick();

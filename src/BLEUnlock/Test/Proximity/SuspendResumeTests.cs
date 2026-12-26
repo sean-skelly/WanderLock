@@ -18,9 +18,10 @@ public class SuspendResumeTests
     public SuspendResumeTests()
     {
         var settings = new Settings(); // 5 s delay, 60 s signal timeout
+        _workstation.Setup(w => w.Lock()).Returns(true);
         _monitor = new ProximityMonitor(() => _now, settings);
         _engine = new ProximityAutomationEngine(_monitor,
-            Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation.Object, settings);
+            Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation.Object, settings, AutomationReactions.None);
         _monitor.SetMonitoredDevices([Phone]);
         _engine.Listen(_updates.Add, _ => { }); // the engine passes on every update the monitor reports
     }
@@ -237,7 +238,8 @@ public class SuspendResumeTests
         var idleTime = TimeSpan.Zero;
         var idle = new Mock<IIdleTimeSource>();
         idle.Setup(i => i.GetIdleTime()).Returns(() => idleTime);
-        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileActive = true });
+        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileActive = true },
+            AutomationReactions.None);
         for (var i = 0; i < 6; i++)
         {
             _now += TimeSpan.FromSeconds(1);
@@ -291,7 +293,7 @@ public class SuspendResumeTests
         power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))
             .Callback((Action s, Action r) => (suspending, resumed) = (s, r))
             .Returns(Mock.Of<IDisposable>());
-        using var host = new ProximityAutomationHost(new BleService(), _monitor, _engine, power.Object);
+        using var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource()), _monitor, _engine, power.Object);
         host.Start();
 
         suspending();
@@ -307,7 +309,7 @@ public class SuspendResumeTests
         var power = new Mock<ISystemPowerEvents>();
         var listening = new Mock<IDisposable>();
         power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>())).Returns(listening.Object);
-        var host = new ProximityAutomationHost(new BleService(), _monitor, _engine, power.Object);
+        var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource()), _monitor, _engine, power.Object);
         host.Start();
 
         host.Dispose();

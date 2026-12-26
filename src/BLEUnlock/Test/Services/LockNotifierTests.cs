@@ -14,7 +14,7 @@ public class LockNotifierTests
     private readonly Settings _settings = new() { DelayToLock = 2000, SignalTimeout = 30_000 };
     private readonly ProximityMonitor _monitor;
     private ProximityAutomationEngine _engine = null!;
-    private BleService _ble = new();
+    private BleService _ble = new(new SimulatedAdvertisementSource());
 
     public LockNotifierTests()
     {
@@ -37,7 +37,7 @@ public class LockNotifierTests
         var notifier = new LockNotifier(_ble, _toasts, () => _settings, TestStrings.English);
         _engine = new ProximityAutomationEngine(_monitor,
             Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun), _settings, notifier);
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock() && w.StartScreensaver()), _settings, notifier);
         return notifier;
     }
 
@@ -123,6 +123,20 @@ public class LockNotifierTests
 
         Assert.Equal(("Device is away", "Dry run: the display would have been turned off."),
             Assert.Single(_toasts.Shown).Value);
+    }
+
+    [Theory]
+    [InlineData(false, "The screensaver has been started by BLE Unlock Win.")]
+    [InlineData(true, "Dry run: the screensaver would have been started.")]
+    public void Screensaver_IsNotCalledALock(bool isDryRun, string expected)
+    {
+        // Whether Windows locks the session with it depends on Windows' own setting.
+        _settings.UseScreensaverToLock = true;
+        using var notifier = Create(isDryRun);
+
+        Samples(-90, 10);
+
+        Assert.Equal(("Device is away", expected), Assert.Single(_toasts.Shown).Value);
     }
 
     [Fact]

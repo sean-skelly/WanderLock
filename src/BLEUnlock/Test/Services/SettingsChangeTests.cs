@@ -111,4 +111,20 @@ public sealed class SettingsChangeTests : IDisposable
         Assert.Equal(new Settings().LockRssiThreshold, service.Settings.LockRssiThreshold);
         Assert.Contains(device, service.Settings.MonitoringUuids);
     }
+
+    [Fact]
+    public void Load_AnInvalidValue_ResetsOnlyThatValue()
+    {
+        // Resetting everything would turn unlocking back on for a user who turned it off.
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(SettingsPath,
+            /*lang=json,strict*/ """{ "UnlockEnabled": false, "UseScreensaverToLock": true, "DelayToLock": 9000, "MinimumRssi": 5 }""");
+
+        var settings = new SettingsService(SettingsPath, new XorProtector()).Settings;
+
+        Assert.Equal(new Settings().MinimumRssi, settings.MinimumRssi);
+        Assert.False(settings.UnlockEnabled);
+        Assert.True(settings.UseScreensaverToLock);
+        Assert.Equal(9000, settings.DelayToLock);
+    }
 }

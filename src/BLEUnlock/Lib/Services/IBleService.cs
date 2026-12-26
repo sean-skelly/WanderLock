@@ -24,10 +24,13 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     /// <summary>The devices heard recently, strongest first, without waiting.</summary>
     List<Device> GetNearbyDevices();
 
-    void AddMonitoredDevice(Guid deviceId);
+    /// <summary>
+    /// The devices to monitor; replaces any set before. The settings own the set: change it there
+    /// (<c>Settings.MonitoringUuids</c>), and <see cref="SettingsBinding"/> hands it over.
+    /// </summary>
+    void SetMonitoredDevices(IEnumerable<Guid> devices);
 
-    void RemoveMonitoredDevice(Guid deviceId);
-
+    /// <summary>The devices being monitored (a copy).</summary>
     HashSet<Guid> GetMonitoredUuids();
 
     /// <summary>The paired devices whose rotating addresses are recognised; replaces any set before.</summary>

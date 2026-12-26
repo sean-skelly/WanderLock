@@ -1,18 +1,20 @@
 namespace BLEUnlock.Proximity;
 
 /// <summary>
-/// An automatic lock (or screen blank) that the engine performed.
+/// An automatic lock (or screensaver, or screen blank) that the engine performed.
 /// </summary>
 /// <param name="Reason">Why; never <see cref="ProximityLockReason.None"/>.</param>
-public sealed record AutomaticLock(ProximityLockReason Reason, UnlockStrategy Strategy, Guid? Device, int? Rssi,
+/// <param name="Outcome">What came of it (in a dry run: would have); never <see cref="LockOutcome.None"/>.</param>
+public sealed record AutomaticLock(ProximityLockReason Reason, LockOutcome Outcome, Guid? Device, int? Rssi,
     bool IsSimulated = false)
 {
     public ProximityLockReason Reason { get; } = Reason != ProximityLockReason.None
         ? Reason
         : throw new ArgumentOutOfRangeException(nameof(Reason), "A lock needs a reason");
 
-    /// <summary>Whether the session was locked, rather than only the display turned off.</summary>
-    public bool LockedSession => Strategy.LocksSession();
+    public LockOutcome Outcome { get; } = Outcome != LockOutcome.None
+        ? Outcome
+        : throw new ArgumentOutOfRangeException(nameof(Outcome), "Nothing was locked");
 }
 
 /// <summary>
@@ -54,19 +56,19 @@ public sealed class ProximityAutomationEngine : IDisposable
     private int? _pendingLockRssi;
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
     private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
-    private UnlockStrategy? _actedWith;
+    private LockOutcome _lastOutcome; // of the lock the user hasn't returned from yet; None without one
     private Settings _lockOptions = new();
     private bool _disposed;
 
-    /// <param name="reactions">Told about each lock and return, after the unlocker; nothing by default.</param>
+    /// <param name="reactions">Told about each lock and return, after the unlocker.</param>
     public ProximityAutomationEngine(ProximityMonitor monitor, IIdleTimeSource idle, IWorkstation workstation, Settings settings,
-        IAutomationReaction? reactions = null)
+        IAutomationReaction reactions)
     {
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _idle = idle ?? throw new ArgumentNullException(nameof(idle));
         _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
         ArgumentNullException.ThrowIfNull(settings);
-        _reactions = reactions ?? AutomationReactions.None;
+        _reactions = reactions ?? throw new ArgumentNullException(nameof(reactions));
         ApplySettings(settings);
         _monitorListening = _monitor.Listen(OnPresenceUpdated);
     }
@@ -198,10 +200,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         var reason = _monitor.AutomaticLockReason(_idle.GetIdleTime(), _preventLockWhileActive);
         if (reason != ProximityLockReason.None)
         {
-            var device = _pendingLockDevice;
-            var rssi = _pendingLockRssi;
-            CancelLockChecks();
-            Act(reason, device, rssi);
+            Act(reason);
             return;
         }
 
@@ -212,26 +211,34 @@ public sealed class ProximityAutomationEngine : IDisposable
             CancelLockChecks();
     }
 
-    private void Act(ProximityLockReason reason, Guid? device, int? rssi)
+    /// <summary>
+    /// Lock, and report it if it worked. If not, the lock checks go on, so the next tick tries again.
+    /// </summary>
+    private void Act(ProximityLockReason reason)
     {
+        var outcome = LockOutcome.DisplayOff;
         if (_strategy.LocksSession())
-            _workstation.LockAsConfigured(_lockOptions);
+            outcome = _workstation.LockAsConfigured(_lockOptions);
         else
             _workstation.TurnOffDisplay();
+        if (outcome == LockOutcome.None)
+            return;
 
-        _actedWith = _strategy;
-        var locked = new AutomaticLock(reason, _strategy, device, rssi, _workstation.IsSimulated);
+        var locked = new AutomaticLock(reason, outcome, _pendingLockDevice, _pendingLockRssi, _workstation.IsSimulated);
+        CancelLockChecks();
+        _lastOutcome = outcome;
         _next.Current.AutomaticallyLocked?.Invoke(locked);
         _reactions.AutomaticallyLocked(locked);
     }
 
     private void OnUserReturned(PresenceUpdate update)
     {
-        if (_actedWith is not { } acted)
+        if (_lastOutcome == LockOutcome.None)
             return;
 
-        _actedWith = null;
-        if (!acted.LocksSession() && _unlockEnabled)
+        var onlyDisplayOff = _lastOutcome == LockOutcome.DisplayOff;
+        _lastOutcome = LockOutcome.None;
+        if (onlyDisplayOff && _unlockEnabled)
             _workstation.WakeDisplay();
         _reactions.UserReturned(update);
     }

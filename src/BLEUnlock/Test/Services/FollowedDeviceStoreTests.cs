@@ -144,7 +144,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     {
         var settings = OpenSettings();
         settings.Change(s => s.Follow("MyPhone", null));
-        using var ble = new BleService();
+        using var ble = new BleService(new SimulatedAdvertisementSource());
 
         using var binding = new SettingsBinding(settings, ble, TestEngine.Create(settings.Settings));
         Assert.Equal("MyPhone", ble.GetDeviceName(DeviceIdentity.IdForName("MyPhone")));

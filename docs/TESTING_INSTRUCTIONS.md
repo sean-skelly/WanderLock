@@ -41,11 +41,11 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 576 |
-| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 144 |
-| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 76 |
-| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 62 |
-| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 69 |
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 622 |
+| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 154 |
+| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 85 |
+| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 98 |
+| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 70 |
 
 All at once, through the solution:
 
@@ -62,9 +62,9 @@ dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
 **Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 927
+  total: 1029
   failed: 0
-  succeeded: 926
+  succeeded: 1028
   skipped: 1
 ```
 

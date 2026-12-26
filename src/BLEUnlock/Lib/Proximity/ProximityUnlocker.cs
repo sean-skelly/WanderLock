@@ -10,6 +10,8 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// <list type="bullet">
 /// <item>only while locked, with stable close evidence, unlocking enabled and the display on, and not while the lock
 /// rule holds (any away: one device away while another is close);</item>
+/// <item>only with devices that may unlock: a device followed by name only locks unless
+/// <see cref="Settings.UnlockWithDevicesFollowedByName"/> is on (PLAN §6 decision 16), and neither wakes nor is named;</item>
 /// <item>with the display off, Wake on Proximity wakes it first and the unlock follows once it is on;
 /// Wake without Unlocking stops after the wake; nothing is woken for a lock that may not be undone yet;</item>
 /// <item>after Lock Screen Now, not until the device has gone away and come back (macOS <c>manualLock</c>);</item>
@@ -46,10 +48,17 @@ public sealed class ProximityUnlocker : IDisposable
     /// <summary>A session lock this close to the app's own lock is that lock (either order).</summary>
     private static readonly TimeSpan AppLockWindow = TimeSpan.FromSeconds(5);
 
+    /// <param name="UntilReturn">
+    /// The app started the screensaver: Windows may lock the session with it much later, so however long that takes it is
+    /// this lock, until the device is back.
+    /// </param>
+    private readonly record struct AppLock(LockKind Kind, TimeSpan At, bool UntilReturn);
+
     private readonly ProximityMonitor _monitor;
     private readonly IWorkstation _workstation;
     private readonly IDisplayEvents _display;
     private readonly IUnlockRequester _requester;
+    private readonly IUnlockSupport _support;
     private readonly IPasswordStore _passwords;
     private readonly Func<TimeSpan> _clock;
 
@@ -57,7 +66,7 @@ public sealed class ProximityUnlocker : IDisposable
     private readonly IAutomationReaction _reactions;
 
     private SessionLock? _lock; // null while unlocked
-    private (LockKind Kind, TimeSpan At)? _appLock; // the app's own lock, until Windows reports it
+    private AppLock? _appLock; // the app's own lock, until Windows reports it
     private TimeSpan? _lastWakeAt;
     private Guid? _device;
     private int? _rssi;
@@ -69,7 +78,8 @@ public sealed class ProximityUnlocker : IDisposable
 
     public ProximityUnlocker(ProximityMonitor monitor, ProximityAutomationEngine engine, ManualLock manualLock,
         IWorkstation workstation, ISessionEvents session, IDisplayEvents display, IUnlockRequester requester,
-        IPasswordStore passwords, Func<TimeSpan> clock, Func<Settings> settings, IAutomationReaction? reactions = null)
+        IUnlockSupport support, IPasswordStore passwords, Func<TimeSpan> clock, Func<Settings> settings,
+        IAutomationReaction reactions)
     {
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         ArgumentNullException.ThrowIfNull(engine);
@@ -78,10 +88,11 @@ public sealed class ProximityUnlocker : IDisposable
         ArgumentNullException.ThrowIfNull(session);
         _display = display ?? throw new ArgumentNullException(nameof(display));
         _requester = requester ?? throw new ArgumentNullException(nameof(requester));
+        _support = support ?? throw new ArgumentNullException(nameof(support));
         _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-        _reactions = reactions ?? AutomationReactions.None;
+        _reactions = reactions ?? throw new ArgumentNullException(nameof(reactions));
 
         _engineListening = engine.Listen(OnPresenceUpdated, OnAutomaticallyLocked); // the decision path: monitor, engine, unlocker
         _manualLockListening = manualLock.Listen(OnManualLock);
@@ -113,6 +124,9 @@ public sealed class ProximityUnlocker : IDisposable
 
         if (update.ShouldUnlock)
         {
+            // A screensaver that hasn't locked the session by now probably won't: a later lock is someone else's.
+            if (_appLock is { UntilReturn: true } started)
+                _appLock = started with { At = _clock(), UntilReturn = false };
             _device = update.Device;
             _rssi = update.Rssi;
             TryUnlock();
@@ -121,21 +135,21 @@ public sealed class ProximityUnlocker : IDisposable
 
     private void OnAutomaticallyLocked(AutomaticLock locked)
     {
-        if (!locked.LockedSession)
+        if (locked.Outcome == LockOutcome.DisplayOff)
             return; // only the display went off; the engine wakes it on return
         if (locked.IsSimulated)
             _lock = new SessionLock(LockKind.Simulated, _clock());
         else
-            AppLocked(LockKind.Automatic);
+            AppLocked(LockKind.Automatic, locked.Outcome);
     }
 
-    private void OnManualLock()
+    private void OnManualLock(LockOutcome outcome)
     {
-        AppLocked(LockKind.Manual);
-        _reactions.ManuallyLocked();
+        AppLocked(LockKind.Manual, outcome);
+        _reactions.ManuallyLocked(outcome);
     }
 
-    private void AppLocked(LockKind kind)
+    private void AppLocked(LockKind kind, LockOutcome outcome)
     {
         var now = _clock();
         // Windows may report the session lock before or after the app's own event.
@@ -144,15 +158,16 @@ public sealed class ProximityUnlocker : IDisposable
             reported.Kind = kind;
             return;
         }
-        _appLock = (kind, now);
+        _appLock = new AppLock(kind, now, UntilReturn: outcome == LockOutcome.ScreensaverStarted);
     }
 
     private void OnSessionLocked()
     {
         var now = _clock();
-        var kind = _appLock is { } own && now - own.At <= AppLockWindow ? own.Kind : LockKind.Other;
+        var kind = _appLock is { } own && (own.UntilReturn || now - own.At <= AppLockWindow) ? own.Kind : LockKind.Other;
         _appLock = null;
         _lock = new SessionLock(kind, now);
+        _reactions.SessionLocked(kind);
     }
 
     private void OnSessionUnlocked()
@@ -183,14 +198,19 @@ public sealed class ProximityUnlocker : IDisposable
             _lock = new SessionLock(LockKind.Other, now); // locked before the app knew (e.g. started on a locked session)
         if (_lock is not { } current)
             return;
-        if (!_monitor.Presence || !_monitor.HasStableUnlockEvidence())
+        var settings = _settings();
+        // A device followed by name may only lock, unless the user allows it (PLAN §6 decision 16).
+        if (!_monitor.MayUnlock(settings.MayUnlockWith))
             return;
         // Lock takes precedence when both rules hold (any away with any close: one device away, another close), as in
         // the engine and macOS updatePresence; the device that left must come back first.
         if (_monitor.ShouldLock)
             return;
+        if (_device is not { } named || !settings.MayUnlockWith(named)) // the request names a device that may unlock
+            (_device, _rssi) = _monitor.StrongestUnlockingDevice(settings.MayUnlockWith) is { } strongest
+                ? (strongest.Device, strongest.Rssi)
+                : ((Guid?)null, (int?)null);
 
-        var settings = _settings();
         if (!current.MayBeUndone(settings.OtherLockUnlock, now))
             return; // nor wake: that would only keep the lock screen lit
 
@@ -214,7 +234,7 @@ public sealed class ProximityUnlocker : IDisposable
             return;
         }
 
-        if (!_workstation.IsLocked || !current.MayAttempt(now) || !_requester.IsAvailable)
+        if (!_workstation.IsLocked || !current.MayAttempt(now) || !_support.IsInstalled)
             return;
 
         var password = _passwords.Read();

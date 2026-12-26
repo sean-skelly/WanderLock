@@ -39,7 +39,7 @@ public class TraySupportTests
         var now = TimeSpan.FromSeconds(1000);
         var monitor = new ProximityMonitor(() => now, settings);
         var workstation = new RecordingWorkstation();
-        var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings);
+        var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, settings, AutomationReactions.None);
         return (monitor, engine, workstation, () => now += TimeSpan.FromSeconds(1));
     }
 
@@ -100,9 +100,9 @@ public class TraySupportTests
     [Fact]
     public void GetNearbyDevices_Simulated_ReturnsTheThreeDevicesStrongestFirst()
     {
-        var ble = new BleService();
+        var ble = new BleService(new SimulatedAdvertisementSource());
         ble.StartWatching();
-        ble.AddMonitoredDevice(BleService.CreateDeviceGuid("12:34:56:78:9A:BC"));
+        ble.SetMonitoredDevices([BleService.CreateDeviceGuid("12:34:56:78:9A:BC")]);
 
         var devices = ble.GetNearbyDevices();
 
@@ -143,7 +143,7 @@ public class TraySupportTests
     [Fact]
     public void GetDeviceName_Simulated()
     {
-        var ble = new BleService();
+        var ble = new BleService(new SimulatedAdvertisementSource());
         ble.StartWatching();
 
         Assert.Equal("Simulated Watch", ble.GetDeviceName(BleService.CreateDeviceGuid("AA:BB:CC:DD:EE:FF")));

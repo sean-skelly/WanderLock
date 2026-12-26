@@ -20,7 +20,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     public UnlockSupportCommandTests()
     {
         Directory.CreateDirectory(_dir);
-        _installer = new UnlockSupportInstaller(Registry.CurrentUser, _root, Path.Combine(_dir, "installed"));
+        _installer = new UnlockSupportInstaller(Registry.CurrentUser, _root, Path.Combine(_dir, "installed"), untilRestart: false);
     }
 
     public void Dispose()

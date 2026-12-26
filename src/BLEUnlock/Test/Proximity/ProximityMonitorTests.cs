@@ -361,6 +361,59 @@ public class ProximityMonitorTests
         Assert.False(_monitor.HasStableUnlockEvidence());
     }
 
+    // ----- Devices that may unlock (PLAN §6 decision 16: a device followed by name may only lock) -----
+
+    [Fact]
+    public void MayUnlock_CountsOnlyTheDevicesThatMayUnlock()
+    {
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+
+        Samples(Phone, -55, 0, 1); // only the phone, which may only lock, is close
+
+        Assert.True(_monitor.HasStableUnlockEvidence()); // the engine still counts it, to wake a display it turned off
+        Assert.True(_monitor.MayUnlock(_ => true));
+        Assert.False(_monitor.MayUnlock(device => device == Watch));
+    }
+
+    [Fact]
+    public void MayUnlock_WithAllClose_NeedsOnlyTheDevicesThatMayUnlockToBeClose()
+    {
+        _settings.UnlockDeviceLogic = UnlockDeviceLogic.AllClose;
+        _monitor.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+
+        Samples(Watch, -55, 0, 1); // the phone, which may only lock, gives no close evidence
+
+        Assert.False(_monitor.MayUnlock(_ => true));
+        Assert.True(_monitor.MayUnlock(device => device == Watch));
+    }
+
+    [Fact]
+    public void MayUnlock_IsFalse_WhenNoDeviceMayUnlock()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+
+        Samples(Phone, -55, 0, 1);
+
+        Assert.False(_monitor.MayUnlock(_ => false));
+    }
+
+    [Fact]
+    public void StrongestUnlockingDevice_IsTheStrongestStablyCloseDeviceThatMayUnlock()
+    {
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+        for (var t = 0; t <= 1; t++)
+        {
+            At(t);
+            _monitor.OnSample(Phone, -50);
+            _monitor.OnSample(Watch, -58);
+        }
+
+        Assert.Equal<(Guid, int)?>((Phone, -50), _monitor.StrongestUnlockingDevice(_ => true));
+        Assert.Equal<(Guid, int)?>((Watch, -58), _monitor.StrongestUnlockingDevice(device => device == Watch));
+        Assert.Null(_monitor.StrongestUnlockingDevice(_ => false));
+    }
+
     [Fact]
     public void HasFreshWeakEvidence_TracksCurrentWeakSamples()
     {
@@ -400,6 +453,21 @@ public class ProximityMonitorTests
         _updates.Clear();
 
         _monitor.Configure(new Settings { DelayToLock = 10_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+
+        Assert.True(_monitor.ShouldLock);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SettingsEditedAfterwards_DontReachTheMonitor(bool configured)
+    {
+        if (configured)
+            _monitor.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone]);
+
+        _settings.LockRssiThreshold = -95; // the phone, at -90, would no longer count as weak
+        Samples(Phone, -90, 0, 10);
 
         Assert.True(_monitor.ShouldLock);
     }

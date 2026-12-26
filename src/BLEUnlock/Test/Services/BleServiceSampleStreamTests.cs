@@ -5,7 +5,7 @@ namespace BLEUnlock.Test.Services;
 /// </summary>
 public class BleServiceSampleStreamTests
 {
-    private readonly BleService _ble = new();
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
     private readonly List<RssiSample> _samples = [];
     private readonly List<HashSet<Guid>> _monitoredSets = []; // what the listener reads at each change
 
@@ -16,17 +16,22 @@ public class BleServiceSampleStreamTests
     private static readonly Guid SimulatedTag = BleService.CreateDeviceGuid("12:34:56:78:9A:BC");
 
     [Fact]
-    public void AddingAndRemovingMonitoredDevices_ReportsAChangeOnlyWhenTheSetChanges()
+    public void SettingMonitoredDevices_ReportsAChangeOnlyWhenTheSetChanges()
     {
+        // The settings are applied after each change of any setting, mostly with the same devices.
         var id = Guid.NewGuid();
+        var other = Guid.NewGuid();
 
-        _ble.AddMonitoredDevice(id);
-        _ble.AddMonitoredDevice(id);
+        _ble.SetMonitoredDevices([id]);
+        _ble.SetMonitoredDevices([id]);
         Assert.Single(_monitoredSets);
 
-        _ble.RemoveMonitoredDevice(id);
-        _ble.RemoveMonitoredDevice(id);
+        _ble.SetMonitoredDevices([other]); // as many as before, but another device
         Assert.Equal(2, _monitoredSets.Count);
+
+        _ble.SetMonitoredDevices([]);
+        _ble.SetMonitoredDevices([]);
+        Assert.Equal(3, _monitoredSets.Count);
     }
 
     [Fact]
@@ -34,7 +39,7 @@ public class BleServiceSampleStreamTests
     {
         var id = Guid.NewGuid();
 
-        _ble.AddMonitoredDevice(id);
+        _ble.SetMonitoredDevices([id]);
 
         Assert.Equal([id], Assert.Single(_monitoredSets));
     }

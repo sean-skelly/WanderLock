@@ -41,8 +41,8 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     /// <summary>For requests that must fail: short, so waiting for a missing or silent pipe stays quick.</summary>
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(500);
 
-    private PipeUnlockRequester Requester(SecurityIdentifier expectedOwner, bool installed = true, TimeSpan? timeout = null) =>
-        new(() => installed, expectedOwner, _pipeName, timeout ?? Patient);
+    private PipeUnlockRequester Requester(SecurityIdentifier expectedOwner, TimeSpan? timeout = null) =>
+        new(expectedOwner, _pipeName, timeout ?? Patient);
 
     [Fact]
     public void SendsThePassword_ToAPipeWithTheExpectedOwner()
@@ -112,32 +112,10 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         Assert.Equal(UnlockRequestResult.NotSent, result);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void IsAvailable_FollowsTheInstallation(bool installed)
-    {
-        Assert.Equal(installed, Requester(LocalSystem, installed).IsAvailable);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void NeedsUpdate_FollowsTheInstallation(bool outdated)
-    {
-        Assert.Equal(outdated, new PipeUnlockRequester(() => true, needsUpdate: () => outdated).NeedsUpdate);
-    }
-
-    [Fact]
-    public void NeedsUpdate_IsFalse_WhenNobodySaysOtherwise()
-    {
-        Assert.False(new PipeUnlockRequester(() => true).NeedsUpdate);
-    }
-
     [Fact]
     public void ADefaultRequester_ExpectsSystem_AndThisSessionsPipe()
     {
-        var requester = new PipeUnlockRequester(() => true);
+        var requester = new PipeUnlockRequester();
 
         Assert.Equal(LocalSystem, requester.ExpectedOwner);
         Assert.Equal(UnlockProtocol.PipeName(System.Diagnostics.Process.GetCurrentProcess().SessionId), requester.PipeName);

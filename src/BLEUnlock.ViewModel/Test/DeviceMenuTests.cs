@@ -8,7 +8,7 @@ public class DeviceMenuTests
 {
     private static readonly Guid Phone = BleService.CreateDeviceGuid("00:11:22:33:44:55");
 
-    private readonly BleService _ble = new(); // the simulated devices
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource()); // the simulated devices
     private readonly ISettingsService _settings = Mock.Of<ISettingsService>(s => s.Settings == new Settings());
     private readonly DeviceMenu _menu;
     private readonly List<(Guid Device, bool Monitor)> _asked = [];
@@ -24,7 +24,7 @@ public class DeviceMenuTests
         _ble.StartWatching();
 
         Entry(Phone).Invoke();
-        _ble.AddMonitoredDevice(Phone);
+        _ble.SetMonitoredDevices([Phone]);
         Entry(Phone).Invoke();
 
         Assert.Equal([(Phone, true), (Phone, false)], _asked);
@@ -33,7 +33,7 @@ public class DeviceMenuTests
     [Fact]
     public void ClickingAMonitoredDevice_NotNearby_AsksToStop()
     {
-        _ble.AddMonitoredDevice(Phone); // not heard: scanning hasn't started
+        _ble.SetMonitoredDevices([Phone]); // not heard: scanning hasn't started
 
         Entry(Phone).Invoke();
 

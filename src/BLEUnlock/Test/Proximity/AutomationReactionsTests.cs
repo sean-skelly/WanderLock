@@ -8,7 +8,7 @@ namespace BLEUnlock.Test.Proximity;
 public class AutomationReactionsTests
 {
     private static readonly AutomaticLock Locked =
-        new(ProximityLockReason.Away, UnlockStrategy.LockWorkstation, Device: null, Rssi: -85);
+        new(ProximityLockReason.Away, LockOutcome.SessionLocked, Device: null, Rssi: -85);
     private static readonly PresenceUpdate Returned =
         new(ShouldUnlock: true, ShouldLock: false, Device: null, Rssi: -50);
     private static readonly UnlockRequest Request = new(Device: null, Rssi: -55, IsSimulated: false);
@@ -42,7 +42,8 @@ public class AutomationReactionsTests
 
         reactions.AutomaticallyLocked(Locked);
         reactions.UserReturned(Returned);
-        reactions.ManuallyLocked();
+        reactions.ManuallyLocked(LockOutcome.SessionLocked);
+        reactions.SessionLocked(LockKind.Manual);
         reactions.SessionUnlocked();
         reactions.UnlockRequested(Request);
         reactions.Unlocked(Request);
@@ -52,7 +53,8 @@ public class AutomationReactionsTests
 
         part.Verify(p => p.AutomaticallyLocked(Locked), Times.Once);
         part.Verify(p => p.UserReturned(Returned), Times.Once);
-        part.Verify(p => p.ManuallyLocked(), Times.Once);
+        part.Verify(p => p.ManuallyLocked(LockOutcome.SessionLocked), Times.Once);
+        part.Verify(p => p.SessionLocked(LockKind.Manual), Times.Once);
         part.Verify(p => p.SessionUnlocked(), Times.Once);
         part.Verify(p => p.UnlockRequested(Request), Times.Once);
         part.Verify(p => p.Unlocked(Request), Times.Once);
@@ -73,6 +75,8 @@ public class AutomationReactionsTests
             [typeof(AutomaticLock)] = Locked,
             [typeof(PresenceUpdate)] = Returned,
             [typeof(UnlockRequest)] = Request,
+            [typeof(LockOutcome)] = LockOutcome.SessionLocked,
+            [typeof(LockKind)] = LockKind.Manual,
         };
 
         foreach (var news in typeof(IAutomationReaction).GetMethods())

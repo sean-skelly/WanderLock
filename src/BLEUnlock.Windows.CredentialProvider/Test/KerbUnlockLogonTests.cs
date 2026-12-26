@@ -12,10 +12,10 @@ public class KerbUnlockLogonTests
     [Fact]
     public void Pack_LaysOutTheHeaderAndStrings()
     {
-        var packed = KerbUnlockLogon.Pack("PC", "alex", "pw!");
+        var packed = KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "PC", "alex", "pw!");
 
         Assert.Equal(64 + 2 * (2 + 4 + 3), packed.Length);
-        Assert.Equal(KerbUnlockLogon.KerbWorkstationUnlockLogon, BitConverter.ToInt32(packed, 0));
+        Assert.Equal(7, BitConverter.ToInt32(packed, 0));
         AssertString(packed, 8, "PC", expectedOffset: 64);
         AssertString(packed, 24, "alex", expectedOffset: 64 + 4);
         AssertString(packed, 40, "pw!", expectedOffset: 64 + 4 + 8);
@@ -32,9 +32,19 @@ public class KerbUnlockLogonTests
     }
 
     [Fact]
+    public void Pack_ForALogon_DiffersOnlyInTheMessageType()
+    {
+        var unlock = KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "PC", "alex", "pw!");
+        var logon = KerbUnlockLogon.Pack(KerbLogonType.InteractiveLogon, "PC", "alex", "pw!");
+
+        Assert.Equal(2, BitConverter.ToInt32(logon, 0)); // KerbInteractiveLogon
+        Assert.Equal(unlock[4..], logon[4..]);
+    }
+
+    [Fact]
     public void Pack_AllowsAnEmptyDomain()
     {
-        var packed = KerbUnlockLogon.Pack("", "alex", "pw");
+        var packed = KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "", "alex", "pw");
 
         Assert.Equal(0, BitConverter.ToUInt16(packed, 8));
         Assert.Equal(64L, BitConverter.ToInt64(packed, 32)); // the user name starts right after the header
@@ -43,7 +53,7 @@ public class KerbUnlockLogonTests
     [Fact]
     public void Pack_RejectsMissingUserOrPassword()
     {
-        Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack("PC", "", "pw"));
-        Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack("PC", "alex", ""));
+        Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "PC", "", "pw"));
+        Assert.ThrowsAny<ArgumentException>(() => KerbUnlockLogon.Pack(KerbLogonType.WorkstationUnlock, "PC", "alex", ""));
     }
 }

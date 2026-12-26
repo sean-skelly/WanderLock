@@ -14,7 +14,10 @@ public class ProximityUnlockerTests
     private readonly FakeWorkstation _workstation = new();
     private readonly FakeSession _session = new();
     private readonly FakeDisplay _display = new();
-    private readonly FakeRequester _requester = new();
+    private readonly Mock<IUnlockRequester> _requester = new();
+    private readonly List<string> _sentPasswords = [];
+    private readonly Queue<UnlockRequestResult> _replies = new(); // then Sent
+    private readonly Mock<IUnlockSupport> _support = new();
     private readonly Mock<IPasswordStore> _passwords = new();
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
@@ -27,6 +30,9 @@ public class ProximityUnlockerTests
 
     public ProximityUnlockerTests()
     {
+        _requester.Setup(r => r.RequestUnlock(It.IsAny<string>())).Callback((string password) => _sentPasswords.Add(password))
+            .Returns(() => _replies.Count > 0 ? _replies.Dequeue() : UnlockRequestResult.Sent);
+        _support.SetupGet(s => s.IsInstalled).Returns(true);
         _passwords.Setup(p => p.Read()).Returns("pw");
         _passwords.SetupGet(p => p.HasPassword).Returns(true);
         _reactions.Setup(r => r.UnlockRequested(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _requested.Add(request));
@@ -36,10 +42,10 @@ public class ProximityUnlockerTests
         _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            _workstation, _settings);
+            _workstation, _settings, AutomationReactions.None);
         _manualLock = new ManualLock(_workstation, () => _settings);
-        _unlocker = new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session, _display, _requester,
-            _passwords.Object, () => _now, () => _settings, _reactions.Object);
+        _unlocker = new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session, _display, _requester.Object,
+            _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object);
         _monitor.SetMonitoredDevices([Phone]);
     }
 
@@ -49,14 +55,15 @@ public class ProximityUnlockerTests
         public int WakeCount;
         public bool IsSimulated { get; set; }
         public bool IsLocked { get; set; }
-        public void Lock()
+        public bool Lock()
         {
             if (IsSimulated)
-                return;
+                return true;
             IsLocked = true;
             Session?.RaiseLocked();
+            return true;
         }
-        public void StartScreensaver() { }
+        public bool StartScreensaver() => true; // Windows may lock the session with it, later: WindowsLockAt
         public void TurnOffDisplay() { }
         public void WakeDisplay() => WakeCount++;
     }
@@ -76,19 +83,6 @@ public class ProximityUnlockerTests
         public IDisposable Listen(Action displayOn) => _listener.Listen(displayOn);
         public void TurnOff() => IsDisplayOn = false;
         public void TurnOn() { IsDisplayOn = true; _listener.Current?.Invoke(); }
-    }
-
-    private sealed class FakeRequester : IUnlockRequester
-    {
-        public bool IsAvailable { get; set; } = true;
-        public bool NeedsUpdate => false;
-        public readonly List<string> Passwords = [];
-        public readonly Queue<UnlockRequestResult> Results = new();
-        public UnlockRequestResult RequestUnlock(string password)
-        {
-            Passwords.Add(password);
-            return Results.Count > 0 ? Results.Dequeue() : UnlockRequestResult.Sent;
-        }
     }
 
     private void At(double seconds) => _now = TimeSpan.FromSeconds(1000 + seconds);
@@ -135,7 +129,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 15);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
         var request = Assert.Single(_requested);
         Assert.Equal(Phone, request.Device);
         Assert.False(request.IsSimulated);
@@ -171,7 +165,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 30);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
         Assert.Empty(_requested);
     }
 
@@ -182,7 +176,7 @@ public class ProximityUnlockerTests
 
         Samples(-90, 11, 40);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -207,7 +201,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 16, 40);
 
-        Assert.Equal(ProximityUnlocker.MaxAttempts, _requester.Passwords.Count);
+        Assert.Equal(ProximityUnlocker.MaxAttempts, _sentPasswords.Count);
     }
 
     [Fact]
@@ -218,19 +212,19 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 30);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
         Assert.Equal(1, _passwordMissing);
     }
 
     [Fact]
     public void WithoutThePlugIn_NothingIsAsked_AndNoWarning()
     {
-        _requester.IsAvailable = false;
+        _support.SetupGet(s => s.IsInstalled).Returns(false);
         LockByAutomation();
 
         Samples(-55, 11, 20);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
         Assert.Empty(_requested);
         Assert.Equal(0, _passwordMissing);
     }
@@ -243,7 +237,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 20);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -251,7 +245,7 @@ public class ProximityUnlockerTests
     {
         Samples(-55, 0, 20);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     // ----- Display -----
@@ -265,7 +259,7 @@ public class ProximityUnlockerTests
         Samples(-55, 11, 20);
 
         Assert.Equal(0, _workstation.WakeCount);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -277,13 +271,13 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 15);
         Assert.Equal(1, _workstation.WakeCount);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         At(16);
         _display.TurnOn();
         TicksUntil(16, 17);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -313,7 +307,7 @@ public class ProximityUnlockerTests
         Samples(-55, 16, 30);
 
         Assert.Equal(1, _workstation.WakeCount);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     // ----- Lock Screen Now (macOS manualLock) -----
@@ -327,7 +321,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 6, 120);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -340,7 +334,7 @@ public class ProximityUnlockerTests
         Samples(-90, 6, 20);
         Samples(-55, 21, 26);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -380,7 +374,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 61, 120);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
         Assert.Equal(0, _workstation.WakeCount);
     }
 
@@ -392,13 +386,13 @@ public class ProximityUnlockerTests
         Samples(-55, 6, 9);
         _display.TurnOff();
         Samples(-55, 10, 60);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         At(61);
         _display.TurnOn(); // someone touched the keyboard or mouse
         TicksUntil(61, 62);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -412,7 +406,7 @@ public class ProximityUnlockerTests
         Samples(-55, 6, 60);
 
         Assert.Equal(0, _workstation.WakeCount);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -423,7 +417,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 6, 120);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -434,10 +428,10 @@ public class ProximityUnlockerTests
         var grace = (int)ProximityUnlocker.OtherLockGrace.TotalSeconds;
 
         Samples(-55, 6, 5 + grace - 1);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         Samples(-55, 5 + grace, 5 + grace + 1);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Theory]
@@ -454,7 +448,7 @@ public class ProximityUnlockerTests
         Samples(-90, 6, 24);
         Samples(-55, 25, 29);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     // ----- Sleep and Bluetooth off (the monitor is suspended) -----
@@ -500,7 +494,7 @@ public class ProximityUnlockerTests
         SleepAndWake(1800);
         BothSamples(-55, -55, 1801, 1900);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -514,7 +508,7 @@ public class ProximityUnlockerTests
         SleepAndWake(1800);
         BothSamples(-55, -55, 1801, 1900);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -530,7 +524,7 @@ public class ProximityUnlockerTests
         BothSamples(-90, -90, 1811, 1830);
         BothSamples(-55, -55, 1831, 1836);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     // ----- Any away with any close: while one device is away and another close, the lock rule wins (macOS updatePresence) -----
@@ -544,10 +538,10 @@ public class ProximityUnlockerTests
 
         BothSamples(-90, -55, 6, 40); // the phone leaves; the watch stays at the desk
         Assert.True(_workstation.IsLocked);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         BothSamples(-55, -55, 41, 46);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -559,10 +553,10 @@ public class ProximityUnlockerTests
         _session.RaiseLocked();
 
         BothSamples(-90, -55, 6, 40);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         BothSamples(-55, -55, 41, 46);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -587,10 +581,10 @@ public class ProximityUnlockerTests
     public void ARequestThatWasNotSent_IsNotReported_AndDoesNotExplainAnUnlock()
     {
         for (var i = 0; i < ProximityUnlocker.MaxAttempts; i++)
-            _requester.Results.Enqueue(UnlockRequestResult.NotSent);
+            _replies.Enqueue(UnlockRequestResult.NotSent);
         LockByAutomation();
         Samples(-55, 11, 15);
-        Assert.Single(_requester.Passwords);
+        Assert.Single(_sentPasswords);
 
         At(17);
         UserUnlocks(); // by hand: the plug-in never got the password
@@ -603,13 +597,13 @@ public class ProximityUnlockerTests
     [Fact]
     public void ARequestThatWasNotSent_IsTriedAgain_AndReportedOnceItIs()
     {
-        _requester.Results.Enqueue(UnlockRequestResult.NotSent); // the plug-in isn't ready yet
-        _requester.Results.Enqueue(UnlockRequestResult.Sent);
+        _replies.Enqueue(UnlockRequestResult.NotSent); // the plug-in isn't ready yet
+        _replies.Enqueue(UnlockRequestResult.Sent);
         LockByAutomation();
 
         Samples(-55, 11, 19);
 
-        Assert.Equal(2, _requester.Passwords.Count);
+        Assert.Equal(2, _sentPasswords.Count);
         Assert.Single(_requested);
         UserUnlocks();
         Assert.Single(_unlocked);
@@ -619,11 +613,11 @@ public class ProximityUnlockerTests
     [Fact]
     public void ARetryThatWasNotSent_KeepsTheRequestBeforeIt()
     {
-        _requester.Results.Enqueue(UnlockRequestResult.Sent); // the plug-in is signing in…
-        _requester.Results.Enqueue(UnlockRequestResult.NotSent); // …and has closed its pipe by the retry
+        _replies.Enqueue(UnlockRequestResult.Sent); // the plug-in is signing in…
+        _replies.Enqueue(UnlockRequestResult.NotSent); // …and has closed its pipe by the retry
         LockByAutomation();
         Samples(-55, 11, 19);
-        Assert.Equal(2, _requester.Passwords.Count);
+        Assert.Equal(2, _sentPasswords.Count);
 
         UserUnlocks();
 
@@ -638,23 +632,23 @@ public class ProximityUnlockerTests
     public void ARejectedPassword_StopsAsking_AndSaysSoOnce()
     {
         // The plug-in signed in and failed after the first request; it refuses the next one.
-        _requester.Results.Enqueue(UnlockRequestResult.Sent);
-        _requester.Results.Enqueue(UnlockRequestResult.PasswordRejected);
+        _replies.Enqueue(UnlockRequestResult.Sent);
+        _replies.Enqueue(UnlockRequestResult.PasswordRejected);
         LockByAutomation();
 
         Samples(-55, 11, 60);
 
-        Assert.Equal(2, _requester.Passwords.Count);
+        Assert.Equal(2, _sentPasswords.Count);
         Assert.Equal(1, _passwordRejected);
     }
 
     [Fact]
     public void ARejectedPassword_AsksAgain_AfterTheNextLock()
     {
-        _requester.Results.Enqueue(UnlockRequestResult.PasswordRejected);
+        _replies.Enqueue(UnlockRequestResult.PasswordRejected);
         LockByAutomation();
         Samples(-55, 11, 30);
-        Assert.Single(_requester.Passwords);
+        Assert.Single(_sentPasswords);
 
         At(31);
         UserUnlocks(); // signed in by hand, perhaps after Set Password…
@@ -662,7 +656,7 @@ public class ProximityUnlockerTests
         Assert.True(_workstation.IsLocked);
         Samples(-55, 51, 60);
 
-        Assert.True(_requester.Passwords.Count >= 2, "asks again after the next lock");
+        Assert.True(_sentPasswords.Count >= 2, "asks again after the next lock");
         Assert.Equal(1, _passwordRejected);
     }
 
@@ -736,7 +730,7 @@ public class ProximityUnlockerTests
 
         _manualLock.LockNow();
 
-        _reactions.Verify(r => r.ManuallyLocked(), Times.Once);
+        _reactions.Verify(r => r.ManuallyLocked(LockOutcome.SessionLocked), Times.Once);
     }
 
     // ----- Each lock starts afresh -----
@@ -755,13 +749,13 @@ public class ProximityUnlockerTests
         _settings.OtherLockUnlock = OtherLockUnlock.AfterDelay;
         WindowsLock();
         Samples(-55, 6, 80);
-        Assert.Equal(ProximityUnlocker.MaxAttempts, _requester.Passwords.Count);
+        Assert.Equal(ProximityUnlocker.MaxAttempts, _sentPasswords.Count);
         UserUnlocks();
 
         WindowsLockAt(81);
         Samples(-55, 82, 160);
 
-        Assert.Equal(2 * ProximityUnlocker.MaxAttempts, _requester.Passwords.Count);
+        Assert.Equal(2 * ProximityUnlocker.MaxAttempts, _sentPasswords.Count);
     }
 
     [Fact]
@@ -786,13 +780,13 @@ public class ProximityUnlockerTests
         WindowsLock();
         Samples(-90, 6, 24);
         Samples(-55, 25, 29);
-        Assert.Equal(["pw"], _requester.Passwords); // away and back undid the first lock
+        Assert.Equal(["pw"], _sentPasswords); // away and back undid the first lock
         UserUnlocks();
 
         WindowsLockAt(30);
         Samples(-55, 31, 120);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -804,13 +798,13 @@ public class ProximityUnlockerTests
         Samples(-55, 6, 9);
         _display.TurnOn();
         TicksUntil(10, 10);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
         UserUnlocks();
 
         WindowsLockAt(11);
         Samples(-55, 12, 120);
 
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -824,10 +818,10 @@ public class ProximityUnlockerTests
 
         WindowsLockAt(20);
         Samples(-55, 21, 20 + grace - 1);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         Samples(-55, 20 + grace, 20 + grace);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
     }
 
     [Fact]
@@ -847,6 +841,67 @@ public class ProximityUnlockerTests
         Assert.Equal(1, _intruded);
     }
 
+    // ----- The screensaver instead of a lock: Windows locks the session with it later, or not at all -----
+
+    private void ScreensaverByAutomation()
+    {
+        _settings.UseScreensaverToLock = true;
+        _engine.Configure(_settings);
+        Samples(-90, 0, 10);
+        Assert.False(_workstation.IsLocked);
+    }
+
+    [Theory]
+    [InlineData(11)]
+    [InlineData(300)] // Windows' own grace period, or a slow PC: still the app's screensaver
+    public void ASessionLockedByTheAppsScreensaver_IsUndoneOnReturn_HoweverLateWindowsLocks(int lockedAt)
+    {
+        ScreensaverByAutomation();
+        Samples(-90, 11, lockedAt);
+        WindowsLockAt(lockedAt);
+
+        Samples(-55, lockedAt + 1, lockedAt + 5);
+
+        Assert.Equal(["pw"], _sentPasswords);
+    }
+
+    [Fact]
+    public void AScreensaverThatLockedNothing_DoesNotExplainALaterLock()
+    {
+        ScreensaverByAutomation();
+        Samples(-55, 11, 40); // back at the PC, which never locked
+
+        WindowsLockAt(41); // Win+L, with the phone on the desk
+        Samples(-55, 42, 120);
+
+        Assert.Empty(_sentPasswords);
+    }
+
+    [Fact]
+    public void DryRun_AScreensaver_IsUndoneOnReturn_LikeALock()
+    {
+        _workstation.IsSimulated = true;
+        ScreensaverByAutomation();
+
+        Samples(-55, 11, 15);
+
+        Assert.True(Assert.Single(_requested).IsSimulated);
+    }
+
+    [Fact]
+    public void ASessionLock_IsReported_WithWhoseItIs()
+    {
+        var kinds = new List<LockKind>();
+        _reactions.Setup(r => r.SessionLocked(It.IsAny<LockKind>())).Callback((LockKind kind) => kinds.Add(kind));
+        ScreensaverByAutomation();
+        WindowsLockAt(11);
+        UserUnlocks();
+
+        WindowsLockAt(12);
+
+        Assert.Equal([LockKind.Automatic, LockKind.Other], kinds);
+    }
+
     // ----- Whose lock it is -----
 
     [Fact]
@@ -860,7 +915,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 6, 120);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
     }
 
     [Fact]
@@ -875,7 +930,7 @@ public class ProximityUnlockerTests
         WindowsLockAt(21);
         Samples(-55, 22, 60);
 
-        Assert.NotEmpty(_requester.Passwords);
+        Assert.NotEmpty(_sentPasswords);
     }
 
     [Fact]
@@ -886,10 +941,117 @@ public class ProximityUnlockerTests
         var grace = (int)ProximityUnlocker.OtherLockGrace.TotalSeconds;
 
         Samples(-55, 0, grace - 1);
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
 
         Samples(-55, grace, grace + 1);
-        Assert.Equal(["pw"], _requester.Passwords);
+        Assert.Equal(["pw"], _sentPasswords);
+    }
+
+    // ----- Devices followed by name: they lock, but unlock only if the user allows it (PLAN §6 decision 16) -----
+
+    private static readonly FollowedDevice FollowedPhone = new("MyPhone", 0x004C);
+
+    private void MonitorFollowedPhone(params Guid[] others)
+    {
+        _settings.Follow(FollowedPhone.Name, FollowedPhone.CompanyId);
+        _monitor.SetMonitoredDevices([FollowedPhone.Id, .. others]);
+        _workstation.Session = _session;
+    }
+
+    private void SamplesOf((Guid Device, int Rssi)[] samples, int from, int to)
+    {
+        for (var t = from; t <= to; t++)
+        {
+            At(t);
+            foreach (var (device, rssi) in samples)
+                _monitor.OnSample(device, rssi);
+            _engine.Tick();
+            _unlocker.Tick();
+        }
+    }
+
+    [Fact]
+    public void ADeviceFollowedByName_ByDefault_LocksThePC_ButDoesNotUnlockIt()
+    {
+        MonitorFollowedPhone();
+        SamplesOf([(FollowedPhone.Id, -90)], 0, 10);
+        Assert.True(_workstation.IsLocked);
+
+        SamplesOf([(FollowedPhone.Id, -55)], 25, 40);
+
+        Assert.Empty(_sentPasswords);
+        Assert.Empty(_requested);
+    }
+
+    [Fact]
+    public void ADeviceFollowedByName_UnlocksOnceTheUserAllowsIt()
+    {
+        _settings.UnlockWithDevicesFollowedByName = true;
+        MonitorFollowedPhone();
+        SamplesOf([(FollowedPhone.Id, -90)], 0, 10);
+
+        SamplesOf([(FollowedPhone.Id, -55)], 25, 29);
+
+        Assert.Equal(["pw"], _sentPasswords);
+        Assert.Equal(FollowedPhone.Id, Assert.Single(_requested).Device);
+    }
+
+    [Fact]
+    public void AllowingDevicesFollowedByName_TakesEffectWhileLocked()
+    {
+        MonitorFollowedPhone();
+        SamplesOf([(FollowedPhone.Id, -90)], 0, 10);
+        SamplesOf([(FollowedPhone.Id, -55)], 25, 30);
+        Assert.Empty(_requested);
+
+        _settings.UnlockWithDevicesFollowedByName = true;
+        SamplesOf([(FollowedPhone.Id, -55)], 31, 32);
+
+        Assert.Equal(FollowedPhone.Id, Assert.Single(_requested).Device);
+    }
+
+    [Fact]
+    public void ADeviceFollowedByName_DoesNotStandInForOneThatMayUnlock_NorIsItNamed()
+    {
+        MonitorFollowedPhone(Watch); // any close unlocks, all away locks
+        SamplesOf([(FollowedPhone.Id, -90), (Watch, -90)], 0, 10);
+        Assert.True(_workstation.IsLocked);
+
+        SamplesOf([(FollowedPhone.Id, -55), (Watch, -90)], 25, 40); // only the phone is back
+        Assert.Empty(_requested);
+
+        SamplesOf([(FollowedPhone.Id, -50), (Watch, -58)], 41, 48); // then the watch, weaker than the phone
+
+        Assert.NotEmpty(_requested);
+        Assert.All(_requested, request => Assert.Equal((Watch, -58), (request.Device!.Value, request.Rssi!.Value)));
+    }
+
+    [Fact]
+    public void WithAllClose_ADeviceFollowedByName_NeedNotBeClose_ForTheOthersToUnlock()
+    {
+        _settings.UnlockDeviceLogic = UnlockDeviceLogic.AllClose;
+        _monitor.Configure(_settings);
+        MonitorFollowedPhone(Watch);
+        SamplesOf([(FollowedPhone.Id, -90), (Watch, -90)], 0, 10);
+        Assert.True(_workstation.IsLocked);
+
+        SamplesOf([(FollowedPhone.Id, -90), (Watch, -55)], 25, 35); // the phone stays away
+
+        Assert.NotEmpty(_requested);
+        Assert.All(_requested, request => Assert.Equal(Watch, request.Device));
+    }
+
+    [Fact]
+    public void ADeviceFollowedByName_ThatMayNotUnlock_DoesNotWakeTheDisplay()
+    {
+        _settings.WakeOnProximity = true;
+        MonitorFollowedPhone();
+        SamplesOf([(FollowedPhone.Id, -90)], 0, 10);
+        _display.TurnOff();
+
+        SamplesOf([(FollowedPhone.Id, -55)], 25, 40);
+
+        Assert.Equal(0, _workstation.WakeCount);
     }
 
     // ----- Dry run -----
@@ -902,7 +1064,7 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 30);
 
-        Assert.Empty(_requester.Passwords);
+        Assert.Empty(_sentPasswords);
         var request = Assert.Single(_requested);
         Assert.True(request.IsSimulated);
         Assert.Equal(Phone, request.Device);
@@ -915,7 +1077,7 @@ public class ProximityUnlockerTests
 
         // Each source's one listener is free again.
         using var engine = _engine.Listen(_ => { }, _ => { });
-        using var manualLock = _manualLock.Listen(() => { });
+        using var manualLock = _manualLock.Listen(_ => { });
         using var session = _session.Listen(() => { }, () => { });
     }
 
@@ -923,10 +1085,14 @@ public class ProximityUnlockerTests
     public void Constructor_RequiresItsDependencies()
     {
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(null!, _engine, _manualLock, _workstation, _session,
-            _display, _requester, _passwords.Object, () => _now, () => _settings));
+            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session,
-            _display, null!, _passwords.Object, () => _now, () => _settings));
+            _display, null!, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session,
-            _display, _requester, _passwords.Object, () => _now, null!));
+            _display, _requester.Object, null!, _passwords.Object, () => _now, () => _settings, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session,
+            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, null!, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _manualLock, _workstation, _session,
+            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, null!));
     }
 }

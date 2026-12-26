@@ -2,12 +2,12 @@ namespace BLEUnlock.ViewModel.Test;
 
 /// <summary>
 /// <see cref="DeviceViewModel.SetMonitoring"/>: the single path for starting and stopping monitoring,
-/// used by the tray menu.
+/// used by the tray menu. It changes only the settings; <see cref="SettingsBinding"/> hands them to Bluetooth.
 /// </summary>
 public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
-    private readonly BleService _ble = new();
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
     private readonly SettingsService _settings;
     private readonly DeviceViewModel _vm;
 
@@ -40,14 +40,12 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         _vm.SetMonitoring(phone, true, out _);
 
-        Assert.True(_ble.IsMonitoring(phone));
         Assert.Contains(phone, _settings.Settings.MonitoringUuids);
         Assert.Contains(phone.ToString(), File.ReadAllText(_path));
         Assert.StartsWith("Monitoring ", _vm.StatusText);
 
         _vm.SetMonitoring(phone, false, out _);
 
-        Assert.False(_ble.IsMonitoring(phone));
         Assert.DoesNotContain(phone, _settings.Settings.MonitoringUuids);
         Assert.Equal(string.Empty, _vm.StatusText);
     }
@@ -71,6 +69,15 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
     }
 
     [Fact]
+    public void SetMonitoring_LeavesBluetoothToTheSettingsBinding()
+    {
+        // One owner: nothing here connects the settings to Bluetooth, so Bluetooth must not hear of it.
+        _vm.SetMonitoring(Guid.NewGuid(), true, out _);
+
+        Assert.Empty(_ble.GetMonitoredUuids());
+    }
+
+    [Fact]
     public void SetMonitoring_SaysWhetherItWasSaved()
     {
         var id = Guid.NewGuid();
@@ -83,7 +90,7 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         Assert.False(_vm.SetMonitoring(id, false, out error));
         Assert.NotEqual("", error);
-        Assert.False(_ble.IsMonitoring(id)); // still applied for this session
+        Assert.DoesNotContain(id, _settings.Settings.MonitoringUuids); // still applied for this session
 
         Assert.False(_vm.SetMonitoring(id, true, out error));
         Assert.EndsWith(error, _vm.StatusText.TrimEnd(')'));
@@ -96,7 +103,6 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         _vm.SetMonitoring(id, true, out _);
 
-        Assert.True(_ble.IsMonitoring(id));
         Assert.Contains(id, _settings.Settings.MonitoringUuids);
     }
 }
