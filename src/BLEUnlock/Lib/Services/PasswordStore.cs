@@ -37,10 +37,6 @@ public sealed class PasswordStore : IPasswordStore
         _log = log ?? throw new ArgumentNullException(nameof(log));
     }
 
-    /// <summary><c>%APPDATA%\BLEUnlockWin\password.bin</c>, beside the settings.</summary>
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "password.bin");
-
     public bool HasPassword => File.Exists(_path);
 
     public string? Read()

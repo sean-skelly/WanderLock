@@ -27,7 +27,11 @@ internal sealed class FakeAdvertisementSource : IAdvertisementSource
     public void Advertise(ulong address, int rssi, string name = "", IReadOnlyList<Guid>? services = null,
         IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified,
         bool isConnectable = true) =>
-        _listener.Current.Received?.Invoke(new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType, isConnectable));
+        Advertise(BleSender.FromAddress(address, addressType), rssi, name, services, manufacturerData, isConnectable);
+
+    public void Advertise(BleSender sender, int rssi, string name = "", IReadOnlyList<Guid>? services = null,
+        IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, bool isConnectable = true) =>
+        _listener.Current.Received?.Invoke(new BleAdvertisement(sender, name, rssi, services, manufacturerData, isConnectable));
 
     public void Fail(string error) => _listener.Current.Failed?.Invoke(error);
 
@@ -84,10 +88,10 @@ internal sealed class FakeNameReader : IDeviceNameReader
     /// <summary>The address type each call gave.</summary>
     public List<BleAddressType> Types { get; } = [];
 
-    public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel,
-        CancellationToken token)
+    public Task<DeviceNameRead?> ReadNameAsync(BleSender device, bool includeModel, CancellationToken token)
     {
-        Types.Add(type);
+        var address = DeviceIdentity.ParseAddress(device.Address);
+        Types.Add(device.AddressType);
         Calls.Add(address);
         ModelRequested.Add(includeModel);
         var read = new TaskCompletionSource<DeviceNameRead?>();

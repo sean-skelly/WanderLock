@@ -49,7 +49,7 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
             return true;
         }
 
-        var name = _bleService.GetDeviceName(id) ?? id.ToString();
+        var name = DeviceMenu.NameOf(id, _bleService, _strings);
         StatusText = monitor ? _strings.Format(Text.MonitoringDevice, name) : string.Empty;
 
         var saved = TrySave(() => _settingsService.Change(settings =>
@@ -76,7 +76,7 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
     /// </summary>
     public async Task FollowByNameAsync(Guid id)
     {
-        var label = _bleService.GetDeviceName(id) ?? id.ToString();
+        var label = DeviceMenu.NameOf(id, _bleService, _strings);
 
         var found = await _bleService.ReadDeviceNameAsync(id);
         if (found is null)

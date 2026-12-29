@@ -15,10 +15,10 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
 
     public AutomaticUpdateChecksTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(/*lang=json,strict*/ """{"tag_name":"v1.2.0","html_url":"https://github.com/owner/repo/r"}""");
-        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
+        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", [".exe", ".msi"], () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
         _checks = new AutomaticUpdateChecks(checker, (delay, _) =>
         {
             _delays.Add(delay);
@@ -96,7 +96,7 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
     [Fact]
     public async Task Quitting_DuringTheWaitAfterAnUnlock_EndsTheCheckQuietly()
     {
-        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
+        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", [".exe", ".msi"], () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
         using var checks = new AutomaticUpdateChecks(checker); // the real two-second wait
         await checks.StartAsync();
         _now += TimeSpan.FromDays(1);

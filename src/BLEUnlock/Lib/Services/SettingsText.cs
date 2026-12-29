@@ -28,7 +28,6 @@ public static class SettingsText
         foreach (var property in Properties)
             yield return (property.Name, Convert.ToString(property.GetValue(settings), CultureInfo.InvariantCulture) is { Length: > 0 } value ? value : "none");
         yield return ("MonitoredDevices", Count(settings.MonitoredDevices));
-        yield return ("PairedDevices", Count(settings.PairedDevices));
         yield return ("FollowedDevices", Count(settings.FollowedDevices));
     }
 

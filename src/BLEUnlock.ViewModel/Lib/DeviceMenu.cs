@@ -104,9 +104,11 @@ public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyI
 
     /// <summary>The name a device was heard under, else its address, else the start of its ID.</summary>
     public static string NameOf(Guid id, IDeviceDirectory devices, IStrings strings) =>
-        devices.GetDeviceName(id) ?? strings.Format(Text.DeviceUnnamed, id.ToString()[..8]);
+        devices.GetDeviceName(id) ?? strings.Format(Text.DeviceUnnamed, StartOf(id));
 
     private string NameOf(Guid id) => NameOf(id, _ble, _strings);
+
+    private static string StartOf(Guid id) => id.ToString()[..8];
 
     private static string KeyOf(Guid id) => $"device:{id}";
 
@@ -115,17 +117,17 @@ public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyI
         var id = device.Uuid;
         var name = AppleModelNames.NameWithModel(device.Name, device.Model);
         var label = !string.IsNullOrWhiteSpace(device.Name) ? WithDetails(name, device.Address, id, showDetails)
-            : device.Description is { } description ? WithDetails(Describe(description, device.Address), device.Address, id, showDetails)
-            : WithDetails(device.Address, address: null, id, showDetails);
+            : device.Description is { } description ? WithDetails(Describe(description, device), device.Address, id, showDetails)
+            : WithDetails(NameOf(id), device.Address, id, showDetails);
         // Grey alone reads as "disabled": say why (ticking one follows it by name, PLAN §4 Risk 4 step 4).
         return device.HasStableAddress ? label : label + " · " + _strings[Text.ChangingAddress];
     }
 
     /// <summary>
-    /// "Apple iPhone, iPad or Mac (…44:01)": what a device without a name is, and the end of its address to tell
-    /// similar ones apart.
+    /// "Apple iPhone, iPad or Mac (…44:01)": what a device without a name is, and the end of its address, or the start
+    /// of its ID if the system hides that, to tell similar ones apart.
     /// </summary>
-    private string Describe(DeviceDescription description, string address)
+    private string Describe(DeviceDescription description, Device device)
     {
 #pragma warning disable IDE0055 // aligned by hand
         var kind = description.Kind switch
@@ -143,14 +145,15 @@ public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyI
             _                       => _strings.Format(Text.DeviceKindMaker, description.Name),
         };
 #pragma warning restore IDE0055
-        return address.Length >= 5 ? $"{kind} (…{address[^5..]})" : kind;
+        return $"{kind} ({(device.Address.Length >= 5 ? $"…{device.Address[^5..]}" : StartOf(device.Uuid))})";
     }
 
-    // "Name (AA:BB:CC:DD:EE:FF) (id)" with details, else the name alone; the address is left out when it is the name.
+    // "Name (AA:BB:CC:DD:EE:FF) (id)" with details, else the name alone; the address is left out when it is the name
+    // or not known.
     private static string WithDetails(string name, string? address, Guid id, bool showDetails)
     {
         if (!showDetails)
             return name;
-        return address is null || address == name ? $"{name} ({id})" : $"{name} ({address}) ({id})";
+        return string.IsNullOrEmpty(address) || address == name ? $"{name} ({id})" : $"{name} ({address}) ({id})";
     }
 }

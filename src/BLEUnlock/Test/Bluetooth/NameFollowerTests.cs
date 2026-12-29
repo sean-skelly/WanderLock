@@ -24,10 +24,11 @@ public sealed class NameFollowerTests : IDisposable
 
     public void Dispose() => _follower.Dispose();
 
+    private static BleSender Random(ulong address) => BleSender.FromAddress(address, BleAddressType.Random);
+
     private void Hear(ulong address, int rssi = -40, ushort? company = DeviceNaming.AppleCompanyId) =>
-        _follower.Observe(new BleAdvertisement(address, "", rssi,
-            ManufacturerData: company is { } id ? new Dictionary<ushort, byte[]> { [id] = [0x10, 0x05, 0x01] } : null,
-            AddressType: BleAddressType.Random));
+        _follower.Observe(new BleAdvertisement(Random(address), "", rssi,
+            ManufacturerData: company is { } id ? new Dictionary<ushort, byte[]> { [id] = [0x10, 0x05, 0x01] } : null));
 
     private void Advance(double seconds) => _now += TimeSpan.FromSeconds(seconds);
 
@@ -37,7 +38,7 @@ public sealed class NameFollowerTests : IDisposable
         Hear(address);
         _follower.Tick();
         _reader.Complete(address, Phone.Name);
-        Assert.Equal(Phone, _follower.Resolve(address));
+        Assert.Equal(Phone, _follower.Resolve(Random(address).Id));
     }
 
     [Fact]
@@ -45,7 +46,7 @@ public sealed class NameFollowerTests : IDisposable
     {
         var reader = new CancellationRecordingReader();
         var follower = new NameFollower(reader, () => _now, NoLog.Instance);
-        _ = follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        _ = follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
 
         follower.Dispose();
         follower.Dispose();
@@ -60,7 +61,7 @@ public sealed class NameFollowerTests : IDisposable
     {
         var log = new Mock<ILog>();
         using var follower = new NameFollower(_reader, () => _now, log.Object);
-        var reading = follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        var reading = follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
         Advance(7);
 
         _reader.Complete(PhoneA, name);
@@ -74,7 +75,7 @@ public sealed class NameFollowerTests : IDisposable
     {
         public CancellationToken Token;
 
-        public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token)
+        public Task<DeviceNameRead?> ReadNameAsync(BleSender device, bool includeModel, CancellationToken token)
         {
             Token = token;
             return new TaskCompletionSource<DeviceNameRead?>().Task;
@@ -98,11 +99,11 @@ public sealed class NameFollowerTests : IDisposable
 
         _follower.Tick();
         Assert.Equal([PhoneA], _reader.Calls);
-        Assert.Null(_follower.Resolve(PhoneA));
+        Assert.Null(_follower.Resolve(Random(PhoneA).Id));
 
         _reader.Complete(PhoneA, "MyPhone");
 
-        Assert.Equal(Phone, _follower.Resolve(PhoneA));
+        Assert.Equal(Phone, _follower.Resolve(Random(PhoneA).Id));
     }
 
     [Fact]
@@ -134,7 +135,7 @@ public sealed class NameFollowerTests : IDisposable
         _follower.Tick();
 
         Assert.Equal([Other], _reader.Calls);
-        Assert.Null(_follower.Resolve(Other));
+        Assert.Null(_follower.Resolve(Random(Other).Id));
     }
 
     [Fact]
@@ -181,7 +182,7 @@ public sealed class NameFollowerTests : IDisposable
         _follower.SetFollowed([Phone]);
         Hear(PhoneA, rssi: NameFollower.MinimumProbeRssi - 1);        // too far away
         Hear(StaticRandom);                                             // a fixed address needs no following
-        _follower.Observe(new BleAdvertisement(PhoneB, "", -40, AddressType: BleAddressType.Public));
+        _follower.Observe(new BleAdvertisement(BleSender.FromAddress(PhoneB, BleAddressType.Public), "", -40));
         Hear(Other, company: SamsungCompanyId);                         // not the followed phone's maker
 
         _follower.Tick();
@@ -239,8 +240,8 @@ public sealed class NameFollowerTests : IDisposable
         Assert.Equal([PhoneA, PhoneB], _reader.Calls);
         _reader.Complete(PhoneB, "MyPhone");
 
-        Assert.Equal(Phone, _follower.Resolve(PhoneB));
-        Assert.Null(_follower.Resolve(PhoneA));
+        Assert.Equal(Phone, _follower.Resolve(Random(PhoneB).Id));
+        Assert.Null(_follower.Resolve(Random(PhoneA).Id));
     }
 
     [Fact]
@@ -250,10 +251,10 @@ public sealed class NameFollowerTests : IDisposable
         PlacePhoneAt(PhoneA);
 
         _follower.SetFollowed([Phone, watch]);
-        Assert.Equal(Phone, _follower.Resolve(PhoneA));
+        Assert.Equal(Phone, _follower.Resolve(Random(PhoneA).Id));
 
         _follower.SetFollowed([watch]);
-        Assert.Null(_follower.Resolve(PhoneA));
+        Assert.Null(_follower.Resolve(Random(PhoneA).Id));
     }
 
     [Fact]
@@ -268,7 +269,7 @@ public sealed class NameFollowerTests : IDisposable
         _follower.SetFollowed([Phone, sam]);
         _follower.Tick();
 
-        Assert.Equal(sam, _follower.Resolve(Other));
+        Assert.Equal(sam, _follower.Resolve(Random(Other).Id));
         Assert.Equal([Other], _reader.Calls);
     }
 
@@ -299,7 +300,7 @@ public sealed class NameFollowerTests : IDisposable
         Hear(PhoneA);
         _follower.Tick();
 
-        Assert.Equal(Phone, _follower.Resolve(PhoneA));
+        Assert.Equal(Phone, _follower.Resolve(Random(PhoneA).Id));
         Assert.Equal([PhoneA], _reader.Calls); // no second read
     }
 
@@ -314,7 +315,7 @@ public sealed class NameFollowerTests : IDisposable
         Assert.Equal([PhoneA], _reader.Calls); // it advertises with the followed phone's maker, among others
         _reader.Complete(PhoneA, "Galaxy");
 
-        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        var identifying = _follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, "Galaxy");
         Assert.Equal(new IdentifiedName("Galaxy", CompanyId: null), await identifying); // which one isn't known
     }
@@ -324,7 +325,7 @@ public sealed class NameFollowerTests : IDisposable
     {
         Hear(PhoneA);
 
-        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        var identifying = _follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
         Assert.Equal([PhoneA], _reader.Calls);
         _reader.Complete(PhoneA, "MyPhone", "iPhone19,3");
 
@@ -339,7 +340,7 @@ public sealed class NameFollowerTests : IDisposable
         _follower.Tick();
         _reader.Complete(Other, "iPhone");
 
-        _ = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        _ = _follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
 
         Assert.Equal([false, true], _reader.ModelRequested);
     }
@@ -352,7 +353,7 @@ public sealed class NameFollowerTests : IDisposable
         Hear(Other);
         _follower.Tick();
 
-        var identifying = _follower.IdentifyAsync(PhoneA, token: cancel);
+        var identifying = _follower.IdentifyAsync(Random(PhoneA), cancel);
         Assert.Equal([Other], _reader.Calls);
 
         _reader.Complete(Other, "iPhone");
@@ -371,7 +372,7 @@ public sealed class NameFollowerTests : IDisposable
         for (var i = 0; i < NameFollower.MaxAttempts; i++)
         {
             using var stop = new CancellationTokenSource();
-            var identifying = _follower.IdentifyAsync(PhoneA, token: stop.Token);
+            var identifying = _follower.IdentifyAsync(Random(PhoneA), stop.Token);
             await stop.CancelAsync();
             Assert.Null(await identifying);
         }
@@ -384,7 +385,7 @@ public sealed class NameFollowerTests : IDisposable
     [Fact]
     public async Task Identify_ReturnsNull_WhenTheNameCantBeRead()
     {
-        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        var identifying = _follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, null);
 
         Assert.Null(await identifying);
@@ -394,14 +395,14 @@ public sealed class NameFollowerTests : IDisposable
     public async Task Identify_PlacesAFollowedName_SoTheAddressNeedsNoSecondRead()
     {
         Hear(PhoneA);
-        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        var identifying = _follower.IdentifyAsync(Random(PhoneA), TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, "MyPhone");
         await identifying;
 
         _follower.SetFollowed([Phone]);
         _follower.Tick();
 
-        Assert.Equal(Phone, _follower.Resolve(PhoneA));
+        Assert.Equal(Phone, _follower.Resolve(Random(PhoneA).Id));
         Assert.Single(_reader.Calls);
     }
 
@@ -411,14 +412,13 @@ public sealed class NameFollowerTests : IDisposable
         // A Bluetooth call that ignores cancellation must not stop following for the rest of the session.
         var cancel = TestContext.Current.CancellationToken;
         var reader = new Mock<IDeviceNameReader>();
-        reader.SetupSequence(r => r.ReadNameAsync(PhoneA, BleAddressType.Random, false, It.IsAny<CancellationToken>()))
+        reader.SetupSequence(r => r.ReadNameAsync(Random(PhoneA), false, It.IsAny<CancellationToken>()))
             .Returns(new TaskCompletionSource<DeviceNameRead?>().Task) // never finishes, whatever the token
             .ReturnsAsync(new DeviceNameRead(Phone.Name));
         using var follower = new NameFollower(reader.Object, () => _now, NoLog.Instance, readLimit: TimeSpan.FromMilliseconds(100));
         follower.SetFollowed([Phone]);
-        void HearPhone() => follower.Observe(new BleAdvertisement(PhoneA, "", -40,
-            ManufacturerData: new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [0x10, 0x05, 0x01] },
-            AddressType: BleAddressType.Random));
+        void HearPhone() => follower.Observe(new BleAdvertisement(Random(PhoneA), "", -40,
+            ManufacturerData: new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [0x10, 0x05, 0x01] }));
         HearPhone();
         follower.Tick(); // the first read hangs
 
@@ -433,6 +433,6 @@ public sealed class NameFollowerTests : IDisposable
         }
 
         Assert.Equal(2, reader.Invocations.Count);
-        Assert.Equal(Phone, follower.Resolve(PhoneA));
+        Assert.Equal(Phone, follower.Resolve(Random(PhoneA).Id));
     }
 }

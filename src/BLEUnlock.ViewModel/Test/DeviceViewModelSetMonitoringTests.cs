@@ -13,8 +13,17 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
     public DeviceViewModelSetMonitoringTests()
     {
-        _settings = new SettingsService(_path, new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(_path, NoLog.Instance);
         _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
+    }
+
+    [Fact]
+    public void ADeviceWithoutANameOrAddress_IsReportedByTheStartOfItsId()
+    {
+        // As it is listed in the menu; its whole ID says no more.
+        _vm.SetMonitoring(Guid.Parse("1a2b3c4d-0000-0000-0000-000000000001"), true, out _);
+
+        Assert.Equal("Monitoring Device 1a2b3c4d", _vm.StatusText);
     }
 
     public void Dispose()

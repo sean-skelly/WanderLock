@@ -6,15 +6,14 @@ namespace BLEUnlock.Test.Services;
 /// </summary>
 public sealed class SettingsBindingTests : IDisposable
 {
-    private static readonly byte[] Irk = Convert.FromHexString("ec0234a357c8ad05341010a60a397d9b");
-    private const string Identity = "F0:99:B6:12:34:56";
+    private static readonly Guid Followed = DeviceIdentity.IdForName("MyPhone");
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
     private string SettingsPath => Path.Combine(_dir, "settings.json");
     private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly SettingsService _settings;
 
-    public SettingsBindingTests() => _settings = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+    public SettingsBindingTests() => _settings = new SettingsService(SettingsPath, NoLog.Instance);
 
     public void Dispose()
     {
@@ -23,16 +22,16 @@ public sealed class SettingsBindingTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_RegistersSavedMonitoredAndPairedDevices()
+    public void Constructor_RegistersSavedMonitoredAndFollowedDevices()
     {
         var device = Guid.NewGuid();
         _settings.Change(s => s.MonitoredDevices.Add(device));
-        _settings.AddPairedDevice(Identity, "Phone", Irk);
+        _settings.Change(s => s.Follow("MyPhone", companyId: null));
 
         using var binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
 
         Assert.True(_ble.IsMonitoring(device));
-        Assert.True(_ble.IsPaired(BleService.CreateDeviceGuid(Identity)));
+        Assert.Equal("MyPhone", _ble.GetDeviceName(Followed));
     }
 
     [Fact]
@@ -66,13 +65,13 @@ public sealed class SettingsBindingTests : IDisposable
     }
 
     [Fact]
-    public void PairedDeviceAddedLater_IsResolved()
+    public void ADeviceFollowedLater_ReachesBluetooth()
     {
         using var binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
 
-        _settings.AddPairedDevice(Identity, "Phone", Irk);
+        _settings.Change(s => s.Follow("MyPhone", companyId: null));
 
-        Assert.True(_ble.IsPaired(BleService.CreateDeviceGuid(Identity)));
+        Assert.Equal("MyPhone", _ble.GetDeviceName(Followed));
     }
 
     [Fact]
@@ -81,9 +80,9 @@ public sealed class SettingsBindingTests : IDisposable
         var binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
         binding.Dispose();
 
-        _settings.AddPairedDevice(Identity, "Phone", Irk);
+        _settings.Change(s => s.Follow("MyPhone", companyId: null));
 
-        Assert.False(_ble.IsPaired(BleService.CreateDeviceGuid(Identity)));
+        Assert.Null(_ble.GetDeviceName(Followed));
     }
 
     [Fact]

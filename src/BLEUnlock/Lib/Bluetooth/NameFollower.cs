@@ -10,7 +10,7 @@ public interface IDeviceNameReader
     /// Connect, read the name (and with <paramref name="includeModel"/> the model number, from the Device
     /// Information service, in the same connection) and disconnect; null if the name couldn't be read.
     /// </summary>
-    Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token);
+    Task<DeviceNameRead?> ReadNameAsync(BleSender device, bool includeModel, CancellationToken token);
 }
 
 /// <summary>What a device gave over a connection: its name, and its model number if asked for and offered, or empty.</summary>
@@ -68,8 +68,9 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     /// </summary>
     public static readonly TimeSpan DefaultReadLimit = TimeSpan.FromSeconds(30);
 
-    private sealed class Heard
+    private sealed class Heard(BleSender sender)
     {
+        public readonly BleSender Sender = sender;
         public TimeSpan LastHeard;
         public int Rssi;
         public ushort? CompanyId;
@@ -85,8 +86,8 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly CancellationTokenSource _stop = new();
     private readonly SemaphoreSlim _oneRead = new(1); // background reads and those the user asks for never overlap
-    private readonly Dictionary<ulong, Heard> _heard = [];
-    private readonly Dictionary<string, ulong> _placed = [with(StringComparer.Ordinal)];
+    private readonly Dictionary<Guid, Heard> _heard = []; // by the ID of the sender
+    private readonly Dictionary<string, Guid> _placed = [with(StringComparer.Ordinal)];
     private List<FollowedIdentity> _followed = [];
     private readonly TimeSpan _readLimit = readLimit ?? DefaultReadLimit;
     private bool _probing;
@@ -100,19 +101,19 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
             _followed = [.. devices];
             foreach (var name in _placed.Keys.Where(n => FollowedNamed(n) is null).ToList())
                 _placed.Remove(name);
-            foreach (var (address, heard) in _heard.OrderBy(kv => kv.Value.LastHeard))
+            foreach (var (id, heard) in _heard.OrderBy(kv => kv.Value.LastHeard))
                 if (heard.Name is not null && FollowedNamed(heard.Name) is not null)
-                    _placed[heard.Name] = address;
+                    _placed[heard.Name] = id;
         }
     }
 
-    /// <summary>The followed device this address currently belongs to, or null.</summary>
-    public FollowedIdentity? Resolve(ulong address)
+    /// <summary>The followed device that currently sends as this one (<see cref="BleSender.Id"/>), or null.</summary>
+    public FollowedIdentity? Resolve(Guid sender)
     {
         lock (_lock)
         {
             foreach (var (name, placed) in _placed)
-                if (placed == address)
+                if (placed == sender)
                     return FollowedNamed(name);
             return null;
         }
@@ -121,14 +122,14 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     /// <summary>Note an advertisement: when and how strongly each rotating address was heard, and its makers.</summary>
     public void Observe(BleAdvertisement advertisement)
     {
-        if (advertisement.AddressType != BleAddressType.Random
-            || !ResolvablePrivateAddress.IsResolvable(advertisement.Address))
+        var sender = advertisement.Sender;
+        if (!sender.IsResolvable)
             return;
 
         lock (_lock)
         {
-            if (!_heard.TryGetValue(advertisement.Address, out var heard))
-                _heard[advertisement.Address] = heard = new Heard();
+            if (!_heard.TryGetValue(sender.Id, out var heard))
+                _heard[sender.Id] = heard = new Heard(sender);
             heard.LastHeard = _clock();
             heard.Rssi = advertisement.Rssi;
             if (advertisement.ManufacturerData is not null)
@@ -140,7 +141,7 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     /// <summary>Called about once a second: start the next read if a followed device needs looking for.</summary>
     public void Tick()
     {
-        ulong address;
+        BleSender device;
         lock (_lock)
         {
             var now = _clock();
@@ -161,31 +162,30 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
                     && kv.Value.Rssi >= MinimumProbeRssi
                     && lost.Any(f => f.CompanyId is not { } company || kv.Value.Companies.Contains(company)))
                 .OrderByDescending(kv => kv.Value.Rssi)
-                .Select(kv => (ulong?)kv.Key)
+                .Select(kv => (BleSender?)kv.Value.Sender)
                 .FirstOrDefault();
             if (candidate is not { } found)
                 return;
 
-            address = found;
+            device = found;
             _probing = true;
         }
 
-        _ = ReadAsync(address, BleAddressType.Random, background: true, CancellationToken.None);
+        _ = ReadAsync(device, background: true, CancellationToken.None);
     }
 
     /// <summary>
-    /// Read the name of this address now (when the user picks a device), whether or not anything is followed.
+    /// Read the name of this device now (when the user picks a device), whether or not anything is followed.
     /// Null if it couldn't be read, or <paramref name="token"/> stopped it.
     /// </summary>
-    public async Task<IdentifiedName?> IdentifyAsync(ulong address, BleAddressType type = BleAddressType.Random,
-        CancellationToken token = default)
+    public async Task<IdentifiedName?> IdentifyAsync(BleSender device, CancellationToken token = default)
     {
-        var read = await ReadAsync(address, type, background: false, token);
+        var read = await ReadAsync(device, background: false, token);
         if (read is null)
             return null;
         lock (_lock)
         {
-            return new IdentifiedName(read.Name, _heard.TryGetValue(address, out var heard) ? heard.CompanyId : null,
+            return new IdentifiedName(read.Name, _heard.TryGetValue(device.Id, out var heard) ? heard.CompanyId : null,
                 read.Model);
         }
     }
@@ -197,8 +197,8 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
             _stop.Cancel();
     }
 
-    /// <summary>Read an address's name; only a read the user asked for includes the model (it takes longer).</summary>
-    private async Task<DeviceNameRead?> ReadAsync(ulong address, BleAddressType type, bool background, CancellationToken token)
+    /// <summary>Read a device's name; only a read the user asked for includes the model (it takes longer).</summary>
+    private async Task<DeviceNameRead?> ReadAsync(BleSender device, bool background, CancellationToken token)
     {
         DeviceNameRead? read;
         var started = _clock();
@@ -209,7 +209,7 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
             try
             {
                 // Bounded here too: a reader that ignores cancellation would otherwise leave _probing set for good.
-                read = await _reader.ReadNameAsync(address, type, includeModel: !background, stop.Token)
+                read = await _reader.ReadNameAsync(device, includeModel: !background, stop.Token)
                     .WaitAsync(_readLimit, stop.Token);
             }
             finally
@@ -229,15 +229,15 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
             if (background)
                 _probing = false;
             if (read is not null || !stop.IsCancellationRequested) // one that was stopped says nothing about the device
-                Record(address, read?.Name);
+                Record(device, read?.Name);
         }
         return read;
     }
 
-    private void Record(ulong address, string? name)
+    private void Record(BleSender device, string? name)
     {
-        if (!_heard.TryGetValue(address, out var heard))
-            _heard[address] = heard = new Heard { LastHeard = _clock() };
+        if (!_heard.TryGetValue(device.Id, out var heard))
+            _heard[device.Id] = heard = new Heard(device) { LastHeard = _clock() };
 
         if (name is null)
         {
@@ -248,12 +248,12 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
 
         heard.Name = name;
         if (FollowedNamed(name) is not null)
-            _placed[name] = address;
+            _placed[name] = device.Id;
     }
 
     private bool IsHeard(FollowedIdentity followed, TimeSpan now) =>
-        _placed.TryGetValue(followed.Name, out var address)
-        && _heard.TryGetValue(address, out var heard)
+        _placed.TryGetValue(followed.Name, out var sender)
+        && _heard.TryGetValue(sender, out var heard)
         && now - heard.LastHeard <= QuietAfter;
 
     private FollowedIdentity? FollowedNamed(string name) =>

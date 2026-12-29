@@ -6,8 +6,6 @@ namespace BLEUnlock.Test.Services;
 /// </summary>
 public sealed class BleServiceNamingTests : IDisposable
 {
-    private static readonly byte[] PhoneIrk = Convert.FromHexString("ec0234a357c8ad05341010a60a397d9b");
-
     private readonly TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeAdvertisementSource _source = new();
     private readonly BleService _ble;
@@ -37,16 +35,6 @@ public sealed class BleServiceNamingTests : IDisposable
         Assert.Equal(expected, Only().HasStableAddress);
     }
 
-    [Fact]
-    public void PairedDevice_HasAStableAddress_ThoughItRotates()
-    {
-        _ble.SetPairedDevices([new PairedIdentity("F0:99:B6:12:34:56", "Alex's iPhone", PhoneIrk)]);
-
-        _source.Advertise(ResolvablePrivateAddress.Create(PhoneIrk, 0x111111), -60, addressType: BleAddressType.Random);
-
-        Assert.True(Only().HasStableAddress);
-    }
-
     // ----- Names -----
 
     [Fact]
@@ -73,16 +61,6 @@ public sealed class BleServiceNamingTests : IDisposable
         _source.Advertise(0x001122334455UL, -60, name: "Kitchen Speaker");
 
         Assert.Equal("Kitchen Speaker", Only().Name);
-    }
-
-    [Fact]
-    public void PairedName_WinsOverATemporaryOne()
-    {
-        _ble.SetPairedDevices([new PairedIdentity("F0:99:B6:12:34:56", "Alex's iPhone", PhoneIrk)]);
-
-        _source.Advertise(ResolvablePrivateAddress.Create(PhoneIrk, 0x111111), -60, name: "aB3dE5fG7hJ9kL1m");
-
-        Assert.Equal("Alex's iPhone", Only().Name);
     }
 
     [Fact]

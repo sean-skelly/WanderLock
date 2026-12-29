@@ -17,14 +17,14 @@ public sealed class BleServicePairedNamesTests : IDisposable
 
     public BleServicePairedNamesTests()
     {
-        PairedWithWindows(new() { [Phone] = "Alex's iPhone" });
+        PairedWithWindows(new() { [PhoneId] = "Alex's iPhone" });
         _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000), pairedNames: _paired.Object);
         _ble.StartWatching();
     }
 
     public void Dispose() => _ble.Dispose();
 
-    private void PairedWithWindows(Dictionary<ulong, string> names) => _paired.Setup(p => p.Names).Returns(names);
+    private void PairedWithWindows(Dictionary<Guid, string> names) => _paired.Setup(p => p.Names).Returns(names);
 
     private Device Only() => Assert.Single(_ble.GetNearbyDevices());
 
@@ -68,7 +68,7 @@ public sealed class BleServicePairedNamesTests : IDisposable
         _source.Advertise(Phone, -43, addressType: BleAddressType.Public);
         Assert.Equal("", Only().Name);
 
-        PairedWithWindows(new() { [Phone] = "Alex's iPhone" });
+        PairedWithWindows(new() { [PhoneId] = "Alex's iPhone" });
         _source.Advertise(Phone, -43, addressType: BleAddressType.Public);
 
         Assert.Equal("Alex's iPhone", Only().Name);
@@ -86,7 +86,7 @@ public sealed class BleServicePairedNamesTests : IDisposable
     public void APrivateAddress_IsNeverNamed_ThoughItEqualsAPairedOne()
     {
         // The fixed address is public or static random; the same digits as a private address are another device.
-        PairedWithWindows(new() { [0x401122334455UL] = "Alex's iPhone" });
+        PairedWithWindows(new() { [DeviceIdentity.IdFor("40:11:22:33:44:55")] = "Alex's iPhone" });
         _source.Advertise(0x401122334455UL, -43, addressType: BleAddressType.Random);
 
         Assert.Equal("", Only().Name);

@@ -41,6 +41,7 @@ public sealed class UpdateChecker
 
     private readonly IReleaseSource _source;
     private readonly ISettingsService _settings;
+    private readonly IReadOnlyList<string> _downloadTypes;
     private readonly Func<DateTimeOffset> _now;
     private readonly IToastNotifier _toasts;
     private readonly IStrings _strings;
@@ -48,14 +49,16 @@ public sealed class UpdateChecker
     private bool _notified;
 
     /// <param name="currentVersion">This app's version, e.g. "1.2.0".</param>
+    /// <param name="downloadTypes">The files this system can install, the best first: ".exe", ".msi".</param>
     /// <param name="log">Told about a check that failed: an automatic one shows nothing.</param>
     /// <param name="enabled">False while the releases can't be read (PLAN §6 decision 11: the repository is private).</param>
     public UpdateChecker(IReleaseSource source, ISettingsService settings, string currentVersion,
-        Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
+        IReadOnlyList<string> downloadTypes, Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         CurrentVersion = currentVersion ?? throw new ArgumentNullException(nameof(currentVersion));
+        _downloadTypes = downloadTypes ?? throw new ArgumentNullException(nameof(downloadTypes));
         _now = now ?? throw new ArgumentNullException(nameof(now));
         _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
@@ -145,7 +148,7 @@ public sealed class UpdateChecker
         var isNewer = IsNewer(release.Version, CurrentVersion);
         _log.Info($"Update check: {(isNewer ? $"{release.Version} is available" : "this version is up to date")}");
         return isNewer
-            ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, PickDownload(release.Assets), release.ReleaseUrl)
+            ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, PickDownload(release.Assets, _downloadTypes), release.ReleaseUrl)
             : new UpdateCheckResult(UpdateCheckStatus.UpToDate, release.Version, ReleaseUrl: release.ReleaseUrl);
     }
 
@@ -229,12 +232,12 @@ public sealed class UpdateChecker
     }
 
     /// <summary>
-    /// The asset to download (macOS picks the .dmg): an .exe, else an .msi, else a .zip.
+    /// The asset to download (the macOS app picks the .dmg): one of the first type there is, or null.
     /// </summary>
-    public static Uri? PickDownload(IEnumerable<ReleaseAsset> assets)
+    public static Uri? PickDownload(IEnumerable<ReleaseAsset> assets, IReadOnlyList<string> types)
     {
         var list = assets.ToList();
-        foreach (var extension in new[] { ".exe", ".msi", ".zip" }) // the single exe first (PLAN decision 13)
+        foreach (var extension in types)
         {
             if (list.FirstOrDefault(a => a.Name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) is { } asset)
                 return asset.DownloadUrl;

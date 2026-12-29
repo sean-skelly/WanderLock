@@ -31,6 +31,18 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
+    public void ThePassword_IsBesideTheGivenSettings()
+    {
+        // Never the user's own: only looked for here, since saving one with the wrong path would replace it.
+        Assert.False(_services.Passwords.HasPassword);
+
+        Directory.CreateDirectory(_testDir);
+        File.WriteAllBytes(Path.Combine(_testDir, "password.bin"), [1]);
+
+        Assert.True(_services.Passwords.HasPassword);
+    }
+
+    [Fact]
     public void TheLog_IsBesideTheGivenSettings_FromStartToStop()
     {
         _services.Settings.Change(s => s.AwayRssiThreshold = -85);
@@ -112,7 +124,6 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(/*lang=json,strict*/ """{ "PairedDevices": [null] }""")]
     [InlineData(/*lang=json,strict*/ """{ "FollowedDevices": [null] }""")]
     [InlineData(/*lang=json,strict*/ """{ "PendingUpdate": { } }""")]
     public void ADamagedSettingsFile_DoesNotKeepTheAppFromStarting(string json)

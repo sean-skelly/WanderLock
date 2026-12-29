@@ -26,7 +26,6 @@ public sealed class BleService : IBleService, IDisposable
     private HashSet<Guid> _monitoredDevices = []; // as the settings say (SettingsBinding)
     private readonly Dictionary<Guid, SeenDevice> _seenDevices = [];
     private readonly IAdvertisementSource _source;
-    private readonly PairedDeviceResolver _paired = new();
     private readonly NameFollower _named;
     private readonly bool _canReadNames;
     private readonly IPairedDeviceNames? _pairedNames;
@@ -42,16 +41,14 @@ public sealed class BleService : IBleService, IDisposable
     /// <summary>Without a real name reader no name is ever read.</summary>
     private sealed class NoNameReader : IDeviceNameReader
     {
-        public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token) =>
+        public Task<DeviceNameRead?> ReadNameAsync(BleSender device, bool includeModel, CancellationToken token) =>
             Task.FromResult<DeviceNameRead?>(null);
     }
 
-    private sealed record SeenDevice(string Mac, string Name, int Rssi, TimeSpan LastSeen,
+    private sealed record SeenDevice(BleSender Sender, string Name, int Rssi, TimeSpan LastSeen,
         bool HasStableAddress = true, bool IsNameWeak = false, DeviceDescription? Description = null,
         AdvertisedSignals Signals = AdvertisedSignals.None, bool IsExtraSignal = false)
     {
-        public BleAddressType AddressType { get; init; }
-
         public bool IsConnectable { get; init; }
 
         /// <summary>What it gave when asked, or null. Kept with the address, so a new address starts without it.</summary>
@@ -216,7 +213,7 @@ public sealed class BleService : IBleService, IDisposable
 
         return [.. recent
             .OrderByDescending(d => d.Seen.Rssi)
-            .Select(d => new Device(d.Id, d.Seen.Mac)
+            .Select(d => new Device(d.Id, d.Seen.Sender.Address)
             {
                 Name = d.Seen.BestName,
                 Rssi = d.Seen.Rssi,
@@ -227,17 +224,9 @@ public sealed class BleService : IBleService, IDisposable
                 Model = FollowedById(d.Id)?.Model ?? d.Seen.Details?.Model ?? "",
                 IsIdentified = d.Seen.Details is not null,
                 CanIdentify = _canReadNames && d.Seen is { Details: null, Name: "", IsConnectable: true }
-                    && d.Seen.Description?.Kind == DeviceKind.AppleNearby && !IsPaired(d.Id),
+                    && d.Seen.Description?.Kind == DeviceKind.AppleNearby,
             })];
     }
-
-    /// <summary>
-    /// The paired devices whose rotating addresses are resolved (PLAN §4 Risk 4); replaces any set before.
-    /// </summary>
-    public void SetPairedDevices(IEnumerable<PairedIdentity> devices) => _paired.SetPairedDevices(devices);
-
-    /// <summary>True for a paired device, identified by its identity address.</summary>
-    public bool IsPaired(Guid id) => _paired.FindById(id) is not null;
 
     /// <summary>
     /// The devices followed by the name they give (PLAN §4 Risk 4 step 4); replaces any set before. Each is
@@ -267,8 +256,7 @@ public sealed class BleService : IBleService, IDisposable
         if (asked is null || !_canReadNames)
             return null;
 
-        var type = asked.AddressType == BleAddressType.Public ? BleAddressType.Public : BleAddressType.Random;
-        var found = await _named.IdentifyAsync(DeviceIdentity.ParseAddress(asked.Mac), type, token);
+        var found = await _named.IdentifyAsync(asked.Sender, token);
         if (found is not null)
             lock (_lock)
             {
@@ -279,37 +267,34 @@ public sealed class BleService : IBleService, IDisposable
     }
 
     /// <summary>
-    /// The Bluetooth address of a device heard at any time this session; null if never heard.
-    /// For a paired device, its identity address.
+    /// The Bluetooth address of a device heard at any time this session; null if never heard, or hidden by the system.
     /// </summary>
     public string? GetDeviceAddress(Guid id)
     {
         lock (_lock)
         {
-            return _seenDevices.TryGetValue(id, out var seen) ? seen.Mac : _paired.FindById(id)?.IdentityAddress;
+            return _seenDevices.TryGetValue(id, out var seen) ? AddressOf(seen) : null;
         }
     }
 
     /// <summary>
-    /// The name of a device heard at any time this session, else its address; for one not heard yet, the name it is
-    /// paired or followed under, or null.
+    /// The name of a device heard at any time this session, else its address, or null if the system hides that; for one
+    /// not heard yet, the name it is paired or followed under, or null.
     /// </summary>
     public string? GetDeviceName(Guid id)
     {
         lock (_lock)
         {
             if (_seenDevices.TryGetValue(id, out var seen))
-                return string.IsNullOrWhiteSpace(seen.BestName) ? seen.Mac : seen.BestName;
-            return _paired.FindById(id)?.Name ?? FollowedById(id)?.Name ?? PairedNameOf(id);
+                return string.IsNullOrWhiteSpace(seen.BestName) ? AddressOf(seen) : seen.BestName;
+            return FollowedById(id)?.Name ?? PairedNameOf(id);
         }
     }
 
-    /// <summary>The name the system keeps for the paired device with this fixed address, or null.</summary>
-    private string? PairedNameOf(ulong address) => _pairedNames?.Names.GetValueOrDefault(address);
+    private static string? AddressOf(SeenDevice seen) => seen.Sender.Address is { Length: > 0 } address ? address : null;
 
-    /// <summary>The same by device ID, for a device not heard yet.</summary>
-    private string? PairedNameOf(Guid id) => _pairedNames?.Names
-        .FirstOrDefault(d => CreateDeviceGuid(DeviceIdentity.FormatAddress(d.Key)) == id).Value;
+    /// <summary>The name the system keeps for the paired device with this ID, or null.</summary>
+    private string? PairedNameOf(Guid id) => _pairedNames?.Names.GetValueOrDefault(id);
 
     private FollowedIdentity? FollowedById(Guid id)
     {
@@ -325,38 +310,31 @@ public sealed class BleService : IBleService, IDisposable
         if (advertisement.ServiceUuids?.Contains(ExposureNotificationService) == true)
             return;
 
-        // A paired device is known by its identity address, whichever address it advertises from; a device
-        // followed by name, by its name once its current address has given it.
+        // A device followed by name is known by its name, once its current address has given it.
         _named.Observe(advertisement);
-        var paired = _paired.Resolve(advertisement.Address);
-        var followed = paired is null ? _named.Resolve(advertisement.Address) : null;
-        var address = DeviceIdentity.FormatAddress(advertisement.Address);
-        var mac = paired?.IdentityAddress ?? address;
-        var id = followed?.Id ?? paired?.Id ?? CreateDeviceGuid(address);
+        var sender = advertisement.Sender;
+        var followed = _named.Resolve(sender.Id);
+        var id = followed?.Id ?? sender.Id;
         var now = _clock();
 
-        // Random addresses rotate unless they are static (top bits 11); a recognised device is stable anyway.
-        var stable = paired is not null || followed is not null
-            || advertisement.AddressType != BleAddressType.Random
-            || (advertisement.Address >> 46) == 0b11;
+        var stable = followed is not null || !sender.IsRotating;
 
         lock (_lock)
         {
             // The address was listed on its own until its name was read.
             if (followed is not null)
-                _seenDevices.Remove(CreateDeviceGuid(address));
+                _seenDevices.Remove(sender.Id);
             _seenDevices.TryGetValue(id, out var previous);
             var (name, isWeak) = ChooseName(advertisement, previous,
-                paired?.Name ?? followed?.Name ?? (stable ? PairedNameOf(advertisement.Address) : null));
+                followed?.Name ?? (stable ? PairedNameOf(sender.Id) : null));
             // Kept from earlier advertisements: scan responses often carry less.
             var description = advertisement.Describe() ?? previous?.Description;
             var signals = advertisement.Signals() | (previous?.Signals ?? AdvertisedSignals.None);
             // A device with a fixed address, a known one or one with a name can be monitored, whatever it sends.
-            var isExtra = signals == AdvertisedSignals.Extra && advertisement.AddressType == BleAddressType.Random
-                && paired is null && followed is null && name == "";
-            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now, stable, isWeak, description, signals, isExtra)
+            var isExtra = signals == AdvertisedSignals.Extra && sender.AddressType == BleAddressType.Random
+                && followed is null && name == "";
+            _seenDevices[id] = new SeenDevice(sender, name, advertisement.Rssi, now, stable, isWeak, description, signals, isExtra)
             {
-                AddressType = advertisement.AddressType,
                 IsConnectable = advertisement.IsConnectable || previous?.IsConnectable == true, // scan responses may not say
                 Details = now - previous?.LastSeen <= NameFollower.ForgetAfter ? previous?.Details : null,
             };

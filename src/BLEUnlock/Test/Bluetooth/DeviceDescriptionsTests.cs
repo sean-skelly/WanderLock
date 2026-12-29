@@ -7,9 +7,9 @@ namespace BLEUnlock.Test.Bluetooth;
 public class DeviceDescriptionsTests
 {
     private static BleAdvertisement Ad(IReadOnlyDictionary<ushort, byte[]>? makers = null, params ushort[] services) =>
-        new(0x5A1122334401, "", -50,
+        new(BleSender.FromAddress(0x5A1122334401, BleAddressType.Random), "", -50,
             services.Length == 0 ? null : services.Select(DeviceDescriptions.ServiceUuid).ToList(),
-            makers, BleAddressType.Random);
+            makers);
 
     private static Dictionary<ushort, byte[]> Apple(params byte[] data) => new() { [DeviceNaming.AppleCompanyId] = data };
 

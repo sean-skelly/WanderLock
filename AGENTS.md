@@ -40,7 +40,7 @@ For detailed technical guidance, consult specific files in `docs/` (the whole ap
 
 These technology and architecture decisions are locked-in and should never be altered:
 
-- **Platform**: `.NET 11`, Windows (`net11.0-windows`). Exception, approved 2026-12-15: the model and view models (`BLEUnlock`, `BLEUnlock.ViewModel`) and their tests (`BLEUnlock.Test`, `BLEUnlock.ViewModel.Test`) target plain `net11.0`, so another front end (MAUI, macOS) can use them; everything Windows-specific stays `net11.0-windows`
+- **Platform**: `.NET 11`, Windows (`net11.0-windows`). Exception, approved 2026-12-15: the model and view models (`BLEUnlock`, `BLEUnlock.ViewModel`) and their tests (`BLEUnlock.Test`, `BLEUnlock.ViewModel.Test`) target plain `net11.0`, so another front end (MAUI, macOS) can use them; everything Windows-specific stays `net11.0-windows`. Exception, approved 2026-12-28: the Mac-specific projects (`BLEUnlock.Mac`, and the menu bar app `BLEUnlock.AppKit`, whose UI is AppKit instead of WPF) and their tests target `net11.0-macos`; see `docs/PLAN.md` §8
 - **UI Framework**: WPF (Windows Presentation Foundation) for the UI component
 - **Architecture Pattern**: MVVM (Model-View-ViewModel) design pattern
 - **Test Framework**: xUnit v3 MTP with Microsoft Testing Platform

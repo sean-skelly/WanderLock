@@ -18,7 +18,7 @@ public sealed class DeviceMenuTests : IDisposable
 
     public DeviceMenuTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
         _editor = new SettingsEditor(_settings);
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
         _menu = new DeviceMenu(_ble, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object);
@@ -66,6 +66,47 @@ public sealed class DeviceMenuTests : IDisposable
         Directory.Delete(file);
         Entry(Phone).Invoke();
         Assert.Empty(_editor.Error);
+    }
+
+    // ----- A device whose address the system hides, as macOS does -----
+
+    private static readonly Guid Hidden = Guid.Parse("1a2b3c4d-0000-0000-0000-000000000001");
+
+    private string LabelOfHidden(string name, byte appleData, bool showDetails, bool isNearby = true)
+    {
+        var source = new FakeAdvertisementSource();
+        var now = TimeSpan.FromSeconds(1000);
+        using var ble = new BleService(source, NoLog.Instance, () => now);
+        ble.StartWatching();
+        source.Advertise(BleSender.FromSystemId(Hidden), -50, name,
+            manufacturerData: appleData == 0 ? null : new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [appleData, 0x01, 0x00] });
+        if (!isNearby)
+        {
+            ble.SetMonitoredDevices([Hidden]);
+            now += BleService.DiscoveryWindow + TimeSpan.FromSeconds(1);
+        }
+        var menu = new DeviceMenu(ble, _devices, new NearbyIdentifier(ble), _editor, TestStrings.English, _host.Object);
+        return menu.Build(showDetails).Children.Single(i => i.Key == $"device:{Hidden}").Text;
+    }
+
+    [Theory]
+    [InlineData("Watch", 0, false, "Watch  -50 dBm")]
+    [InlineData("Watch", 0, true, "Watch (1a2b3c4d-0000-0000-0000-000000000001)  -50 dBm")]
+    [InlineData("", 0, false, "Device 1a2b3c4d  -50 dBm")]
+    [InlineData("", 0, true, "Device 1a2b3c4d (1a2b3c4d-0000-0000-0000-000000000001)  -50 dBm")]
+    [InlineData("", 0x10, false, "Apple iPhone, iPad or Mac (1a2b3c4d)  -50 dBm")]
+    [InlineData("", 0x10, true, "Apple iPhone, iPad or Mac (1a2b3c4d) (1a2b3c4d-0000-0000-0000-000000000001)  -50 dBm")]
+    public void ADeviceWithoutAnAddress_IsToldApartByItsId(string name, byte appleData, bool showDetails, string expected)
+    {
+        Assert.Equal(expected, LabelOfHidden(name, appleData, showDetails));
+    }
+
+    [Theory]
+    [InlineData(false, "Device 1a2b3c4d (Signal not detected)")]
+    [InlineData(true, "Device 1a2b3c4d (1a2b3c4d-0000-0000-0000-000000000001) (Signal not detected)")]
+    public void AMonitoredDeviceWithoutAnAddress_NotNearby_IsListedByItsId(bool showDetails, string expected)
+    {
+        Assert.Equal(expected, LabelOfHidden("", 0, showDetails, isNearby: false));
     }
 
     [Fact]

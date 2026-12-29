@@ -17,7 +17,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
             Directory.Delete(_dir, recursive: true);
     }
 
-    private SettingsService OpenSettings() => new(SettingsPath, new XorProtector(), NoLog.Instance);
+    private SettingsService OpenSettings() => new(SettingsPath, NoLog.Instance);
 
     /// <summary>The saved lock delay, with its value.</summary>
     [GeneratedRegex("\"AwayAfter\"\\s*:\\s*\\d+")]

@@ -19,7 +19,7 @@ public sealed class WinRtDeviceNameReader(ILog log) : IDeviceNameReader
 
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
 
-    public async Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token)
+    public async Task<DeviceNameRead?> ReadNameAsync(BleSender sender, bool includeModel, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(Timeout);
@@ -27,8 +27,8 @@ public sealed class WinRtDeviceNameReader(ILog log) : IDeviceNameReader
         GattDeviceServicesResult? services = null;
         try
         {
-            device = await BluetoothLEDevice.FromBluetoothAddressAsync(address,
-                type == BleAddressType.Public ? BluetoothAddressType.Public : BluetoothAddressType.Random)
+            device = await BluetoothLEDevice.FromBluetoothAddressAsync(DeviceIdentity.ParseAddress(sender.Address),
+                sender.AddressType == BleAddressType.Public ? BluetoothAddressType.Public : BluetoothAddressType.Random)
                 .AsTask(timeout.Token);
             if (device is null)
                 return null;

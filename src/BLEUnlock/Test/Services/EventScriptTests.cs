@@ -1,8 +1,8 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// The user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), here a PowerShell
-/// script (PLAN §6 decision 2) at a fixed per-user path, with the macOS event names and argument order.
+/// The user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), run as the
+/// system needs it (<see cref="EventScriptCommand"/>), with the macOS event names and argument order.
 /// </summary>
 public sealed class EventScriptTests : IDisposable
 {
@@ -31,10 +31,13 @@ public sealed class EventScriptTests : IDisposable
 
     private string ScriptPath => Path.Combine(_dir, "event.ps1");
 
+    /// <summary>A command with two arguments of its own, before the event's.</summary>
+    private EventScriptCommand Command => new(ScriptPath, "script-host", ["-File", ScriptPath]);
+
     /// <summary>The script, with an engine that reports its locks to it.</summary>
     private EventScript Create(bool isDryRun = false)
     {
-        var script = new EventScript(_monitor, _ble, _launcher.Object, ScriptPath, NoLog.Instance);
+        var script = new EventScript(_monitor, _ble, _launcher.Object, Command, NoLog.Instance);
         _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
             Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, script);
         return script;
@@ -75,15 +78,7 @@ public sealed class EventScriptTests : IDisposable
     // ----- Running -----
 
     [Fact]
-    public void DefaultPath_IsInTheAppDataFolder()
-    {
-        Assert.Equal(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "event.ps1"),
-            EventScript.DefaultPath);
-    }
-
-    [Fact]
-    public void Run_StartsPowerShellHidden_WithTheScriptAndArguments()
+    public void Run_StartsTheCommand_WithItsArgumentsBeforeTheEvents()
     {
         File.WriteAllText(ScriptPath, "# test");
         var script = Create();
@@ -91,10 +86,8 @@ public sealed class EventScriptTests : IDisposable
         script.Run("intruded");
 
         var call = Assert.Single(_launcher.Invocations);
-        // The full path: a powershell.exe next to the app or in the current folder must never run instead.
-        Assert.Equal(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"), call.Arguments[0]);
-        Assert.Equal(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
-            "-File", ScriptPath, "intruded"], actual: Assert.IsType<IReadOnlyList<string>>(call.Arguments[1], exactMatch: false));
+        Assert.Equal("script-host", call.Arguments[0]);
+        Assert.Equal(["-File", ScriptPath, "intruded"], actual: Assert.IsType<IReadOnlyList<string>>(call.Arguments[1], exactMatch: false));
     }
 
     [Fact]
@@ -103,7 +96,7 @@ public sealed class EventScriptTests : IDisposable
         File.WriteAllText(ScriptPath, "# test");
         var log = new Mock<ILog>();
 
-        new EventScript(_monitor, _ble, _launcher.Object, ScriptPath, log.Object).Run("away", Tag, -90);
+        new EventScript(_monitor, _ble, _launcher.Object, Command, log.Object).Run("away", Tag, -90);
 
         log.Verify(l => l.Write(LogDetail.Normal, "Started the event script: away"), Times.Once);
         log.VerifyNoOtherCalls();
@@ -128,7 +121,24 @@ public sealed class EventScriptTests : IDisposable
         WalkAway();
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
-        Assert.Equal(["away", "-90", "Simulated Tag", "12:34:56:78:9A:BC", "-90"], args.Skip(8));
+        Assert.Equal(["away", "-90", "Simulated Tag", "12:34:56:78:9A:BC", "-90"], args.Skip(2));
+    }
+
+    [Fact]
+    public void ADeviceWithoutANameOrAddress_IsPassedByItsId()
+    {
+        // As documented for the script: $4 is the address, or the ID.
+        File.WriteAllText(ScriptPath, "# test");
+        var device = Guid.NewGuid();
+        var source = new FakeAdvertisementSource();
+        using var ble = new BleService(source, NoLog.Instance);
+        ble.StartWatching();
+        source.Advertise(BleSender.FromSystemId(device), -90);
+
+        new EventScript(_monitor, ble, _launcher.Object, Command, NoLog.Instance).Run("away", device, -90);
+
+        var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
+        Assert.Equal(["away", "", $"{device}", $"{device}", "-90"], args.Skip(2));
     }
 
     [Fact]
@@ -143,7 +153,7 @@ public sealed class EventScriptTests : IDisposable
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
         // No current reading for $2; $5 is the device's last one.
-        Assert.Equal(["lost", "", "Simulated Tag", "12:34:56:78:9A:BC", "-70"], args.Skip(8));
+        Assert.Equal(["lost", "", "Simulated Tag", "12:34:56:78:9A:BC", "-70"], args.Skip(2));
     }
 
     [Fact]
@@ -156,7 +166,7 @@ public sealed class EventScriptTests : IDisposable
         WalkAway();
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
-        Assert.Equal("away", args.Skip(8).First());
+        Assert.Equal("away", args.Skip(2).First());
     }
 
     [Fact]
@@ -177,7 +187,7 @@ public sealed class EventScriptTests : IDisposable
         var throwing = new Mock<IProcessLauncher>();
         throwing.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Throws(new System.ComponentModel.Win32Exception("not found"));
-        var script = new EventScript(_monitor, _ble, throwing.Object, ScriptPath, NoLog.Instance);
+        var script = new EventScript(_monitor, _ble, throwing.Object, Command, NoLog.Instance);
 
         script.Run("intruded"); // must not throw
     }
@@ -200,7 +210,7 @@ public sealed class EventScriptTests : IDisposable
         script.Unlocked(new UnlockRequest(Tag, -55, IsSimulated: false));
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
-        Assert.Equal("unlocked", args[8]);
+        Assert.Equal("unlocked", args[2]);
         Assert.Contains("-55", args);
     }
 
@@ -213,6 +223,6 @@ public sealed class EventScriptTests : IDisposable
         script.Intruded();
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
-        Assert.Equal("intruded", args[8]);
+        Assert.Equal("intruded", args[2]);
     }
 }

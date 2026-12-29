@@ -16,9 +16,9 @@ public sealed class WindowsPairedDeviceNames : IPairedDeviceNames, IDisposable
     private readonly Lock _lock = new();
     private readonly Dictionary<string, DeviceInformation> _devices = [];
     private readonly DeviceWatcher _watcher;
-    private volatile IReadOnlyDictionary<ulong, string> _names = new Dictionary<ulong, string>();
+    private volatile IReadOnlyDictionary<Guid, string> _names = new Dictionary<Guid, string>();
 
-    [ExcludeFromCodeCoverage(Justification = "Watches the devices paired with this PC; ByAddress is tested")]
+    [ExcludeFromCodeCoverage(Justification = "Watches the devices paired with this PC; ByDevice is tested")]
     public WindowsPairedDeviceNames()
     {
         _watcher = DeviceInformation.CreateWatcher(
@@ -33,22 +33,22 @@ public sealed class WindowsPairedDeviceNames : IPairedDeviceNames, IDisposable
         _watcher.Start();
     }
 
-    public IReadOnlyDictionary<ulong, string> Names => _names;
+    public IReadOnlyDictionary<Guid, string> Names => _names;
 
     /// <summary>
-    /// The devices' names by address. Left out: an address that can't be read, and a device without a name, for
-    /// which Windows may say "Bluetooth" and the address.
+    /// The devices' names by device ID, which comes from the address. Left out: an address that can't be read, and a
+    /// device without a name, for which Windows may say "Bluetooth" and the address.
     /// </summary>
-    public static IReadOnlyDictionary<ulong, string> ByAddress(IEnumerable<(string Address, string Name)> devices)
+    public static IReadOnlyDictionary<Guid, string> ByDevice(IEnumerable<(string Address, string Name)> devices)
     {
-        var names = new Dictionary<ulong, string>();
+        var names = new Dictionary<Guid, string>();
         foreach (var (address, name) in devices)
         {
             if (string.IsNullOrWhiteSpace(name)
                 || name.Equals($"Bluetooth {address}", StringComparison.OrdinalIgnoreCase)
                 || !ulong.TryParse(address.Replace(":", ""), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var number))
                 continue;
-            names[number] = name.Trim();
+            names[DeviceIdentity.IdFor(DeviceIdentity.FormatAddress(number))] = name.Trim();
         }
         return names;
     }
@@ -59,7 +59,7 @@ public sealed class WindowsPairedDeviceNames : IPairedDeviceNames, IDisposable
         lock (_lock)
         {
             change();
-            _names = ByAddress(_devices.Values.Select(d =>
+            _names = ByDevice(_devices.Values.Select(d =>
                 (d.Properties.GetValueOrDefault(AddressProperty) as string ?? "", d.Name)));
         }
     }

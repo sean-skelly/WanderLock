@@ -5,9 +5,9 @@ using System.Text;
 namespace BLEUnlock.Bluetooth;
 
 /// <summary>
-/// Bluetooth addresses and the stable device IDs derived from them. A device is monitored by this ID, which for a
-/// paired device comes from its identity address, so it survives address rotation (macOS gets the equivalent
-/// from CoreBluetooth's peripheral identifier).
+/// Bluetooth addresses and the stable device IDs derived from them. A device is monitored by this ID, and the settings
+/// file holds it, so the way it is worked out must never change (macOS gets the equivalent from CoreBluetooth's
+/// peripheral identifier).
 /// </summary>
 public static class DeviceIdentity
 {
@@ -34,59 +34,5 @@ public static class DeviceIdentity
     {
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes("name:" + name));
         return new Guid(hash.AsSpan(0, 16));
-    }
-}
-
-/// <summary>
-/// Recognises paired devices by their identity address or by a resolvable private address made with their
-/// Identity Resolving Key (PLAN §4 Risk 4). Results are cached per address, since a phone keeps one address for
-/// many minutes. Thread-safe.
-/// </summary>
-public sealed class PairedDeviceResolver
-{
-    private const int CacheLimit = 4096; // strangers' addresses rotate too
-
-    private readonly Lock _lock = new();
-    private List<PairedIdentity> _paired = [];
-    private readonly Dictionary<ulong, PairedIdentity?> _cache = [];
-
-    /// <summary>Replace the paired devices (identity addresses are kept upper-case).</summary>
-    public void SetPairedDevices(IEnumerable<PairedIdentity> devices)
-    {
-        ArgumentNullException.ThrowIfNull(devices);
-        lock (_lock)
-        {
-            _paired = [.. devices.Select(d => d with { IdentityAddress = d.IdentityAddress.ToUpperInvariant() })];
-            _cache.Clear();
-        }
-    }
-
-    /// <summary>The paired device this address belongs to, or null.</summary>
-    public PairedIdentity? Resolve(ulong address)
-    {
-        lock (_lock)
-        {
-            if (_paired.Count == 0)
-                return null;
-            if (_cache.TryGetValue(address, out var cached))
-                return cached;
-
-            var formatted = DeviceIdentity.FormatAddress(address);
-            var match = _paired.FirstOrDefault(p => p.IdentityAddress == formatted)
-                     ?? (ResolvablePrivateAddress.IsResolvable(address) ? _paired.FirstOrDefault(p => p.Irk.Resolves(address)) : null);
-            if (_cache.Count >= CacheLimit)
-                _cache.Clear();
-            _cache[address] = match;
-            return match;
-        }
-    }
-
-    /// <summary>The paired device with this device ID, or null.</summary>
-    public PairedIdentity? FindById(Guid id)
-    {
-        lock (_lock)
-        {
-            return _paired.FirstOrDefault(p => p.Id == id);
-        }
     }
 }

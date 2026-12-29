@@ -1,0 +1,23 @@
+namespace BLEUnlock.Windows.Test;
+
+public class WindowsAppFilesTests
+{
+    [Fact]
+    public void ByDefault_TheyAreInTheUsersAppDataFolder_AndTheLogsInTheLocalOne()
+    {
+        // Existing users' files are here: these paths must not change.
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin");
+
+        Assert.Equal(new WindowsAppFiles(Path.Combine(folder, "settings.json"), Path.Combine(folder, "password.bin"),
+            Path.Combine(folder, "event.ps1"), WindowsLogFolder.DefaultPath), WindowsAppFiles.Default);
+    }
+
+    [Fact]
+    public void WithAnotherSettingsFile_TheyAreAllBesideIt()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "elsewhere");
+
+        Assert.Equal(new WindowsAppFiles(Path.Combine(folder, "mine.json"), Path.Combine(folder, "password.bin"),
+            Path.Combine(folder, "event.ps1"), Path.Combine(folder, "logs")), WindowsAppFiles.Beside(Path.Combine(folder, "mine.json")));
+    }
+}

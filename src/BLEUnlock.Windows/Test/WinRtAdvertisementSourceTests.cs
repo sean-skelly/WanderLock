@@ -16,11 +16,11 @@ public class WinRtAdvertisementSourceTests
         var advertisement = WinRtAdvertisementSource.ToAdvertisement(0x5A1122334401, "Watch", -61, [Battery], [],
             BluetoothAddressType.Random, isConnectable: true);
 
-        Assert.Equal(0x5A1122334401UL, advertisement.Address);
+        Assert.Equal("5A:11:22:33:44:01", advertisement.Sender.Address);
         Assert.Equal("Watch", advertisement.LocalName);
         Assert.Equal(-61, advertisement.Rssi);
         Assert.Equal([Battery], advertisement.ServiceUuids);
-        Assert.Equal(BleAddressType.Random, advertisement.AddressType);
+        Assert.Equal(BleAddressType.Random, advertisement.Sender.AddressType);
     }
 
     [Theory]
@@ -29,7 +29,7 @@ public class WinRtAdvertisementSourceTests
     [InlineData(BluetoothAddressType.Unspecified, BleAddressType.Unspecified)]
     public void TheAddressType_IsMapped(BluetoothAddressType windows, BleAddressType expected)
     {
-        Assert.Equal(expected, WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], windows, isConnectable: true).AddressType);
+        Assert.Equal(expected, WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], windows, isConnectable: true).Sender.AddressType);
     }
 
     [Theory]

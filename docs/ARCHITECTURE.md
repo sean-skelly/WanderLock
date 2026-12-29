@@ -31,7 +31,7 @@ BLEUnlock.Wpf ──────────► BLEUnlock.ViewModel ──► BL
 
 ```
 src/BLEUnlock/Lib/             the model, plain net11.0 with no packages (namespace BLEUnlock): Device, Settings, AppInfo, MonotonicClock, SingleListener
-  Bluetooth/         pure Bluetooth logic: addresses, IDs, paired-address resolution, following by name, names and descriptions, simulated devices
+  Bluetooth/         pure Bluetooth logic: senders, addresses, IDs, following by name, names and descriptions, simulated devices
   Proximity/         pure presence logic, the automation engine and the unlocker, plus the PC-side interfaces and DryRunWorkstation
   Services/          services and the interfaces they depend on
   Localization/      UI text: IStrings, Text, Strings.resx (English) and one Strings.<language>.resx per translation
@@ -53,13 +53,11 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 
 | Type | Role |
 |---|---|
+| `BleSender` | Who sent an advertisement: its device ID, and its address where the system gives one (macOS hides it). Everything after the advertisement source goes by the ID |
 | `DeviceIdentity` | Formats and parses addresses; `IdFor(address)` is the stable device ID used for monitoring |
-| `PairedDeviceResolver` | Recognises a paired device by its identity address or a resolvable private address (cached per address) |
-| `ResolvablePrivateAddress` | The Bluetooth Core `ah()` hash (AES-128) behind address resolution |
-| `PairedIdentity` | A paired device: identity address, name, Identity Resolving Key |
 | `NameFollower` | Follows a device whose address rotates by the name it gives: while it is quiet, reads the names of nearby rotating addresses with the same maker (through `IDeviceNameReader`) until one matches |
 | `NearbyIdentifier` | Asks the nearby devices that only say "iPhone, iPad or Mac" for their name and model, once, when the user wants it: one at a time, with progress and a way to stop |
-| `IPairedDeviceNames` | The names the system keeps for paired devices, for one that advertises none (`WindowsPairedDeviceNames`) |
+| `IPairedDeviceNames` | The names the system keeps for paired devices, by device ID, for one that advertises none (`WindowsPairedDeviceNames`) |
 | `DeviceNaming` | macOS naming rules: temporary-looking names, iBeacon labels, default names ("iPhone") |
 | `DeviceDescriptions` | What a device without a name is, from one advertisement: Apple data types, well-known services, the maker |
 | `AppleModelNames`, `MacModelNames` | Apple model numbers to names ("iPhone17,1" → "iPhone 16 Pro"), from the Mac app's table; Macs from Apple's support pages |
@@ -85,16 +83,16 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `IAdvertisementSource` | Where advertisements come from: `WinRtAdvertisementSource` or `SimulatedAdvertisementSource` |
 | `SettingsService` (`ISettingsService`) | Loads and saves `Settings`; `Change()` is the only way to change them, and logs each change and a failed save |
 | `PasswordStore` (`IPasswordStore`) | The unlock password, in `%APPDATA%\BLEUnlockWin\password.bin`, encrypted with `ISecretProtector` (DPAPI) |
-| `SettingsBinding` | Applies settings to Bluetooth (monitored and paired devices) and the engine, at startup and after each change |
+| `SettingsBinding` | Applies settings to Bluetooth (monitored and followed devices) and the engine, at startup and after each change |
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
-| `EventScript` | Runs `%APPDATA%\BLEUnlockWin\event.ps1` on `away`, `lost`, `unlocked` and `intruded` |
+| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `intruded`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\BLEUnlockWin\event.ps1`) |
 | `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths and addresses; nothing with the simulated devices |
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |
 | `IdentifyLog` | For the Detailed log: when Identify Nearby Devices becomes available or unavailable, at most one line in 10 seconds |
 | `LogFolder` (`ILogFolder`) | Opens the logs' folder, for the About window |
-| `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), compares versions, remembers a pending update in the settings, notifies once per run |
+| `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), picks a download of the types the front end gives, compares versions, remembers a pending update in the settings, notifies once per run |
 | `AutomaticUpdateChecks` | Runs the daily check at startup and two seconds after each unlock |
 
 `AutomationLog`, `AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript` and `AutomaticUpdateChecks` are the reactions (`IAutomationReaction`), told in that order by `AutomationReactions` once the engine and the unlocker have acted. Each implements only the news it cares about; adding another reaction means implementing the interface and adding it to the list in `AppServices`, not changing the engine or the unlocker.
@@ -128,7 +126,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 ### Startup
 
 1. `AppServices` creates every service once, top to bottom in a written order (the Windows event sources capture the UI thread here), and will dispose them in reverse at exit; `--simulate` swaps in `SimulatedAdvertisementSource`, and it and `--dry-run` the dry-run workstation.
-2. Within it, the reactions come before the engine (`LockNotifier` watches Bluetooth from then on), and `SettingsBinding` registers the saved monitored and paired devices with `BleService`.
+2. Within it, the reactions come before the engine (`LockNotifier` watches Bluetooth from then on), and `SettingsBinding` registers the saved monitored and followed devices with `BleService`.
 3. `AppServices.CreateTrayIcon` shows the tray icon.
 4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
    `AutomaticUpdateChecks` runs its startup check (nothing while update checks are off).
@@ -141,8 +139,8 @@ The decision path runs in a written order: the monitor reports each presence upd
 
 ### From advertisement to lock
 
-1. `WinRtAdvertisementSource` reports the address, RSSI, name, services and manufacturer data to `BleService`.
-2. `BleService` drops Exposure Notification beacons, resolves a paired device's rotating address to its identity, updates the device list and names, and reports an `RssiSample(deviceId, rssi)` to its listener.
+1. `WinRtAdvertisementSource` reports the sender (`BleSender`), RSSI, name, services and manufacturer data to `BleService`.
+2. `BleService` drops Exposure Notification beacons, recognises a device followed by name under its current address, updates the device list and names, and reports an `RssiSample(deviceId, rssi)` to its listener.
 3. `ProximityAutomationHost` passes the sample to `ProximityMonitor.OnSample`, which updates that device's evidence and deadlines. A sample that counts also goes to `SignalLog`.
 4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then does what is ticked under When Away: lock, then turn the display off, or either alone. If the lock does not work (Windows refuses the lock), nothing is reported and the engine tries again each second while the lock rule holds.
 5. The engine tells the unlocker, then the reactions (`AutomaticallyLocked`: reason, outcome, device, RSSI, `IsSimulated`): the status line, notifier, media pauser and event script, ignoring simulated locks where they would act on the PC.
@@ -160,7 +158,7 @@ The sign-in plug-in is the other end of `IUnlockRequester`: `PipeUnlockRequester
 
 ### Settings changes
 
-A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, the change is reported to `SettingsBinding` (the service's one listener) and the file is saved. `SettingsBinding` hands the monitored, paired and followed devices to `BleService` and reconfigures the engine (and through it the monitor). Monitoring changes are settings changes like any other, made by `DeviceViewModel.SetMonitoring`; `BleService` reports a new monitored set only if it differs, and `ProximityAutomationHost` copies it to the monitor.
+A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is validated, replaces the settings, the change is reported to `SettingsBinding` (the service's one listener) and the file is saved. `SettingsBinding` hands the monitored and followed devices to `BleService` and reconfigures the engine (and through it the monitor). Monitoring changes are settings changes like any other, made by `DeviceViewModel.SetMonitoring`; `BleService` reports a new monitored set only if it differs, and `ProximityAutomationHost` copies it to the monitor.
 
 ### Sleep and Bluetooth off
 
@@ -170,11 +168,11 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 
 ## Persistence
 
-- **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`).
+- **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `WindowsAppFiles` (in `BLEUnlock.Windows`) holds this path and those of the password, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
 - **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
-- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names.
+- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save.
 - **Logs:** `%LOCALAPPDATA%\BLEUnlockWin\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
-- **Secrets:** a paired device's Identity Resolving Key (in the settings) and the unlock password (`password.bin`, beside the settings) are stored encrypted with DPAPI for the current user (`DpapiSecretProtector`).
+- **Secrets:** the unlock password (`password.bin`, beside the settings) is stored encrypted with DPAPI for the current user (`DpapiSecretProtector`).
 
 | Setting | Default | Setting | Default |
 |---|---|---|---|
@@ -185,7 +183,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
 | `PreventLockWhileInUse` | on | `NotifyOnLock` | on |
 | `BackDeviceRule` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
-| `AwayDeviceRule` | all away | `MonitoredDevices`, `PairedDevices`, `FollowedDevices` | empty |
+| `AwayDeviceRule` | all away | `MonitoredDevices`, `FollowedDevices` | empty |
 | `OtherLockUnlock` | away and back | `LastUpdateCheck`, `PendingUpdate` | none |
 | `UnlockWithDevicesFollowedByName` | off | `LogDetail` | normal |
 
@@ -202,7 +200,7 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 | `BLE.swift`: `BLE` (scanning, device list, monitored set) | `BleService` (`IBleService`) | Advertisements come through `IAdvertisementSource`: `WinRtAdvertisementSource`, or `SimulatedAdvertisementSource` with `--simulate` |
 | `BLE.swift`: `MonitoredDeviceState`, `updatePresence`, `UnlockDeviceLogic`/`LockDeviceLogic` | `ProximityMonitor`, `BackDeviceRule`/`AwayDeviceRule` | Timers became deadlines checked by `Tick()` |
 | `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `BLEUnlock/Lib/Device.cs`, `DeviceNaming` | |
-| CoreBluetooth's peripheral identifier | `DeviceIdentity`, `PairedDeviceResolver`, `ResolvablePrivateAddress`, `NameFollower` | Windows reports a phone with an LE pairing under its fixed address; one without is followed by its name (PLAN §4 Risk 4) |
+| CoreBluetooth's peripheral identifier | `BleSender`, `DeviceIdentity`, `NameFollower` | Windows reports a phone with an LE pairing under its fixed address; one without is followed by its name (PLAN §4 Risk 4) |
 | `AppDelegate`: `updatePresence`, `evaluateAutomaticLock` | `ProximityAutomationEngine` | |
 | `AppDelegate.lockOrSaveScreen` | `ProximityAutomationEngine`, through `IWorkstation` | Lock, turn the display off, or both; no screensaver (PLAN §6 decision 17) |
 | `AppDelegate.lockNow` | — | Left out: Win+L (PLAN §6 decision 17) |

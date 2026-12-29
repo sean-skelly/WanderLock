@@ -10,8 +10,8 @@ This document maps the macOS BLEUnlock app's data and APIs to their Windows .NET
 
 | macOS `Device` | Windows `Device` (`BLEUnlock/Lib/Device.cs`) | Notes |
 |----------------|--------------------------------------|-------|
-| `uuid` (CoreBluetooth's peripheral ID) | `Uuid` (`Guid`) | Derived, not assigned: `DeviceIdentity.IdFor(address)` (SHA-256 of the address); a paired device's comes from its identity address; a device followed by name uses `DeviceIdentity.IdForName(name)` |
-| `macAddr` | `Address` | `AA:BB:CC:DD:EE:FF`, or empty when unknown |
+| `uuid` (CoreBluetooth's peripheral ID) | `Uuid` (`Guid`) | Derived, not assigned: `DeviceIdentity.IdFor(address)` (SHA-256 of the address); where the system hides the address (macOS) it is the system's own ID; a device followed by name uses `DeviceIdentity.IdForName(name)` |
+| `macAddr` | `Address` | `AA:BB:CC:DD:EE:FF`, or empty when the system hides it |
 | `blName`, `advertisedLocalName` | `Name` | The advertised name (temporary-looking names ignored, `DeviceNaming`), the paired or followed name, or an iBeacon label |
 | `manufacture`, `model` | `Description`, `Model` | `Description` comes from the advertisement, without connecting (`DeviceDescriptions`); `Model` is the model number read when a device is followed by name ("iPhone19,3"), shown via `AppleModelNames` |
 | `rssi` | `Rssi` | dBm, as last heard; the menu reads a fresh list each time it opens |
@@ -28,8 +28,10 @@ This document maps the macOS BLEUnlock app's data and APIs to their Windows .NET
 
 How a device keeps one ID while its address changes (PLAN §4 Risk 4):
 
-1. **Fixed addresses** (public or static random): the ID comes from the address.
-2. **Paired devices with a known key:** `PairedDeviceResolver` recognises their resolvable private addresses with the Identity Resolving Key (`ResolvablePrivateAddress`, AES-128), so every address maps to the identity address's ID. Windows gives apps no key, so this is used only when one is available. With a Bluetooth LE pairing Windows does this itself: the phone is heard under its fixed address (case 1; seen 2026-12-28).
+`BleSender` says who sent an advertisement, and everything after the advertisement source goes by its `Id`.
+
+1. **Fixed addresses** (public or static random): the ID comes from the address (`BleSender.FromAddress`). A phone that Windows has a Bluetooth LE pairing with is heard under its fixed address, so it belongs here (seen 2026-12-28).
+2. **An ID from the system**, where it hides the address (macOS): `BleSender.FromSystemId`. The menu then tells nameless devices apart by the start of the ID. Not used on Windows.
 3. **Followed by name** (PLAN §4 Risk 4 step 4), for a phone without an LE pairing: `NameFollower` reads the name a device gives over a brief LE connection (`IDeviceNameReader`, `WinRtDeviceNameReader`). While a followed device hasn't been heard for 20 s, it reads nearby rotating addresses with the same maker and a strong enough signal until one gives the followed name.
 
 ---
@@ -65,7 +67,6 @@ Saved as JSON in `%APPDATA%\BLEUnlockWin\settings.json`. Durations are in millis
 | — | `NotifyOnLock` | bool true | The macOS app always notifies |
 | — | `LogDetail` | `Normal` | `Off`, `Normal`, `Detailed` |
 | — | `AutoCheckUpdates`, `LastUpdateCheck`, `PendingUpdate` | true, null, null | Update checks (off while the repository is private) |
-| — | `PairedDevices` | `List<PairedDevice>` | Identity address, name and DPAPI-encrypted key |
 | — | `FollowedDevices` | `List<FollowedDevice>` | Name, company ID and model of devices followed by name |
 
 `Settings.Validate()` throws `ArgumentOutOfRangeException` for out-of-range values; `Settings.Clone()` makes an independent copy. The unlock password is not in the settings: `IPasswordStore` keeps it in its own DPAPI-encrypted file (macOS: the keychain).
@@ -120,8 +121,8 @@ Bluetooth as the rest of the app sees it (the macOS `BLE` class). `BleService` i
 // What devices are called: all that EventScript and AutomationViewModel need.
 public interface IDeviceDirectory
 {
-    string? GetDeviceName(Guid id);
-    string? GetDeviceAddress(Guid id);
+    string? GetDeviceName(Guid id);           // else its address; null if it has neither
+    string? GetDeviceAddress(Guid id);        // null if never heard, or hidden by the system
 }
 
 // Whether Bluetooth works: all that LockNotifier needs.
@@ -144,7 +145,6 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     void SetMonitoredDevices(IEnumerable<Guid> devices);  // from the settings, by SettingsBinding only
     HashSet<Guid> GetMonitoredUuids();        // a copy
 
-    void SetPairedDevices(IEnumerable<PairedIdentity> devices);
     void SetFollowedDevices(IEnumerable<FollowedIdentity> devices);
     Task<IdentifiedName?> ReadDeviceNameAsync(Guid id, CancellationToken token = default);   // name, company ID and model over a brief connection
 }
@@ -158,8 +158,7 @@ public sealed class BleService : IBleService, IDisposable
     bool IsSimulated { get; }
     bool IsMonitoring(Guid deviceId);
     void StopScanning();                      // never clears the monitored set
-    Guid CreateDeviceGuid(string address);    // DeviceIdentity.IdFor
-    bool IsPaired(Guid id);
+    static Guid CreateDeviceGuid(string address);   // DeviceIdentity.IdFor
 }
 ```
 
@@ -168,9 +167,20 @@ The settings (`MonitoredDevices`) are the single source of truth for "is this de
 ### IAdvertisementSource (scanning)
 
 ```csharp
-public readonly record struct BleAdvertisement(ulong Address, string LocalName, int Rssi,
+public readonly record struct BleAdvertisement(BleSender Sender, string LocalName, int Rssi,
     IReadOnlyList<Guid>? ServiceUuids = null, IReadOnlyDictionary<ushort, byte[]>? ManufacturerData = null,
-    BleAddressType AddressType = BleAddressType.Unspecified);
+    bool IsConnectable = true);
+
+public readonly record struct BleSender
+{
+    static BleSender FromAddress(ulong address, BleAddressType type);   // Windows: the ID is DeviceIdentity.IdFor(address)
+    static BleSender FromSystemId(Guid id);                             // macOS: the ID CoreBluetooth gives
+    Guid Id { get; }
+    string Address { get; }                   // empty where the system hides it
+    BleAddressType AddressType { get; }
+    bool IsRotating { get; }                  // a random address that changes; false too where the system doesn't say
+    bool IsResolvable { get; }                // the rotating kind phones use: only those are asked their name to follow a device
+}
 
 public interface IAdvertisementSource
 {
@@ -192,7 +202,7 @@ Implementations: `WinRtAdvertisementSource` (`BluetoothLEAdvertisementWatcher`, 
 public interface IDeviceNameReader
 {
     // The GATT Device Name (0x2A00) and, if asked, the Model Number String (0x2A24); null if unreadable.
-    Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel, CancellationToken token);
+    Task<DeviceNameRead?> ReadNameAsync(BleSender device, bool includeModel, CancellationToken token);
 }
 ```
 
@@ -203,7 +213,7 @@ public interface IDeviceNameReader
 ```csharp
 public interface IPairedDeviceNames
 {
-    IReadOnlyDictionary<ulong, string> Names { get; }   // by fixed address; a snapshot
+    IReadOnlyDictionary<Guid, string> Names { get; }    // by device ID; a snapshot
 }
 ```
 
@@ -218,14 +228,13 @@ public interface ISettingsService
     IDisposable Listen(Action settingsChanged);         // the one listener: SettingsBinding
     void Change(Action<Settings> change);               // the one way to change them: edit a copy, validate, replace, report, save
 
-    IReadOnlyList<PairedIdentity> GetPairedIdentities();          // keys decrypted
     IReadOnlyList<FollowedIdentity> GetFollowedIdentities();
 }
 ```
 
 For example, `Change(s => s.MonitoredDevices.Add(id))`, or `Change(s => s.Follow(name, companyId, model))` and `Change(s => s.Unfollow(name))` for a device followed by name.
 
-`SettingsService(string filePath, ISecretProtector protector, ILog log)` is the implementation; it logs each change, never a secret. It also has `AddPairedDevice(identityAddress, name, irk)`, which encrypts the key, and `RemovePairedDevice(identityAddress)`; both go through `Change`. A missing, unreadable or corrupt file gives the defaults; in a hand-edited file, each value that `Validate()` refuses gets its default (`Settings.ResetInvalidValues`) and the others are kept, so unlocking that was turned off stays off. Damaged entries among the devices are left out and logged. Options that earlier versions saved under another name, or that are gone, are read by `RetiredSettings` and turned into today's. Saving errors are `IOException` or `UnauthorizedAccessException`.
+`SettingsService(string filePath, ILog log)` is the implementation; it logs each change, never a secret. A missing, unreadable or corrupt file gives the defaults; in a hand-edited file, each value that `Validate()` refuses gets its default (`Settings.ResetInvalidValues`) and the others are kept, so unlocking that was turned off stays off. Damaged entries among the devices are left out and logged. Options that earlier versions saved under another name, or that are gone, are read by `RetiredSettings` and turned into today's; the paired-device keys that earlier versions could save are dropped. Saving errors are `IOException` or `UnauthorizedAccessException`.
 
 ### IWorkstation and the proximity engine
 
@@ -262,6 +271,14 @@ public interface IToastNotifier
 ```
 
 `WindowsToastNotifier` shows Windows toasts and falls back to a tray balloon. `LockNotifier` uses it after automatic locks and for the Bluetooth warning; `DeviceViewModel` uses it for the result of following a device by name.
+
+### EventScript and UpdateChecker
+
+What differs between systems is given by the front end:
+
+- `EventScript(ProximityMonitor, IDeviceDirectory, IProcessLauncher, EventScriptCommand, ILog)`: `EventScriptCommand(ScriptPath, Program, Arguments)` says which file is the script and how to run it; the event's own arguments follow. On Windows it is `WindowsEventScript.CommandFor(path)` (Windows PowerShell). A device whose address is hidden is given by its ID.
+- `UpdateChecker` takes `downloadTypes`, the files this system can install, the best first; the Windows app gives `.exe`, `.msi`, `.zip`.
+- `WindowsAppFiles` holds the paths of the settings, password, event script and logs: `Default`, or `Beside(settingsFile)` for tests, so that they never touch the user's own files.
 
 ### IStrings (localization)
 
@@ -330,7 +347,7 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 | Scan for devices | `CBCentralManager.scanForPeripherals()` | `BluetoothLEAdvertisementWatcher` | ✅ |
 | Signal strength | advertisements, or `readRSSI()` on a connection | advertisements only | ✅ (no RSSI on a connection, PLAN §4 Risk 3) |
 | Device name and model | GATT 0x2A00, Device Information 0x180A | the same, through `BluetoothLEDevice` / `GattDeviceService` | ✅ for devices followed by name |
-| Rotating addresses | CoreBluetooth resolves paired devices | Windows resolves phones with an LE pairing; IRK resolution when a key is known; following by name otherwise | 🟡 (PLAN §4 Risk 4) |
+| Rotating addresses | CoreBluetooth resolves paired devices | Windows resolves phones with an LE pairing; following by name otherwise | 🟡 (PLAN §4 Risk 4) |
 | Lock | `SACLockScreenImmediate` or screensaver | `LockWorkStation()` | ✅ |
 | Unlock | types the password into the lock screen | the sign-in plug-in (credential provider) over a named pipe | 🟡 built, VM test pending |
 | Display off and on | `IODisplayWrangler` `IORequestIdle`, `IOPMAssertionDeclareUserActivity` | `SC_MONITORPOWER`, a one-pixel simulated mouse move | ✅ |

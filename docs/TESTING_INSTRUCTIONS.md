@@ -41,9 +41,9 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 831 |
-| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 193 |
-| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 98 |
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 811 |
+| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 202 |
+| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 101 |
 | `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 98 |
 | `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 91 |
 
@@ -62,13 +62,15 @@ dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
 **Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 1311
+  total: 1303
   failed: 0
-  succeeded: 1310
+  succeeded: 1302
   skipped: 1
 ```
 
 All tests are expected to pass (a few seconds each). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
+
+Run them from PowerShell or a command prompt. Started from Git Bash, the two cases of `UnlockSupportInstallerTests.Install_ReplacesTheOtherKindOfRegistration` have failed although the code is right (seen 2026-12-28; cause not found).
 
 ### Run One Test Class
 
@@ -189,9 +191,9 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 
 | Folder | Covers |
 |--------|--------|
-| `Bluetooth/` | Address formatting and device IDs, resolvable private addresses (Bluetooth Core sample data), naming rules, the simulated source |
+| `Bluetooth/` | Address formatting and device IDs (fixed expected values, so that saved devices are never lost), senders with and without an address, following by name, naming rules, the simulated source |
 | `Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), a walk away from the PC recorded with a real phone (`RecordedWalkTests`), the monitor, the engine, the When Away choices, suspend during sleep or Bluetooth off, the unlock rules (`ProximityUnlocker`), the dry-run workstation |
-| `Services/` | `BleService` (scanning, samples, names, paired identities), settings load/save/change and binding, options from older settings files (`RetiredSettings`), the automation host, notifier, media pauser, event script, updates |
+| `Services/` | `BleService` (scanning, samples, names, followed devices, hidden addresses), settings load/save/change and binding, options from older settings files (`RetiredSettings`), the automation host, notifier, media pauser, event script, updates |
 | (root) | `Device`, `Settings` validation, the monotonic clock, tray support (nearby devices) |
 | `Localization/` | The string files against the code (every project's code): keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
 | `TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs` | Shared helpers: hand-written fakes (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), `TestStrings.English`, the repository's folders and the hang guard; also compiled into the other test projects that use them |
@@ -201,7 +203,7 @@ The other test projects:
 | Project | Covers |
 |---------|--------|
 | `BLEUnlock.ViewModel.Test` | Tray menu (content, actions, live updates, device descriptions), monitoring and following by name, the last-lock and latest-action texts, About, Set Password |
-| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), DPAPI, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads |
+| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), DPAPI, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads, the app's file paths, the event script's command |
 | `BLEUnlock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the install switches |
 | `BLEUnlock.Windows.CredentialProvider.Test` | The sign-in plug-in: the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
 
@@ -236,4 +238,4 @@ public void Lock_WhenAwayAndIdle_LocksOnce()
 
 ---
 
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-28

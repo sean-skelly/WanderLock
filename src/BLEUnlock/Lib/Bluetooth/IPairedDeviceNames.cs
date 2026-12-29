@@ -7,6 +7,6 @@ namespace BLEUnlock.Bluetooth;
 /// </summary>
 public interface IPairedDeviceNames
 {
-    /// <summary>Each paired device's name by its fixed address; a snapshot, safe to read from any thread.</summary>
-    IReadOnlyDictionary<ulong, string> Names { get; }
+    /// <summary>Each paired device's name by its device ID; a snapshot, safe to read from any thread.</summary>
+    IReadOnlyDictionary<Guid, string> Names { get; }
 }

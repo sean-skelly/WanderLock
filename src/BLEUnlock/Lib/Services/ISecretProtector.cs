@@ -1,8 +1,8 @@
 namespace BLEUnlock.Services;
 
 /// <summary>
-/// Encrypts secrets kept in the settings file (paired-device keys; later the unlock password), so only the
-/// current Windows user can read them (DPAPI in the app).
+/// Encrypts the unlock password (<see cref="PasswordStore"/>), so only the current Windows user can read it (DPAPI in
+/// the app).
 /// </summary>
 public interface ISecretProtector
 {

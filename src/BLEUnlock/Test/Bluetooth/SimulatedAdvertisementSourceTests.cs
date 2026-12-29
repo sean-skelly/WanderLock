@@ -19,8 +19,8 @@ public class SimulatedAdvertisementSourceTests
         Assert.Equal(
             [("00:11:22:33:44:55", "Simulated Phone", -52), ("AA:BB:CC:DD:EE:FF", "Simulated Watch", -67),
              ("12:34:56:78:9A:BC", "Simulated Tag", -81)],
-            _received.Select(a => (DeviceIdentity.FormatAddress(a.Address), a.LocalName, a.Rssi)));
-        Assert.All(_received, a => Assert.Equal(BleAddressType.Public, a.AddressType));
+            _received.Select(a => (a.Sender.Address, a.LocalName, a.Rssi)));
+        Assert.All(_received, a => Assert.Equal(BleAddressType.Public, a.Sender.AddressType));
     }
 
     [Fact]

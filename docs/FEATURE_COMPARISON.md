@@ -1,6 +1,6 @@
 # Feature Comparison: macOS BLEUnlock → Windows Port
 
-**Status (2026-12-28):** Phases 1–9 complete; Phases 10–12 under way. The app is a tray app with real Bluetooth and real automatic locking, tried with a real phone. 1311 tests, all passing.
+**Status (2026-12-28):** Phases 1–9 complete; Phases 10–12 under way. The app is a tray app with real Bluetooth and real automatic locking, tried with a real phone. 1303 tests, all passing.
 
 This document describes what the Windows code does **today**, area by area, compared with the macOS app. The full item-by-item parity matrix, with IDs and target phases, is [`PLAN.md`](./PLAN.md) §3; the goal is as close to full parity as possible (PLAN §6 decision 9). The tray menu is grouped differently from the Mac's, and two of its options were left out on purpose (decision 17).
 
@@ -66,7 +66,7 @@ Ported from macOS `ProximityEvidence` and the presence logic in `BLE.swift`, wit
 |---|---|---|
 | Device list | Device submenu with checkboxes and live RSSI; monitored devices that aren't nearby stay listed | ✅ same, updated live while the menu is open |
 | Names | Advertised name, paired-device name from the system database, Device Information service, Apple model names, iBeacon labels | 🟡 advertised name (temporary-looking names don't replace real ones), the name Windows keeps for a paired device, iBeacon label with distance; otherwise what the advertisements say it is ("Apple iPhone, iPad or Mac (…44:01)", "Samsung device"…) or the address. A device followed by name also gets its model from the Device Information service, named with the Mac's Apple model table (extended to the iPhone 16 family). |
-| Rotating addresses | Paired devices resolved by macOS; MAC→device map persisted; monitoring re-mapped automatically | 🟡 a paired device's rotating addresses are recognised with its IRK and saved with the settings (key encrypted); Windows itself resolves a phone it has an LE pairing with, so the app hears its fixed address (seen 2026-12-28, still to be checked over time); a phone with only a classic pairing is followed by the name it reveals over LE (built, not yet tried with a phone in the app; PLAN §4 Risk 4 step 4). Unpaired phones still get a new ID per address |
+| Rotating addresses | Paired devices resolved by macOS; MAC→device map persisted; monitoring re-mapped automatically | 🟡 Windows itself resolves a phone it has an LE pairing with, so the app hears its fixed address (seen 2026-12-28, still to be checked over time); a phone with only a classic pairing is followed by the name it reveals over LE (built, not yet tried with a phone in the app; PLAN §4 Risk 4 step 4). Unpaired phones still get a new ID per address |
 | Pairing hint | "Pair to stabilize random address tracking →" | ✅ opens Windows' Bluetooth settings |
 | Resolved/unresolved styling, full address on ⌥ | Yes | ✅ rotating addresses in grey; Shift shows address and device ID |
 | Minimum RSSI filter | Set Minimum RSSI… | ✅ a submenu of Devices instead of a dialog; default −70 dBm; monitored devices always stay listed |
@@ -94,9 +94,9 @@ Device IDs are a `Guid` derived from a SHA-256 hash of the Bluetooth address, so
 
 Tracked in PLAN §2 (open items):
 
-- **K2:** fixed for paired devices (saved with the settings); other fixed-address devices don't need it.
+- **K2:** closed. A fixed-address device needs no saved map, since its ID comes from the address; a device followed by name is saved with the settings.
 
-Test coverage: 97.0% of lines and 94.0% of branches (measured 2026-12-22 with 904 tests; 1311 tests now), see TESTING_INSTRUCTIONS.md.
+Test coverage: 97.0% of lines and 94.0% of branches (measured 2026-12-22 with 904 tests; 1303 tests now), see TESTING_INSTRUCTIONS.md.
 
 ---
 

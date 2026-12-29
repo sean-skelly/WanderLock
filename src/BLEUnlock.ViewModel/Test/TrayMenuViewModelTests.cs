@@ -29,7 +29,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         _ble = ble;
         _ble.StartWatching(); // as in the app: the host starts scanning at launch
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
         // The simulated tag (-81 dBm) is weaker than the macOS default minimum of -70 dBm; most tests need it listed.
         _settings.Settings.MinimumRssi = null;
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
@@ -51,7 +51,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
             $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r"}""");
-        _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance, enabled);
+        _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", [".exe", ".msi"], () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance, enabled);
         CreateTray();
     }
 
@@ -917,12 +917,12 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Devices_PairedDevice_IsListedByItsPairedName()
     {
         var source = new FakeAdvertisementSource();
-        Create(new BleService(source, NoLog.Instance, () => _now));
-        var irk = Convert.FromHexString("ec0234a357c8ad05341010a60a397d9b");
-        _ble.SetPairedDevices([new PairedIdentity("F0:99:B6:12:34:56", "Alex's iPhone", irk)]);
+        var names = new Dictionary<Guid, string> { [DeviceIdentity.IdFor("00:11:22:33:44:55")] = "Alex's iPhone" };
+        var paired = Mock.Of<IPairedDeviceNames>(p => p.Names == names);
+        Create(new BleService(source, NoLog.Instance, () => _now, pairedNames: paired));
         _ble.StartWatching();
 
-        source.Advertise(ResolvablePrivateAddress.Create(irk, 0x111111), -58);
+        source.Advertise(0x001122334455UL, -58, addressType: BleAddressType.Public);
 
         Assert.Equal("Alex's iPhone  -58 dBm", Assert.Single(DeviceItems()).Text);
     }

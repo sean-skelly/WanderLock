@@ -178,11 +178,6 @@ public class Settings
     public HashSet<Guid> MonitoredDevices { get; set; } = [];
 
     /// <summary>
-    /// Paired devices whose rotating addresses are resolved (PLAN §4 Risk 4); their keys are stored encrypted
-    /// </summary>
-    public List<PairedDevice> PairedDevices { get; set; } = [];
-
-    /// <summary>
     /// Devices followed by the name they give, as their address rotates (PLAN §4 Risk 4 step 4)
     /// </summary>
     public List<FollowedDevice> FollowedDevices { get; set; } = [];
@@ -220,7 +215,6 @@ public class Settings
     {
         var copy = (Settings)MemberwiseClone();
         copy.MonitoredDevices = [.. MonitoredDevices];
-        copy.PairedDevices = [.. PairedDevices.Select(p => p with { })];
         copy.FollowedDevices = [.. FollowedDevices];
         return copy;
     }
@@ -289,16 +283,6 @@ public class Settings
             yield return (nameof(LogDetail), "Unknown log detail",
                 defaults => LogDetail = defaults.LogDetail);
     }
-}
-
-/// <summary>
-/// A paired device as saved in the settings file.
-/// </summary>
-/// <param name="IdentityAddress">The device's fixed address, "AA:BB:CC:DD:EE:FF".</param>
-/// <param name="ProtectedIrk">Its Identity Resolving Key, encrypted for the current user (Base64).</param>
-public sealed record PairedDevice(string IdentityAddress, string Name, string ProtectedIrk)
-{
-    public string Name { get; init; } = Name ?? ""; // null in a damaged file
 }
 
 /// <summary>

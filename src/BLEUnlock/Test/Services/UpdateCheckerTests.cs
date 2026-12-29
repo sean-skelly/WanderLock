@@ -6,6 +6,7 @@ namespace BLEUnlock.Test.Services;
 /// </summary>
 public sealed class UpdateCheckerTests : IDisposable
 {
+    private static readonly string[] DownloadTypes = [".exe", ".msi", ".zip"];
     private const string ReleaseUrl = "https://github.com/owner/repo/releases/tag/v1.3.0";
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
@@ -17,7 +18,7 @@ public sealed class UpdateCheckerTests : IDisposable
 
     public UpdateCheckerTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
         Release("v1.3.0");
     }
 
@@ -28,7 +29,7 @@ public sealed class UpdateCheckerTests : IDisposable
     }
 
     private UpdateChecker Create(string currentVersion = "1.2.0", bool enabled = true) =>
-        new(_source.Object, _settings, currentVersion, () => _now, _toasts.Object, TestStrings.English, _log.Object, enabled);
+        new(_source.Object, _settings, currentVersion, DownloadTypes, () => _now, _toasts.Object, TestStrings.English, _log.Object, enabled);
 
     private void Release(string tag, params (string Name, string Url)[] assets)
     {
@@ -161,7 +162,7 @@ public sealed class UpdateCheckerTests : IDisposable
     }
 
     [Fact]
-    public void PickDownload_PrefersTheExe()
+    public void PickDownload_PrefersTheTypeListedFirst()
     {
         var assets = new[]
         {
@@ -171,10 +172,11 @@ public sealed class UpdateCheckerTests : IDisposable
         };
 
         // PLAN decision 13: the single exe is the download.
-        Assert.Equal(new Uri("https://github.com/owner/repo/setup.exe"), UpdateChecker.PickDownload(assets));
-        Assert.Equal(new Uri("https://github.com/owner/repo/setup.msi"), UpdateChecker.PickDownload([assets[0], assets[2]]));
-        Assert.Equal(new Uri("https://github.com/owner/repo/source.zip"), UpdateChecker.PickDownload(assets[..1]));
-        Assert.Null(UpdateChecker.PickDownload([new ReleaseAsset("notes.txt", new Uri("https://github.com/owner/repo/n"))]));
+        Assert.Equal(new Uri("https://github.com/owner/repo/setup.exe"), UpdateChecker.PickDownload(assets, DownloadTypes));
+        Assert.Equal(new Uri("https://github.com/owner/repo/setup.msi"), UpdateChecker.PickDownload([assets[0], assets[2]], DownloadTypes));
+        Assert.Equal(new Uri("https://github.com/owner/repo/source.zip"), UpdateChecker.PickDownload(assets[..1], DownloadTypes));
+        Assert.Null(UpdateChecker.PickDownload([new ReleaseAsset("notes.txt", new Uri("https://github.com/owner/repo/n"))], DownloadTypes));
+        Assert.Null(UpdateChecker.PickDownload(assets, [".dmg"])); // nothing for a Mac
     }
 
     // --- Check for Updates… (forced) ---
@@ -376,8 +378,8 @@ public sealed class UpdateCheckerTests : IDisposable
         Release("v1.3.0", ("BLEUnlockWin.msi", "https://github.com/owner/repo/setup.msi"));
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
-        var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", () => _now, _toasts.Object, TestStrings.English, NoLog.Instance).PendingUpdate;
+        var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", [".exe", ".msi"], () => _now, _toasts.Object, TestStrings.English, NoLog.Instance).PendingUpdate;
 
         Assert.Equal(new PendingUpdate("v1.3.0", "https://github.com/owner/repo/setup.msi", ReleaseUrl), pending);
     }

@@ -27,7 +27,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
         _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000), _reader);
         _ble.Listen(_samples.Add, () => { });
         _ble.StartWatching();
-        _settings = new SettingsService(_path, new XorProtector(), NoLog.Instance);
+        _settings = new SettingsService(_path, NoLog.Instance);
         _binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
         _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, _toasts.Object, _log.Object);
     }

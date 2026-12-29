@@ -24,11 +24,14 @@ public sealed class AppServices : IDisposable
     /// </summary>
     public const bool UpdateChecksEnabled = false;
 
+    /// <summary>What an update can be downloaded as, the best first: the single exe (PLAN decision 13).</summary>
+    private static readonly string[] DownloadTypes = [".exe", ".msi", ".zip"];
+
     private readonly List<IDisposable> _owned = [];
     private bool _disposed;
 
-    /// <param name="settingsFilePath">Settings file location; defaults to <see cref="SettingsService.DefaultFilePath"/>. With
-    /// another one, the logs go to a <c>logs</c> folder beside it.</param>
+    /// <param name="settingsFilePath">Settings file location; defaults to <see cref="WindowsAppFiles.Default"/>. With
+    /// another one, the password, the event script and the logs are looked for beside it.</param>
     /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>), and log
     /// nothing: what they do would only confuse.</param>
     /// <param name="dryRun">Report automatic locks and unlocks instead of making them (<c>--dry-run</c>, <c>--simulate</c>).</param>
@@ -44,21 +47,19 @@ public sealed class AppServices : IDisposable
             // the app is and how it is set up.
             string version() => $"{AppInfo.Name} {BuildInfo.Version}{(BuildInfo.IsDevelopmentBuild ? " (development build)" : "")}{(dryRun ? ", dry run" : "")}, Windows {Environment.OSVersion.Version}";
             string settingsLine() => $"Settings: {SettingsText.All(Settings!.Settings)}";
-            var logPath = settingsFilePath is null ? WindowsLogFolder.DefaultPath
-                : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsFilePath))!, "logs");
+            var files = settingsFilePath is null ? WindowsAppFiles.Default : WindowsAppFiles.Beside(settingsFilePath);
             Func<IReadOnlyList<string>> introduction = () => []; // the first file gets these lines below, as they are known
             Log = simulateBluetooth ? NoLog.Instance
-                : new RedactingLog(new FileLog(logPath, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
+                : new RedactingLog(new FileLog(files.Logs, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
                     () => introduction()),
                     Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
 
-            // Settings and secrets (paired-device keys, the unlock password), encrypted for the user's account
-            var protector = new DpapiSecretProtector();
-            Settings = new SettingsService(settingsFilePath ?? SettingsService.DefaultFilePath, protector, Log);
+            // Settings, and the unlock password, encrypted for the user's account
+            Settings = new SettingsService(files.Settings, Log);
             // Only now: they say whether anything is to be logged.
             Log.Info($"Started: {version()}");
             Log.Info($"{settingsLine()}");
-            Passwords = new PasswordStore(PasswordStore.DefaultPath, protector, Log);
+            Passwords = new PasswordStore(files.Password, new DpapiSecretProtector(), Log);
             Settings settings() => Settings.Settings; // the current settings, read when needed
 
             // Bluetooth. Real advertisements are posted to this thread; names are read over brief LE connections to
@@ -94,7 +95,7 @@ public sealed class AppServices : IDisposable
             // Updates (Phase 12, macOS checkUpdate.swift)
             var updates = new UpdateChecker(
                 new GitHubReleaseSource(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ReleasesRepository),
-                Settings, BuildInfo.Version, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled);
+                Settings, BuildInfo.Version, DownloadTypes, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled);
 
             // Presence from the monitored devices' signal (Phase 6); the event script reports its strongest reading.
             Monitor = new ProximityMonitor(MonotonicClock.Now, Settings.Settings);
@@ -111,7 +112,7 @@ public sealed class AppServices : IDisposable
                 Automation,
                 Own(new LockNotifier(Ble, toasts, settings, Strings)),
                 new MediaPauser(new SmtcMediaSessions(Log), settings, Log),
-                new EventScript(Monitor, Ble, new ProcessLauncher(), EventScript.DefaultPath, Log),
+                new EventScript(Monitor, Ble, new ProcessLauncher(), WindowsEventScript.CommandFor(files.EventScript), Log),
                 UpdateChecks,
             ], failed: ex => Log.UnexpectedError("A reaction to a lock or unlock failed", ex));
 
@@ -121,7 +122,7 @@ public sealed class AppServices : IDisposable
             Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display,
                 new PipeUnlockRequester(), UnlockSupport, Passwords, MonotonicClock.Now, settings, Reactions));
 
-            // The saved monitored and paired devices go to Bluetooth, and the settings to the engine, now and after
+            // The saved monitored and followed devices go to Bluetooth, and the settings to the engine, now and after
             // each change; then the host connects Bluetooth and sleep and wake to the decision path.
             Own(new SettingsBinding(Settings, Ble, Engine));
             Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, new SignalLog(Log, Monitor, numbers), power, Log));
@@ -129,7 +130,7 @@ public sealed class AppServices : IDisposable
             // The tray menu, and what the log says about its Identify Nearby Devices
             var identifier = new NearbyIdentifier(Ble);
             IdentifyLog = new IdentifyLog(Log, identifier, settings, MonotonicClock.Now);
-            TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(logPath, urls), UnlockSupport, Log);
+            TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport, Log);
             var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
                 launchAtLogin, TrayHost, Strings, updates,

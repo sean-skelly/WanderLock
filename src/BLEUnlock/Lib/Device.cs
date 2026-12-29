@@ -7,7 +7,7 @@ namespace BLEUnlock;
 /// <remarks>Create a device with its stable ID and, if known, its Bluetooth address.</remarks>
 public sealed class Device(Guid uuid, string address = "")
 {
-    /// <summary>The stable ID used for monitoring (derived from the identity address).</summary>
+    /// <summary>The stable ID used for monitoring (<see cref="DeviceIdentity"/>).</summary>
     public Guid Uuid { get; } = uuid;
 
     /// <summary>The Bluetooth address as AA:BB:CC:DD:EE:FF, or empty when unknown.</summary>
@@ -21,7 +21,7 @@ public sealed class Device(Guid uuid, string address = "")
 
     /// <summary>
     /// False while the device advertises from rotating random addresses that aren't recognised (listed in grey,
-    /// as macOS lists devices without a known address); true for fixed addresses and recognised paired devices.
+    /// as macOS lists devices without a known address); true for fixed addresses and devices followed by name.
     /// </summary>
     public bool HasStableAddress { get; set; } = true;
 

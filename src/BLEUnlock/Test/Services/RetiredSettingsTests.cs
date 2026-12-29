@@ -19,7 +19,7 @@ public sealed class RetiredSettingsTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(SettingsPath, json);
-        return new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        return new SettingsService(SettingsPath, NoLog.Instance);
     }
 
     [Theory]
@@ -71,7 +71,7 @@ public sealed class RetiredSettingsTests : IDisposable
 
         service.Change(s => s.AwayAfter = 15_000);
         Assert.DoesNotContain("LockRssiThreshold", File.ReadAllText(SettingsPath), StringComparison.OrdinalIgnoreCase);
-        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
+        var reloaded = new SettingsService(SettingsPath, NoLog.Instance).Settings;
         Assert.Equal((back, away), (reloaded.BackRssiThreshold, reloaded.AwayRssiThreshold));
     }
 
@@ -89,7 +89,7 @@ public sealed class RetiredSettingsTests : IDisposable
         Check(service.Settings);
         service.Change(s => s.LogDetail = LogDetail.Detailed); // saved under the new names, and read again
         Assert.DoesNotContain("DelayToLock", File.ReadAllText(SettingsPath));
-        Check(new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings);
+        Check(new SettingsService(SettingsPath, NoLog.Instance).Settings);
 
         void Check(Settings settings)
         {
@@ -109,6 +109,21 @@ public sealed class RetiredSettingsTests : IDisposable
         Assert.Equal(OtherLockUnlock.AwayAndBack, Load("""{ "OtherLockUnlock": 2 }""").Settings.OtherLockUnlock);
     }
 
+    [Theory]
+    [InlineData("""[{ "IdentityAddress": "00:11:22:33:44:55", "Name": "MyPhone", "ProtectedIrk": "AAAA" }]""")]
+    [InlineData("[null]")]
+    [InlineData("null")]
+    public void PairedDevices_AreForgotten_AndTheRestKept(string paired)
+    {
+        // Nothing in the app ever filled them: Windows recognises a paired phone itself.
+        var service = Load($$"""{ "PairedDevices": {{paired}}, "AwayRssiThreshold": -85 }""");
+
+        service.Change(s => s.AwayAfter = 15_000);
+
+        Assert.DoesNotContain("PairedDevices", File.ReadAllText(SettingsPath));
+        Assert.Equal(-85, service.Settings.AwayRssiThreshold);
+    }
+
     [Fact]
     public void AFileSavedByThisVersion_IsReadAsItIs()
     {
@@ -124,7 +139,7 @@ public sealed class RetiredSettingsTests : IDisposable
         var json = File.ReadAllText(SettingsPath);
         Assert.DoesNotContain("UnlockStrategy", json);
         Assert.DoesNotContain("WakeWithoutUnlocking", json);
-        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
+        var reloaded = new SettingsService(SettingsPath, NoLog.Instance).Settings;
         Assert.True(reloaded.LockWhenAway && reloaded.TurnOffDisplayWhenAway && reloaded.UnlockWhenBack);
         Assert.False(reloaded.WakeDisplayWhenBack);
     }

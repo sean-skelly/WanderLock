@@ -33,9 +33,6 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     /// <summary>The devices being monitored (a copy).</summary>
     HashSet<Guid> GetMonitoredUuids();
 
-    /// <summary>The paired devices whose rotating addresses are recognised; replaces any set before.</summary>
-    void SetPairedDevices(IEnumerable<PairedIdentity> devices);
-
     /// <summary>The devices followed by the name they give; replaces any set before.</summary>
     void SetFollowedDevices(IEnumerable<FollowedIdentity> devices);
 

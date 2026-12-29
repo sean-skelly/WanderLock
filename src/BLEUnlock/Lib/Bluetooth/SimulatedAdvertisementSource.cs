@@ -10,9 +10,9 @@ public sealed class SimulatedAdvertisementSource : IAdvertisementSource
     /// <summary>The simulated devices. The tag is weaker than the default lock threshold (−80 dBm).</summary>
     private static readonly BleAdvertisement[] Devices =
     [
-        new(0x001122334455, "Simulated Phone", -52, AddressType: BleAddressType.Public),
-        new(0xAABBCCDDEEFF, "Simulated Watch", -67, AddressType: BleAddressType.Public),
-        new(0x123456789ABC, "Simulated Tag", -81, AddressType: BleAddressType.Public),
+        new(BleSender.FromAddress(0x001122334455, BleAddressType.Public), "Simulated Phone", -52),
+        new(BleSender.FromAddress(0xAABBCCDDEEFF, BleAddressType.Public), "Simulated Watch", -67),
+        new(BleSender.FromAddress(0x123456789ABC, BleAddressType.Public), "Simulated Tag", -81),
     ];
 
     private readonly SingleListener<Action<BleAdvertisement>> _listener = new();

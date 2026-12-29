@@ -24,9 +24,6 @@ public interface ISettingsService
     /// <exception cref="UnauthorizedAccessException">Saving failed; the change is applied but not saved.</exception>
     void Change(Action<Settings> change);
 
-    /// <summary>The paired devices with their keys decrypted (undecryptable ones skipped).</summary>
-    IReadOnlyList<PairedIdentity> GetPairedIdentities();
-
     /// <summary>The devices followed by name.</summary>
     IReadOnlyList<FollowedIdentity> GetFollowedIdentities();
 }

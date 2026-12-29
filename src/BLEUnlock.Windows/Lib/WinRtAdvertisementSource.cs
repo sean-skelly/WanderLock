@@ -75,7 +75,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
             _                           => BleAddressType.Unspecified,
         };
 #pragma warning restore IDE0055
-        return new BleAdvertisement(address, localName, rssi, [.. services], manufacturerData, type, isConnectable);
+        return new BleAdvertisement(BleSender.FromAddress(address, type), localName, rssi, [.. services], manufacturerData, isConnectable);
     }
 
     /// <summary>The failure a watcher's stop reports: empty for <see cref="BluetoothError.Success"/>, which means

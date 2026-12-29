@@ -5,16 +5,16 @@ namespace BLEUnlock.Windows.Test;
 /// </summary>
 public class DpapiSecretProtectorTests
 {
-    private static readonly byte[] Irk = Convert.FromHexString("ec0234a357c8ad05341010a60a397d9b");
+    private static readonly byte[] Secret = Convert.FromHexString("ec0234a357c8ad05341010a60a397d9b");
 
     [Fact]
     public void Dpapi_RoundTripsForTheCurrentUser()
     {
         var protector = new DpapiSecretProtector();
 
-        var stored = protector.Protect(Irk);
+        var stored = protector.Protect(Secret);
 
-        Assert.NotEqual(Irk, stored);
-        Assert.Equal(Irk, protector.Unprotect(stored));
+        Assert.NotEqual(Secret, stored);
+        Assert.Equal(Secret, protector.Unprotect(stored));
     }
 }

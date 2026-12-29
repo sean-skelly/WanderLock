@@ -12,6 +12,6 @@ public class WinRtDeviceNameReaderTests
         using var cancelled = new CancellationTokenSource();
         cancelled.Cancel();
 
-        Assert.Null(await new WinRtDeviceNameReader(NoLog.Instance).ReadNameAsync(0x5A1122334401, BleAddressType.Random, includeModel: true, cancelled.Token));
+        Assert.Null(await new WinRtDeviceNameReader(NoLog.Instance).ReadNameAsync(BleSender.FromAddress(0x5A1122334401, BleAddressType.Random), includeModel: true, cancelled.Token));
     }
 }

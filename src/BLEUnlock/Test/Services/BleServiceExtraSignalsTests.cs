@@ -19,7 +19,7 @@ public sealed class BleServiceExtraSignalsTests : IDisposable
 
     public BleServiceExtraSignalsTests()
     {
-        _paired.Setup(p => p.Names).Returns(new Dictionary<ulong, string>());
+        _paired.Setup(p => p.Names).Returns(new Dictionary<Guid, string>());
         _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000), pairedNames: _paired.Object);
         _ble.StartWatching();
     }
@@ -91,7 +91,7 @@ public sealed class BleServiceExtraSignalsTests : IDisposable
     [Fact]
     public void ADevicePairedWithWindows_IsNot()
     {
-        _paired.Setup(p => p.Names).Returns(new Dictionary<ulong, string> { [Address] = "Alex's Keys" });
+        _paired.Setup(p => p.Names).Returns(new Dictionary<Guid, string> { [DeviceIdentity.IdFor("C0:11:22:33:44:01")] = "Alex's Keys" });
         Advertise(FindMy);
         Assert.False(IsExtra);
     }

@@ -18,7 +18,7 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_AppliesRaisesAndSaves()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() =>
         {
@@ -29,14 +29,14 @@ public sealed class SettingsChangeTests : IDisposable
         service.Change(s => s.AwayRssiThreshold = -85);
 
         Assert.Equal(1, raised);
-        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var reloaded = new SettingsService(SettingsPath, NoLog.Instance);
         Assert.Equal(-85, reloaded.Settings.AwayRssiThreshold);
     }
 
     [Fact]
     public void Change_ReplacesTheSettingsObject()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
         var before = service.Settings;
 
         service.Change(s => s.NotifyOnLock = false);
@@ -48,7 +48,7 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_KeepsEverySetting()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
         service.Change(s => s.MonitoredDevices.Add(Guid.NewGuid()));
 
         service.Change(s =>
@@ -59,7 +59,7 @@ public sealed class SettingsChangeTests : IDisposable
             s.LockWhenAway = false;
         });
 
-        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var reloaded = new SettingsService(SettingsPath, NoLog.Instance);
         var r = reloaded.Settings;
         Assert.Equal(1234, r.AwayAfter);
         Assert.True(r.TurnOffDisplayWhenAway);
@@ -71,7 +71,7 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_Invalid_ThrowsAndChangesNothing()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
@@ -86,7 +86,7 @@ public sealed class SettingsChangeTests : IDisposable
     public void Change_WhenSavingFails_StillAppliesAndRaises_ThenThrows()
     {
         Directory.CreateDirectory(SettingsPath); // a folder where the file should be: writing it fails
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
@@ -105,7 +105,7 @@ public sealed class SettingsChangeTests : IDisposable
         File.WriteAllText(SettingsPath,
             $$"""{ "BackRssiThreshold": -90, "AwayRssiThreshold": -50, "MonitoredDevices": ["{{device}}"] }""");
 
-        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        var service = new SettingsService(SettingsPath, NoLog.Instance);
 
         Assert.Equal(new Settings().BackRssiThreshold, service.Settings.BackRssiThreshold);
         Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
@@ -120,7 +120,7 @@ public sealed class SettingsChangeTests : IDisposable
         File.WriteAllText(SettingsPath,
             /*lang=json,strict*/ """{ "UnlockWhenBack": false, "PauseMediaWhileLocked": true, "AwayAfter": 9000, "MinimumRssi": 5 }""");
 
-        var settings = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
+        var settings = new SettingsService(SettingsPath, NoLog.Instance).Settings;
 
         Assert.Equal(new Settings().MinimumRssi, settings.MinimumRssi);
         Assert.False(settings.UnlockWhenBack);

@@ -11,26 +11,25 @@ public interface IProcessLauncher
 }
 
 /// <summary>
-/// Runs the user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript): a PowerShell
-/// script at <see cref="DefaultPath"/> (PLAN §6 decision 2), called with the macOS event names
-/// (<c>away</c>, <c>lost</c>, and from Phase 11 <c>unlocked</c> and <c>intruded</c>) and argument order.
+/// How to run the user's event script, which depends on the system (<c>WindowsEventScript</c>).
 /// </summary>
-public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher, string scriptPath,
-    ILog log) : IAutomationReaction
-{
-    /// <summary>Windows PowerShell by full path: a powershell.exe next to the app or in the current folder must never run instead.</summary>
-    public static readonly string PowerShellPath =
-        Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+/// <param name="ScriptPath">The script; nothing runs while there is no such file.</param>
+/// <param name="Program">What to start, by its full path.</param>
+/// <param name="Arguments">What it needs before the event's own arguments, the script included.</param>
+public sealed record EventScriptCommand(string ScriptPath, string Program, IReadOnlyList<string> Arguments);
 
+/// <summary>
+/// Runs the user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), called with the macOS
+/// event names (<c>away</c>, <c>lost</c>, <c>unlocked</c> and <c>intruded</c>) and argument order.
+/// </summary>
+public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher,
+    EventScriptCommand command, ILog log) : IAutomationReaction
+{
     private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly IDeviceDirectory _devices = devices ?? throw new ArgumentNullException(nameof(devices));
     private readonly IProcessLauncher _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
-    private readonly string _scriptPath = scriptPath ?? throw new ArgumentNullException(nameof(scriptPath));
+    private readonly EventScriptCommand _command = command ?? throw new ArgumentNullException(nameof(command));
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
-
-    /// <summary><c>%APPDATA%\BLEUnlockWin\event.ps1</c>, next to the settings file.</summary>
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "event.ps1");
-
 
     /// <summary>
     /// The script's arguments, as in the macOS README: <c>$1</c> event; <c>$2</c> the strongest smoothed RSSI
@@ -60,20 +59,16 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
     /// </summary>
     public void Run(string eventName, Guid? device = null, int? deviceRssi = null)
     {
-        if (!File.Exists(_scriptPath))
+        if (!File.Exists(_command.ScriptPath))
             return;
 
         var name = device is { } id ? _devices.GetDeviceName(id) ?? id.ToString() : null;
         var address = device is { } id2 ? _devices.GetDeviceAddress(id2) ?? id2.ToString() : null;
-        var args = new List<string>
-        {
-            "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", _scriptPath,
-        };
-        args.AddRange(BuildArguments(eventName, _monitor.BestRssi, name, address, deviceRssi));
+        IReadOnlyList<string> args = [.. _command.Arguments, .. BuildArguments(eventName, _monitor.BestRssi, name, address, deviceRssi)];
 
         try
         {
-            _launcher.Start(PowerShellPath, args);
+            _launcher.Start(_command.Program, args);
             _log.Info($"Started the event script: {eventName}");
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
