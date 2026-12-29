@@ -266,6 +266,11 @@
     <comment>en: Last lock
 [draft]</comment>
   </data>
+  <data name="last_unlock" xml:space="preserve">
+    <value>最後のロック解除</value>
+    <comment>en: Last unlock
+[draft]</comment>
+  </data>
   <data name="license" xml:space="preserve">
     <value>ライセンス</value>
     <comment>en: License
@@ -359,8 +364,8 @@
 [draft]</comment>
   </data>
   <data name="password_info" xml:space="preserve">
-    <value>PIN ではなく、Windows アカウントのパスワードを使用してください。パスワードは Windows アカウント用に暗号化して保存されます。</value>
-    <comment>en: Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.
+    <value>PIN ではなく、Windows アカウントのパスワードを使用してください。保存したパスワードを読み取れるのは、Windows とこの PC の管理者だけです。</value>
+    <comment>en: Use your Windows account password, not your PIN. Only Windows and administrators of this PC can read it once it is stored.
 [draft]</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
@@ -370,6 +375,16 @@
   <data name="password_rejected" xml:space="preserve">
     <value>保存されたパスワードでサインインできませんでした。Windows のパスワードを変更した場合は、「パスワードを設定…」を使用してください。</value>
     <comment>en: The stored password didn't work. If your Windows password changed, use Set Password…
+[draft]</comment>
+  </data>
+  <data name="password_remove_failed" xml:space="preserve">
+    <value>パスワードを削除できませんでした: {0}</value>
+    <comment>en: The password could not be removed: {0}
+[draft]</comment>
+  </data>
+  <data name="password_removed" xml:space="preserve">
+    <value>保存されていたパスワードを削除しました。</value>
+    <comment>en: The stored password was removed.
 [draft]</comment>
   </data>
   <data name="password_save_failed" xml:space="preserve">
@@ -429,6 +444,11 @@
   <data name="release_notes" xml:space="preserve">
     <value>リリースノート</value>
     <comment>en: Release Notes</comment>
+  </data>
+  <data name="remove_password" xml:space="preserve">
+    <value>パスワードを削除</value>
+    <comment>en: Remove Password
+[draft]</comment>
   </data>
   <data name="remove_unlock_support" xml:space="preserve">
     <value>ロック解除機能を削除…</value>
@@ -625,6 +645,11 @@
     <comment>en: Away After: {0}
 [draft]</comment>
   </data>
+  <data name="no_signal_for" xml:space="preserve">
+    <value>{0} 秒間信号なし</value>
+    <comment>en: No signal for {0} s
+[draft]</comment>
+  </data>
   <data name="no_signal_timeout" xml:space="preserve">
     <value>無信号タイムアウト: {0}</value>
     <comment>en: No-Signal Timeout: {0}
@@ -663,6 +688,11 @@
   <data name="unlock_pc_needs_setup" xml:space="preserve">
     <value>PC のロックを解除 (セットアップが必要)</value>
     <comment>en: Unlock the PC (needs setup)
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_needs_update" xml:space="preserve">
+    <value>PC のロックを解除 (更新が必要)</value>
+    <comment>en: Unlock the PC (needs update)
 [draft]</comment>
   </data>
   <data name="other_lock_unlock" xml:space="preserve">

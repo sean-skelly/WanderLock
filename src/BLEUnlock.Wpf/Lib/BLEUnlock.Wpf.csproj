@@ -5,6 +5,10 @@
     <OutputType>WinExe</OutputType>
     <!-- The shipped file names stay BLEUnlockWin.exe / BLEUnlockWin.dll -->
     <AssemblyName>BLEUnlockWin</AssemblyName>
+    <!-- The name Windows shows for the .exe: Startup apps, Task Manager, its Properties -->
+    <AssemblyTitle>BLE Unlock Win</AssemblyTitle>
+    <Product>BLE Unlock Win</Product>
+    <Company>Sean Skelly</Company>
     <RootNamespace>BLEUnlock.Wpf</RootNamespace>
     <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
@@ -64,15 +68,15 @@
 
   <!--
     The exe carries the sign-in plug-in's native build (Native AOT, needs the Visual Studio C++ build tools),
-    which Install Unlock Support… writes to Program Files (BundledUnlockSupport.cs). It is given the app's
-    version, so the installed DLL says which release it came from. Only when building
+    which Install Unlock Support… writes to Program Files (BundledUnlockSupport.cs). It keeps
+    its own version, which says whether an installed one still works with the app. Only when building
     for a runtime, so normal builds and the tests stay fast.
   -->
   <Target Name="BundleUnlockSupport" BeforeTargets="AssignTargetPaths" Condition="'$(RuntimeIdentifier)' != ''">
     <PropertyGroup>
       <UnlockSupportDir>$([System.IO.Path]::GetFullPath('$(IntermediateOutputPath)unlock-support'))</UnlockSupportDir>
     </PropertyGroup>
-    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\..\BLEUnlock.Windows.CredentialProvider\Lib\BLEUnlock.Windows.CredentialProvider.csproj&quot; -c Release -r $(RuntimeIdentifier) -o &quot;$(UnlockSupportDir)&quot; -p:Version=$(Version) -nologo -v q" />
+    <Exec Command="dotnet publish &quot;$(MSBuildThisFileDirectory)..\..\BLEUnlock.Windows.CredentialProvider\Lib\BLEUnlock.Windows.CredentialProvider.csproj&quot; -c Release -r $(RuntimeIdentifier) -o &quot;$(UnlockSupportDir)&quot; -nologo -v q" />
     <ItemGroup>
       <EmbeddedResource Include="$(UnlockSupportDir)\BLEUnlockWin.CredentialProvider.dll" LogicalName="BLEUnlockWin.CredentialProvider.native.dll" />
     </ItemGroup>

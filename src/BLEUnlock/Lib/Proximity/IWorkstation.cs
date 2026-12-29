@@ -51,8 +51,8 @@ public interface IDisplayEvents
 /// </summary>
 public interface IUnlockRequester
 {
-    /// <summary>Hand the password to the plug-in.</summary>
-    UnlockRequestResult RequestUnlock(string password);
+    /// <summary>Ask the plug-in, which has the password (<see cref="IPasswordStore"/>).</summary>
+    UnlockRequestResult RequestUnlock();
 }
 
 /// <summary>
@@ -63,16 +63,16 @@ public interface IUnlockSupport
     /// <summary>Whether the plug-in is installed, so an unlock request could work.</summary>
     bool IsInstalled { get; }
 
-    /// <summary>
-    /// Installed, but not the plug-in this app carries (the app was updated and the plug-in wasn't): installing it
-    /// again updates it.
-    /// </summary>
-    bool NeedsUpdate { get; }
+    /// <summary>This app carries a newer plug-in than the installed one, which may still work: installing it again updates it.</summary>
+    bool HasUpdate { get; }
+
+    /// <summary>Installed, but this app can't work with it until it is updated.</summary>
+    bool RequiresUpdate { get; }
 }
 
 /// <summary>
-/// What became of an unlock request. All but <see cref="Sent"/> and <see cref="PasswordRejected"/> say why the plug-in
-/// didn't take it.
+/// What became of an unlock request. All but <see cref="Sent"/>, <see cref="PasswordRejected"/> and
+/// <see cref="NoPassword"/> say why the plug-in didn't take it.
 /// </summary>
 public enum UnlockRequestResult
 {
@@ -80,7 +80,7 @@ public enum UnlockRequestResult
     Failed = 0,
     /// <summary>No plug-in is listening: this session's lock screen hasn't loaded it.</summary>
     NotListening,
-    /// <summary>Someone other than Windows owns the pipe, so the password was not sent.</summary>
+    /// <summary>Someone other than Windows owns the pipe, so it was not asked.</summary>
     NotTrusted,
     /// <summary>Windows denied access to the pipe.</summary>
     AccessDenied,
@@ -90,8 +90,8 @@ public enum UnlockRequestResult
     NotLocked,
     /// <summary>The plug-in refuses this user: the locked session is someone else's.</summary>
     Refused,
-    /// <summary>The stored password is empty or too long to send.</summary>
-    UnusablePassword,
+    /// <summary>The plug-in has no password for this user, or can't read it.</summary>
+    NoPassword,
     /// <summary>The plug-in took it and asked the lock screen to sign in.</summary>
     Sent,
     /// <summary>The plug-in refuses: a sign-in with the stored password already failed during this lock.</summary>

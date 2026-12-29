@@ -69,7 +69,7 @@ Saved as JSON in `%APPDATA%\BLEUnlockWin\settings.json`. Durations are in millis
 | — | `AutoCheckUpdates`, `LastUpdateCheck`, `PendingUpdate` | true, null, null | Update checks (off while the repository is private) |
 | — | `FollowedDevices` | `List<FollowedDevice>` | Name, company ID and model of devices followed by name |
 
-`Settings.Validate()` throws `ArgumentOutOfRangeException` for out-of-range values; `Settings.Clone()` makes an independent copy. The unlock password is not in the settings: `IPasswordStore` keeps it in its own DPAPI-encrypted file (macOS: the keychain).
+`Settings.Validate()` throws `ArgumentOutOfRangeException` for out-of-range values; `Settings.Clone()` makes an independent copy. The unlock password is not in the settings: `IPasswordStore` keeps it (on Windows with the sign-in plug-in, on macOS in the keychain). It has `HasPassword`, `Save` and `Clear`, and no way to read the password: only what signs in, behind `IUnlockRequester.RequestUnlock()`, gets at it.
 
 ---
 
@@ -278,7 +278,7 @@ What differs between systems is given by the front end:
 
 - `EventScript(ProximityMonitor, IDeviceDirectory, IProcessLauncher, EventScriptCommand, ILog)`: `EventScriptCommand(ScriptPath, Program, Arguments)` says which file is the script and how to run it; the event's own arguments follow. On Windows it is `WindowsEventScript.CommandFor(path)` (Windows PowerShell). A device whose address is hidden is given by its ID.
 - `UpdateChecker` takes `downloadTypes`, the files this system can install, the best first; the Windows app gives `.exe`, `.msi`, `.zip`.
-- `WindowsAppFiles` holds the paths of the settings, password, event script and logs: `Default`, or `Beside(settingsFile)` for tests, so that they never touch the user's own files.
+- `WindowsAppFiles` holds the paths of the settings, passwords, event script and logs: `Default`, or `Beside(settingsFile)` for tests, so that they never touch the user's own files.
 
 ### IStrings (localization)
 
@@ -331,12 +331,12 @@ Constructor: `DeviceViewModel(IBleService bleService, IStrings strings, ISetting
 
 ### AutomationViewModel
 
-What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Last lock" line), `LastActionText` and `LastActionIsLock` (the latest action, such as "Would unlock the PC", shown below "Last lock" unless it is the lock itself), and `Refresh()`. It is the first of the reactions (`IAutomationReaction`), so the status line is current before a notification appears.
+What the automation did, for the tray menu: `IsDryRun`, `LastLockText` and `LastUnlockText` (the "Last lock" and "Last unlock" lines under Setup; an unlock counts once Windows reports it, not when it is asked for), `LastActionText` and `LastActionHasItsOwnLine` (the latest action, such as "Returned: …", shown below them unless one of them describes it), and `Refresh()`. It is the first of the reactions (`IAutomationReaction`), so the status line is current before a notification appears.
 
 ### AboutViewModel and SetPasswordViewModel
 
 - `AboutViewModel(IStrings, IUrlOpener, ILogFolder, string version)`: the About window's text and `IRelayCommand`s that open the homepage, release notes, the logs' folder, and the original and forked macOS projects.
-- `SetPasswordViewModel(IPasswordStore, IStrings)`: `Save(password)` stores the Windows password for unlocking (returns false and sets `Error` if it can't); `ShouldAskAtLaunch(...)` decides whether to ask at startup.
+- `SetPasswordViewModel(IPasswordStore, IStrings)`: `Save(password)` stores the Windows password for unlocking, and `Remove()` deletes the stored one, offered while there is one (`CanRemove`). Both return false and set `Error` if they can't. On Windows the elevated copy of the app uses it, since both take an administrator.
 
 ---
 
@@ -349,13 +349,13 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 | Device name and model | GATT 0x2A00, Device Information 0x180A | the same, through `BluetoothLEDevice` / `GattDeviceService` | ✅ for devices followed by name |
 | Rotating addresses | CoreBluetooth resolves paired devices | Windows resolves phones with an LE pairing; following by name otherwise | 🟡 (PLAN §4 Risk 4) |
 | Lock | `SACLockScreenImmediate` or screensaver | `LockWorkStation()` | ✅ |
-| Unlock | types the password into the lock screen | the sign-in plug-in (credential provider) over a named pipe | 🟡 built, VM test pending |
+| Unlock | types the password into the lock screen | the sign-in plug-in (credential provider) over a named pipe | ✅ with local and Microsoft accounts |
 | Display off and on | `IODisplayWrangler` `IORequestIdle`, `IOPMAssertionDeclareUserActivity` | `SC_MONITORPOWER`, a one-pixel simulated mouse move | ✅ |
 | Sleep, wake and session lock | `NSWorkspace` and distributed notifications | `SystemEvents.PowerModeChanged`, `SystemEvents.SessionSwitch` | ✅ |
 | Notifications | `UNUserNotificationCenter` | Windows toasts (`WindowsToastNotifier`), tray balloon fallback | ✅ |
 | Pause media | AppleScript to known media apps | `GlobalSystemMediaTransportControlsSessionManager` (SMTC) | ✅ |
 | Launch at login | `SMAppService` | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` | ✅ |
-| Secrets | keychain | DPAPI (`DpapiSecretProtector`) | ✅ |
+| Secrets | keychain | files only SYSTEM and administrators can open, encrypted with DPAPI for the PC (`PasswordVault`) | ✅ |
 
 ---
 
@@ -379,4 +379,4 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 ---
 
 **Last updated:** 2026-12-13
-**Status:** Phases 1–9 done; Phase 10 (device identification) in progress; Phases 11 (unlocking, VM test next) and 12 (release) built, not finished
+**Status:** Phases 1–9 done; Phase 10 (device identification) in progress; Phases 11 (unlocking, works on a real lock screen) and 12 (release) built, not finished

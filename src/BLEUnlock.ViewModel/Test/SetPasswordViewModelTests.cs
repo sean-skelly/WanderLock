@@ -1,8 +1,7 @@
 namespace BLEUnlock.ViewModel.Test;
 
 /// <summary>
-/// Set Password… (macOS <c>askPassword</c>, U2): asks for the Windows password, stores it encrypted, and is
-/// asked for at launch when unlocking needs it and none is stored.
+/// Set Password… (macOS <c>askPassword</c>, U2): asks for the Windows password and stores it.
 /// </summary>
 public class SetPasswordViewModelTests
 {
@@ -20,6 +19,7 @@ public class SetPasswordViewModelTests
         Assert.Contains("not your PIN", dialog.Info);
         Assert.Equal("OK", dialog.OkText);
         Assert.Equal("Cancel", dialog.CancelText);
+        Assert.Equal("Remove Password", dialog.RemoveText);
     }
 
     [Fact]
@@ -56,17 +56,35 @@ public class SetPasswordViewModelTests
     }
 
     [Theory]
-    // unlock enabled, plug-in installed, password stored -> ask
-    [InlineData(true, true, false, true)]
-    [InlineData(true, true, true, false)]  // already stored
-    [InlineData(false, true, false, false)] // unlocking disabled
-    [InlineData(true, false, false, false)] // no sign-in plug-in yet: nothing could use it
-    public void ShouldAskAtLaunch_AsOnTheMac(bool unlockEnabled, bool unlockAvailable, bool hasPassword, bool expected)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Remove_IsOffered_WhileAPasswordIsStored(bool hasPassword)
     {
-        var settings = new Settings { UnlockWhenBack = unlockEnabled };
         _store.SetupGet(s => s.HasPassword).Returns(hasPassword);
 
-        Assert.Equal(expected, SetPasswordViewModel.ShouldAskAtLaunch(settings, _store.Object, unlockAvailable));
+        Assert.Equal(hasPassword, Create().CanRemove);
+    }
+
+    [Fact]
+    public void Remove_ForgetsThePassword()
+    {
+        var dialog = Create();
+
+        Assert.True(dialog.Remove());
+
+        _store.Verify(s => s.Clear(), Times.Once);
+        Assert.Equal("", dialog.Error);
+    }
+
+    [Fact]
+    public void Remove_ReportsAStorageFailure()
+    {
+        _store.Setup(s => s.Clear()).Throws(new UnauthorizedAccessException("denied"));
+        var dialog = Create();
+
+        Assert.False(dialog.Remove());
+
+        Assert.Equal("The password could not be removed: denied", dialog.Error);
     }
 
     [Fact]

@@ -6,9 +6,9 @@ using BLEUnlock.Windows.CredentialProvider.Protocol;
 namespace BLEUnlock.Windows.Test;
 
 /// <summary>
-/// The app's end of the unlock pipe, against the plug-in's real server in this process. The password is
-/// only sent to a pipe owned by the expected owner (SYSTEM in the app), so a pipe squatted by another
-/// process never receives it.
+/// The app's end of the unlock pipe, against the plug-in's real server in this process. It
+/// asks only a pipe with the expected owner (SYSTEM in the app), so another program that takes the name
+/// can't pretend to be the plug-in.
 /// </summary>
 public sealed class PipeUnlockRequesterTests : IDisposable
 {
@@ -18,16 +18,15 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     private static readonly SecurityIdentifier LocalSystem = new(WellKnownSidType.LocalSystemSid, null);
 
     private readonly string _pipeName = "BLEUnlockWin.Tests." + Guid.NewGuid().ToString("N");
-    private readonly List<string> _received = [];
+    private int _received;
     private UnlockReply _reply = UnlockReply.Accepted;
     private UnlockPipeServer? _server;
 
     private void StartServer()
     {
-        _server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, password =>
+        _server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, () =>
         {
-            lock (_received)
-                _received.Add(new string(password));
+            Interlocked.Increment(ref _received);
             return _reply;
         });
         _server.Start();
@@ -45,35 +44,36 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         new(expectedOwner, _pipeName, timeout ?? Patient);
 
     [Fact]
-    public void SendsThePassword_ToAPipeWithTheExpectedOwner()
+    public void Asks_APipeWithTheExpectedOwner()
     {
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.Sent, Requester(DefaultOwner).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.Sent, Requester(DefaultOwner).RequestUnlock());
 
-        Assert.Equal(["secret"], _received);
+        Assert.Equal(1, _received);
     }
 
     [Fact]
-    public void NeverSends_ToAPipeOwnedBySomeoneElse()
+    public void NeverAsks_APipeOwnedBySomeoneElse()
     {
         StartServer(); // owned by this user, not SYSTEM
 
-        Assert.Equal(UnlockRequestResult.NotTrusted, Requester(LocalSystem).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.NotTrusted, Requester(LocalSystem).RequestUnlock());
 
-        Assert.Empty(_received);
+        Assert.Equal(0, _received);
     }
 
     [Theory]
     [InlineData((byte)UnlockReply.NotLocked, UnlockRequestResult.NotLocked)]
     [InlineData((byte)UnlockReply.Refused, UnlockRequestResult.Refused)]
+    [InlineData((byte)UnlockReply.NoPassword, UnlockRequestResult.NoPassword)]
     [InlineData((byte)UnlockReply.BadRequest, UnlockRequestResult.Failed)]
     public void ARefusal_IsReportedWithItsReason(byte reply, UnlockRequestResult expected)
     {
         _reply = (UnlockReply)reply;
         StartServer();
 
-        Assert.Equal(expected, Requester(DefaultOwner).RequestUnlock("secret"));
+        Assert.Equal(expected, Requester(DefaultOwner).RequestUnlock());
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         _reply = UnlockReply.PasswordRejected;
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.PasswordRejected, Requester(DefaultOwner).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.PasswordRejected, Requester(DefaultOwner).RequestUnlock());
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         var started = DateTime.UtcNow;
 
-        Assert.Equal(UnlockRequestResult.NotListening, Requester(DefaultOwner, timeout: Short).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.NotListening, Requester(DefaultOwner, timeout: Short).RequestUnlock());
 
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
     }
@@ -105,12 +105,12 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         _ = Task.Run(async () =>
         {
             await silent.WaitForConnectionAsync(cancel);
-            var request = new byte[UnlockProtocol.MaxMessageLength + 1];
+            var request = new byte[UnlockProtocol.MessageLength + 1];
             _ = await silent.ReadAsync(request, cancel); // takes the request, never answers
         }, cancel);
 
         var result = Deadline.Run(TimeSpan.FromSeconds(10), "a request to a pipe that never replies",
-            () => Requester(DefaultOwner, timeout: Short).RequestUnlock("secret"));
+            () => Requester(DefaultOwner, timeout: Short).RequestUnlock());
 
         Assert.Equal(UnlockRequestResult.NoAnswer, result);
     }
@@ -122,15 +122,5 @@ public sealed class PipeUnlockRequesterTests : IDisposable
 
         Assert.Equal(LocalSystem, requester.ExpectedOwner);
         Assert.Equal(UnlockProtocol.PipeName(System.Diagnostics.Process.GetCurrentProcess().SessionId), requester.PipeName);
-    }
-
-    [Fact]
-    public void EmptyOrOverlongPasswords_AreNotSent()
-    {
-        StartServer();
-
-        Assert.Equal(UnlockRequestResult.UnusablePassword, Requester(DefaultOwner).RequestUnlock(""));
-        Assert.Equal(UnlockRequestResult.UnusablePassword, Requester(DefaultOwner).RequestUnlock(new string('x', UnlockProtocol.MaxPasswordLength + 1)));
-        Assert.Empty(_received);
     }
 }

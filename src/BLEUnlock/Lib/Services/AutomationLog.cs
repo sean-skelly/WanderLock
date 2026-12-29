@@ -54,12 +54,11 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         var reason = why switch
         {
             UnlockRequestResult.NotListening => "the sign-in plug-in isn't listening",
-            UnlockRequestResult.NotTrusted => "the pipe doesn't belong to Windows, so the password was not sent",
+            UnlockRequestResult.NotTrusted => "the pipe doesn't belong to Windows, so nothing was sent",
             UnlockRequestResult.AccessDenied => "Windows denied access to the sign-in plug-in",
             UnlockRequestResult.NoAnswer => "the sign-in plug-in didn't answer in time",
             UnlockRequestResult.NotLocked => "the sign-in plug-in says that the PC isn't locked",
             UnlockRequestResult.Refused => "the sign-in plug-in refused this user",
-            UnlockRequestResult.UnusablePassword => "the stored password is empty or too long",
             _ => "the connection to the sign-in plug-in failed",
         };
         _log.Info($"Can't unlock: {reason}");
@@ -71,6 +70,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         {
             UnlockObstacle.TurnedOff => "unlocking is turned off",
             UnlockObstacle.NotInstalled => "unlock support isn't installed",
+            UnlockObstacle.NeedsUpdate => "the installed unlock support doesn't work with this version of the app (Update Unlock Support…)",
             UnlockObstacle.DisplayOff => "the display is off, and the app may not wake it",
             UnlockObstacle.NotLockedByTheApp => _settings().OtherLockUnlock switch
             {

@@ -1,7 +1,7 @@
 namespace BLEUnlock.Windows.CredentialProvider;
 
 /// <summary>
-/// The password of an accepted unlock request, from the app's request until LogonUI signs in with it. One at a time,
+/// The password for an accepted unlock request, from the app's request until LogonUI signs in with it. One at a time,
 /// taken once, and wiped as soon as nobody needs it: when it is replaced, withdrawn, or not taken within
 /// <see cref="Lifetime"/>.
 /// </summary>

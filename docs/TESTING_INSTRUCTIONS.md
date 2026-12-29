@@ -41,11 +41,11 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 811 |
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 844 |
 | `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 202 |
 | `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 101 |
 | `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 98 |
-| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 91 |
+| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 92 |
 
 All at once, through the solution:
 
@@ -62,9 +62,9 @@ dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
 **Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 1303
+  total: 1404
   failed: 0
-  succeeded: 1302
+  succeeded: 1403
   skipped: 1
 ```
 
@@ -203,9 +203,9 @@ The other test projects:
 | Project | Covers |
 |---------|--------|
 | `BLEUnlock.ViewModel.Test` | Tray menu (content, actions, live updates, device descriptions), monitoring and following by name, the last-lock and latest-action texts, About, Set Password |
-| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), DPAPI, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads, the app's file paths, the event script's command |
-| `BLEUnlock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the install switches |
-| `BLEUnlock.Windows.CredentialProvider.Test` | The sign-in plug-in: the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
+| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), the stored password as the app sees it, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads, the app's file paths, the event script's command |
+| `BLEUnlock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the elevated copy's switches (installing, the password) |
+| `BLEUnlock.Windows.CredentialProvider.Test` | The sign-in plug-in: the stored passwords (`PasswordVault`: who can open the files, encryption; run without administrator rights, or the test for ordinary programs is skipped), the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
 
 ### Test Isolation
 

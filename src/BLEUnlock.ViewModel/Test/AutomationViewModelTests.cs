@@ -53,18 +53,24 @@ public class AutomationViewModelTests
     }
 
     [Fact]
-    public void TheLock_IsTheLastAction_UntilSomethingElseHappens()
+    public void TheLockAndTheUnlock_HaveLinesOfTheirOwn_OtherActionsDont()
     {
         var (vm, _) = Create(new DryRunWorkstation());
         var tag = SimulatedTag;
         _monitor.SetMonitoredDevices([tag]);
-        Assert.False(vm.LastActionIsLock);
+        Assert.False(vm.LastActionHasItsOwnLine);
 
         Samples(tag, -81, 6);
-        Assert.True(vm.LastActionIsLock);
+        Assert.True(vm.LastActionHasItsOwnLine);
 
-        vm.UnlockRequested(new UnlockRequest(tag, -55, true));
-        Assert.False(vm.LastActionIsLock);
+        vm.UserReturned(new PresenceUpdate(true, false, tag, -55), wokeDisplay: true);
+        Assert.False(vm.LastActionHasItsOwnLine);
+
+        vm.UnlockRequested(new UnlockRequest(tag, -55, IsSimulated: false));
+        Assert.False(vm.LastActionHasItsOwnLine); // asked, not unlocked yet
+
+        vm.Unlocked(new UnlockRequest(tag, -55, IsSimulated: false));
+        Assert.True(vm.LastActionHasItsOwnLine);
     }
 
     [Fact]
@@ -153,6 +159,7 @@ public class AutomationViewModelTests
 
         Assert.Equal("", vm.LastActionText);
         Assert.Equal("", vm.LastLockText);
+        Assert.Equal("", vm.LastUnlockText);
     }
 
     // ----- Last lock: why the PC was last locked, kept after the user returns -----
@@ -172,6 +179,20 @@ public class AutomationViewModelTests
         Samples(id, -55, 5);
         Assert.Equal("Returned: unknown device", vm.LastActionText);
         Assert.Equal(expected, vm.LastLockText);
+    }
+
+    [Fact]
+    public void ALostDevice_HasNoSignalToShow()
+    {
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
+        _monitor.SetMonitoredDevices([SimulatedTag]);
+        Samples(SimulatedTag, -35, 6); // the last signal before it went silent
+
+        _now += TimeSpan.FromSeconds(61);
+        _monitor.Tick();
+
+        Assert.Equal($"Last lock: {_wallClock:t}, lost (Simulated Tag)", vm.LastLockText);
+        Assert.Equal("Locked the PC (lost: Simulated Tag)", vm.LastActionText);
     }
 
     [Fact]
@@ -201,6 +222,45 @@ public class AutomationViewModelTests
         Assert.Equal($"Last lock: {lockedAt:g}, lost (unknown device)", vm.LastLockText);
     }
 
+
+    // ----- Last unlock: when, and for which device -----
+
+    [Fact]
+    public void LastUnlockText_IsSetOnceThePcIsUnlocked_NotWhenAsked()
+    {
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var request = new UnlockRequest(SimulatedTag, -55, IsSimulated: false);
+
+        vm.UnlockRequested(request);
+        Assert.Equal("", vm.LastUnlockText);
+
+        vm.Unlocked(request);
+        Assert.Equal($"Last unlock: {_wallClock:t} (Simulated Tag, -55 dBm)", vm.LastUnlockText);
+    }
+
+    [Fact]
+    public void LastUnlockText_InADryRun_IsWhenItWouldHave()
+    {
+        var (vm, _) = Create(new DryRunWorkstation());
+
+        vm.UnlockRequested(new UnlockRequest(SimulatedTag, null, IsSimulated: true));
+
+        Assert.Equal($"Last unlock (dry run): {_wallClock:t} (Simulated Tag)", vm.LastUnlockText);
+        Assert.True(vm.LastActionHasItsOwnLine);
+    }
+
+    [Fact]
+    public void LastUnlockText_FromAnEarlierDay_IncludesTheDate()
+    {
+        var (vm, _) = Create(Mock.Of<IWorkstation>());
+        var unlockedAt = _wallClock;
+        vm.Unlocked(new UnlockRequest(SimulatedTag, -55, IsSimulated: false));
+
+        _wallClock = _wallClock.AddDays(1);
+        vm.Refresh();
+
+        Assert.Equal($"Last unlock: {unlockedAt:g} (Simulated Tag, -55 dBm)", vm.LastUnlockText);
+    }
 
     [Fact]
     public void Constructor_RejectsNullArguments()

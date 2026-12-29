@@ -49,18 +49,6 @@ internal sealed class RecordingWorkstation : IWorkstation
     public void WakeDisplay() => Actions.Add("wake");
 }
 
-/// <summary>Reversible but not the identity, so a test can see that only protected bytes are stored.</summary>
-internal sealed class XorProtector : ISecretProtector
-{
-    public bool Fail { get; set; }
-
-    public byte[] Protect(byte[] data) => [.. data.Select(b => (byte)(b ^ 0xA5))];
-
-    public byte[] Unprotect(byte[] data) => Fail
-        ? throw new System.Security.Cryptography.CryptographicException("cannot decrypt")
-        : [.. data.Select(b => (byte)(b ^ 0xA5))];
-}
-
 /// <summary>An automation engine for tests that need one but don't look at it: no devices, dry run.</summary>
 internal static class TestEngine
 {

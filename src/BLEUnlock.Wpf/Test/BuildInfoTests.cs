@@ -19,14 +19,19 @@ public class BuildInfoTests
     }
 
     [Fact]
-    public void TheBundledPlugIn_IsPublishedWithTheAppsVersion()
+    public void TheBundledPlugIn_KeepsItsOwnVersion()
     {
-        // The plug-in is published by a separate dotnet publish inside the app's build (BundleUnlockSupport), which
-        // doesn't see the app's -p:Version unless it is passed on: the installed DLL should say which release it came from.
+        // Its version says which apps it works with (PlugInVersion), so the app's must not replace it: neither in the
+        // separate dotnet publish inside the app's build (BundleUnlockSupport), nor as a referenced project.
         var project = File.ReadAllText(Path.Combine(TestPaths.AppSource, "BLEUnlock.Wpf.csproj"));
         var publish = project[project.IndexOf("<Exec Command=\"dotnet publish", StringComparison.Ordinal)..];
         publish = publish[..publish.IndexOf("/>", StringComparison.Ordinal)];
 
-        Assert.Contains("-p:Version=$(Version)", publish);
+        Assert.DoesNotContain("-p:Version", publish);
+
+        var plugIn = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, "src", "BLEUnlock.Windows.CredentialProvider", "Lib",
+            "BLEUnlock.Windows.CredentialProvider.csproj"));
+        Assert.Contains("TreatAsLocalProperty=\"Version\"", plugIn);
+        Assert.Contains($"<Version>{PlugInVersion.Carried}</Version>", plugIn);
     }
 }

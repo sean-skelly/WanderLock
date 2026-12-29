@@ -230,6 +230,33 @@ public sealed class FileLogTests : IDisposable
     }
 
     [Fact]
+    public void TheNewestMessages_AreThoseOfTheNewestFile_WithoutTheirTimes()
+    {
+        Put("BLEUnlockWin-2026-12-27.log");
+        var log = Create();
+        log.Info($"one");
+        log.Write(LogDetail.Normal, "two\nmore");
+
+        Assert.Equal(["one", "two", "    more"], Create().NewestMessages());
+    }
+
+    [Fact]
+    public void WithoutALog_ThereAreNoNewestMessages()
+    {
+        Assert.Empty(Create().NewestMessages());
+        Assert.False(Directory.Exists(Folder));
+    }
+
+    [Fact]
+    public void ALogThatCannotBeRead_HasNoNewestMessages()
+    {
+        Create().Info($"one");
+        using var open = new FileStream(Path.Combine(Folder, Files()[0]), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.Empty(Create().NewestMessages());
+    }
+
+    [Fact]
     public void Constructor_RequiresItsParts()
     {
         Assert.Throws<ArgumentNullException>(() => new FileLog(null!, () => _now, () => _chosen, () => []));

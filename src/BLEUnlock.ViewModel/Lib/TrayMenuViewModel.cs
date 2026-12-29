@@ -26,11 +26,11 @@ public sealed class TrayMenuViewModel
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         Status = new TrayStatus(ble, monitor, strings);
         _settings = new SettingsEditor(settings);
-        _deviceMenu = new DeviceMenu(ble, devices, identifier, _settings, strings, host);
+        _deviceMenu = new DeviceMenu(ble, monitor, devices, identifier, _settings, strings, host);
         _signalMenu = new SignalMenu(ble, _settings, strings);
         _whenAwayMenu = new WhenAwayMenu(_settings, strings);
         _whenBackMenu = new WhenBackMenu(_settings, strings, unlockSupport, passwords);
-        _setupMenu = new SetupMenu(_settings, strings, launchAtLogin, unlockSupport, updates, host);
+        _setupMenu = new SetupMenu(_settings, automation, strings, launchAtLogin, unlockSupport, passwords, updates, host);
     }
 
     /// <summary>The first menu line, and the icon's state and tooltip.</summary>
@@ -66,11 +66,6 @@ public sealed class TrayMenuViewModel
         yield return TrayMenuItem.Label(Status.Line, key: "status");
         if (_automation.IsDryRun)
             yield return TrayMenuItem.Label(_strings[Text.DryRunLabel]);
-        // Why it last locked, kept after the return; then what happened since ("Would unlock the PC" in a dry run).
-        if (!string.IsNullOrEmpty(_automation.LastLockText))
-            yield return TrayMenuItem.Label(_automation.LastLockText, key: "last-lock");
-        if (!string.IsNullOrEmpty(_automation.LastActionText) && !_automation.LastActionIsLock)
-            yield return TrayMenuItem.Label(_automation.LastActionText, key: "last-action");
         if (_settings.Error.Length > 0)
             yield return TrayMenuItem.Label(_strings.Format(Text.SaveFailed, _settings.Error), key: "save-error");
     }

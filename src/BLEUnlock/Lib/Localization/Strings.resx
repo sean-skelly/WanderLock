@@ -172,6 +172,10 @@
     <value>Last lock</value>
     <comment>Tray menu: label before the time.</comment>
   </data>
+  <data name="last_unlock" xml:space="preserve">
+    <value>Last unlock</value>
+    <comment>Tray menu: label before the time.</comment>
+  </data>
   <data name="license" xml:space="preserve">
     <value>License</value>
     <comment>About window: heading above the licence text (the text itself stays in English).</comment>
@@ -305,7 +309,7 @@
     <comment>Set Password dialog: shown when OK is pressed with an empty box.</comment>
   </data>
   <data name="password_info" xml:space="preserve">
-    <value>Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.</value>
+    <value>Use your Windows account password, not your PIN. Only Windows and administrators of this PC can read it once it is stored.</value>
     <comment>Set Password dialog: below the question.</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
@@ -315,6 +319,14 @@
   <data name="password_rejected" xml:space="preserve">
     <value>The stored password didn't work. If your Windows password changed, use Set Password…</value>
     <comment>Notification when signing in with the stored password failed; the app stops trying until the next lock.</comment>
+  </data>
+  <data name="password_remove_failed" xml:space="preserve">
+    <value>The password could not be removed: {0}</value>
+    <comment>Message after Remove Password (Set Password dialog). {0} is the error message from Windows.</comment>
+  </data>
+  <data name="password_removed" xml:space="preserve">
+    <value>The stored password was removed.</value>
+    <comment>Message after Remove Password (Set Password dialog).</comment>
   </data>
   <data name="password_save_failed" xml:space="preserve">
     <value>The password could not be saved: {0}</value>
@@ -363,6 +375,10 @@
   <data name="release_notes" xml:space="preserve">
     <value>Release Notes</value>
     <comment>About window button: opens the list of releases.</comment>
+  </data>
+  <data name="remove_password" xml:space="preserve">
+    <value>Remove Password</value>
+    <comment>Button in the Set Password dialog: removes the stored Windows password.</comment>
   </data>
   <data name="remove_unlock_support" xml:space="preserve">
     <value>Remove Unlock Support…</value>
@@ -528,6 +544,10 @@
     <value>Away After: {0}</value>
     <comment>Tray submenu: how long the signal must stay weak before the device counts as away. {0}: a time such as "15 seconds".</comment>
   </data>
+  <data name="no_signal_for" xml:space="preserve">
+    <value>No signal for {0} s</value>
+    <comment>Tray status line after the device: a monitored device hasn't been heard for {0} seconds, but doesn't count as away yet.</comment>
+  </data>
   <data name="no_signal_timeout" xml:space="preserve">
     <value>No-Signal Timeout: {0}</value>
     <comment>Tray submenu: how long without any signal before the device counts as lost. {0}: a time such as "1 minute", or "Do Not Lock".</comment>
@@ -559,6 +579,10 @@
   <data name="unlock_pc_needs_setup" xml:space="preserve">
     <value>Unlock the PC (needs setup)</value>
     <comment>As "Unlock the PC", until unlock support is installed and a password is set (both in the Setup submenu).</comment>
+  </data>
+  <data name="unlock_pc_needs_update" xml:space="preserve">
+    <value>Unlock the PC (needs update)</value>
+    <comment>As "Unlock the PC", while the installed unlock support is too old for this version of the app (Update Unlock Support… in the Setup submenu).</comment>
   </data>
   <data name="other_lock_unlock" xml:space="preserve">
     <value>If Locked Another Way</value>

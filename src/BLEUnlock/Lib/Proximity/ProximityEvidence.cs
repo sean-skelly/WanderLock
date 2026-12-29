@@ -121,10 +121,16 @@ public sealed class ProximityEvidence(TimeSpan? startedAt = null)
     {
         if (IsWeak(now, awayDelay))
             return AwayReason.Away;
-        if ((LastSampleAt ?? _startedAt) is { } last && now - last >= signalTimeout)
+        if (SilentFor(now) >= signalTimeout)
             return AwayReason.Lost;
         return AwayReason.None;
     }
+
+    /// <summary>
+    /// How long ago the last valid sample was, or monitoring started if there was none; null after a suspension until
+    /// the first sample, as that silence says nothing.
+    /// </summary>
+    public TimeSpan? SilentFor(TimeSpan now) => now - (LastSampleAt ?? _startedAt);
 
     /// <summary>
     /// Discard the RSSI evidence after a signal timeout, but keep the last valid time

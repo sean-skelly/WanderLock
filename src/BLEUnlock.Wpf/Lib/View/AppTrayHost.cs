@@ -6,11 +6,11 @@ using System.Windows;
 namespace BLEUnlock.Wpf.View;
 
 /// <summary>
-/// The app-shell actions behind the tray menu: the About and Set Password… windows, the update
-/// alerts, installing the sign-in plug-in, Quit. What the update dialog offers is <see cref="UpdatePrompt"/>, and
+/// The app-shell actions behind the tray menu: the About window, the update alerts, starting the elevated copy that sets up
+/// unlocking, Quit. What the update dialog offers is <see cref="UpdatePrompt"/>, and
 /// the elevated copy's command line is <see cref="UnlockSupportCommand.ElevatedArguments"/>.
 /// </summary>
-/// <param name="log">Told how installing or removing the sign-in plug-in went.</param>
+/// <param name="log">Told how each run of the elevated copy went.</param>
 public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrlOpener urls, ILogFolder logs,
     IUnlockSupport unlockSupport, ILog log) : ITrayHost
 {
@@ -21,7 +21,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
     private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private AboutWindow? _about;
-    private bool _settingPassword;
+    private bool _elevatedCopyRuns;
     private const int ERROR_CANCELLED = 1223; // the UAC prompt was declined
 
     /// <summary>The About window; one at a time, brought to the front if already open (as the macOS AboutBox).</summary>
@@ -40,18 +40,32 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
     public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
 
     [ExcludeFromCodeCoverage(Justification = "Starts the elevated installer, with a UAC prompt")]
-    public void InstallUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.InstallSwitch, "Installing unlock support");
+    public void InstallUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.InstallSwitch, "Installing unlock support", InstalledNow);
 
     [ExcludeFromCodeCoverage(Justification = "Starts the elevated uninstaller, with a UAC prompt")]
-    public void RemoveUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.UninstallSwitch, "Removing unlock support");
+    public void RemoveUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.UninstallSwitch, "Removing unlock support", InstalledNow);
+
+    [ExcludeFromCodeCoverage(Justification = "Starts the elevated copy that shows the password dialog, with a UAC prompt")]
+    public void ShowSetPassword() => _ = RunElevatedAsync(UnlockSupportCommand.SetPasswordSwitch, "Setting or removing the password", StoredNow);
+
+    [ExcludeFromCodeCoverage(Justification = "A log text, used only with the elevated copy")]
+    private string InstalledNow() => $"it is {(_unlockSupport.IsInstalled ? "installed" : "not installed")} now, and {StoredNow()}";
+
+    [ExcludeFromCodeCoverage(Justification = "A log text, used only with the elevated copy")]
+    private string StoredNow() => _passwords.HasPassword ? "a password is stored" : "no password is stored";
 
     /// <summary>
-    /// Start this app again as administrator (one UAC prompt) with an install switch; that copy does the work,
-    /// reports it and exits. Its exit code goes to the log (<see cref="UnlockSupportExit"/>).
+    /// Start this app again as administrator (one UAC prompt) with one of the switches of
+    /// <see cref="UnlockSupportCommand"/>; that copy does the work, reports it and exits. Its exit code goes to the log
+    /// (<see cref="UnlockSupportExit"/>). One at a time: another waits for the user already.
     /// </summary>
+    /// <param name="stateNow">What the log says about the result.</param>
     [ExcludeFromCodeCoverage(Justification = "Starts a process as administrator; its command line, ElevatedArguments, is tested")]
-    private async Task RunElevatedAsync(string command, string what)
+    private async Task RunElevatedAsync(string command, string what, Func<string> stateNow)
     {
+        if (_elevatedCopyRuns)
+            return;
+        _elevatedCopyRuns = true;
         _log.Info($"{what}: started");
         var processPath = Environment.ProcessPath ?? "";
         var start = new ProcessStartInfo(processPath)
@@ -69,7 +83,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
                 return;
             }
             await process.WaitForExitAsync();
-            _log.Info($"{what}: {UnlockSupportCommand.Describe(process.ExitCode)}; it is {(_unlockSupport.IsInstalled ? "installed" : "not installed")} now");
+            _log.Info($"{what}: {UnlockSupportCommand.Describe(process.ExitCode)}; {stateNow()}");
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
         {
@@ -79,23 +93,9 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
         {
             _log.Problem($"{what} failed", ex);
         }
-    }
-
-    /// <summary>Set Password…: a modal dialog, as the macOS alert; one at a time.</summary>
-    [ExcludeFromCodeCoverage(Justification = "Opens a modal WPF window")]
-    public void ShowSetPassword()
-    {
-        if (_settingPassword)
-            return;
-        _settingPassword = true;
-        try
-        {
-            var dialog = new SetPasswordWindow(new SetPasswordViewModel(_passwords, _strings));
-            dialog.ShowDialog();
-        }
         finally
         {
-            _settingPassword = false;
+            _elevatedCopyRuns = false;
         }
     }
 

@@ -46,7 +46,7 @@ public sealed class AboutViewModel
     public string LicenseHeading => _strings[Text.License];
     public string CloseText => _strings[Text.Ok];
 
-    /// <summary>The repository's LICENSE: the macOS authors' MIT notice, kept with every copy.</summary>
+    /// <summary>The repository's LICENSE: the MIT notice of the macOS authors and of this port, kept with every copy.</summary>
     public string LicenseText => AppInfo.License;
 
     public IRelayCommand OpenHomepageCommand { get; }

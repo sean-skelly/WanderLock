@@ -62,6 +62,27 @@ public sealed partial class FileLog(string folder, Func<DateTime> clock, Func<Lo
         }
     }
 
+    /// <summary>
+    /// The messages in the newest file, without their times; empty if there is none or it can't be read. Asked before the
+    /// first line is written, it is how the last run ended.
+    /// </summary>
+    public IReadOnlyList<string> NewestMessages()
+    {
+        lock (_lock)
+        {
+            try
+            {
+                return Files() is [.., var newest]
+                    ? [.. File.ReadAllLines(newest.Path).Select(line => TimeOfLine().Replace(line, ""))]
+                    : [];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return [];
+            }
+        }
+    }
+
     private IReadOnlyList<string> Introduction()
     {
         try
@@ -131,6 +152,9 @@ public sealed partial class FileLog(string folder, Func<DateTime> clock, Func<Lo
             }
         }
     }
+
+    [GeneratedRegex(@"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} ", RegexOptions.CultureInvariant)]
+    private static partial Regex TimeOfLine();
 
     /// <summary>Only the log's own files, so that nothing else in the folder is ever deleted.</summary>
     [GeneratedRegex(@"^BLEUnlockWin-(?<day>\d{4}-\d{2}-\d{2})(_\d{6})?\.log$", RegexOptions.CultureInvariant)]

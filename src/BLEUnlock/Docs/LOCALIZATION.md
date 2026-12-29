@@ -19,26 +19,28 @@ How the app's text is organised, and how to add or update a language.
 - **Code:** classes that show text take `IStrings` in their constructor; `AppServices` passes them `ResourceStrings`, for the Windows display language. Nothing reads it statically; windows get their text through their view models.
 - **Numbers** in the text are formatted for the language (Swedish writes `−52`, with a real minus sign).
 
-### Status (2026-12-28)
+### Status (2026-12-29)
 
-Every language has all 150 strings. Two kinds of translation:
+Every language has all 156 strings. Two kinds of translation:
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
-- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13, from 2026-12-22 to 2026-12-24 and on 2026-12-28, and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
+- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13, from 2026-12-22 to 2026-12-24, and on 2026-12-28 and 2026-12-29, and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
 | Language | Done | Draft | Of |
 |----------|-----:|------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 39 | 111 | 150 |
-| Japanese (`ja`) | 32 | 118 | 150 |
-| Danish (`da`) | 23 | 127 | 150 |
-| Swedish (`sv`) | 20 | 130 | 150 |
-| Norwegian Bokmål (`nb`) | 19 | 131 | 150 |
-| German (`de`) | 17 | 133 | 150 |
-| Turkish (`tr`) | 16 | 134 | 150 |
+| Chinese, Simplified (`zh-Hans`) | 39 | 117 | 156 |
+| Japanese (`ja`) | 32 | 124 | 156 |
+| Danish (`da`) | 23 | 133 | 156 |
+| Swedish (`sv`) | 20 | 136 | 156 |
+| Norwegian Bokmål (`nb`) | 19 | 137 | 156 |
+| German (`de`) | 17 | 139 | 156 |
+| Turkish (`tr`) | 16 | 140 | 156 |
 
 On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name. On 2026-12-22 one was added: "Not seen since wake", the tray status after the PC wakes (or Bluetooth comes back) until a monitored device has been seen close again; every language has a draft of it. Later that day another: "Update Unlock Support…", the tray menu item shown when the installed sign-in plug-in came from an older copy of the app; every language has a draft of it too. On 2026-12-23 two were added: "Unlock with Devices Recognised by Name", an Unlock Settings checkbox, and its tooltip; every language has drafts of both. On 2026-12-24 five were added for the screensaver used instead of a lock ("Started the screensaver", "Screensaver last started" and the notifications), which is no longer called a lock; every language has drafts of them.
 
 On 2026-12-28 the tray menu was regrouped (PLAN §6 decision 17). 27 strings were taken out and 24 put in; four of those keep the key of a string they replace. The new ones have drafts in every language. Most of the menu names that went were human translations from the Mac app, so each language has 13 to 15 fewer of those. Lines that show a value are one string each, so a translation can put the value and the brackets where its language wants them. Later that day two were added for identifying nearby devices ("Identify Nearby Devices", "Stop Identifying (1 of 3)"); every language has drafts of both. Then one for unnamed Windows devices, "Windows PC", also with drafts, five for the log, and "Unlock the PC (once the display is on)".
+
+On 2026-12-29 three were added for removing the stored password ("Remove Password", a button in the Set Password dialog, and its two messages), and the note in the Set Password dialog changed, since only Windows and administrators can read the password now; every language has drafts of all four. Later that day three more: "No signal for {0} s", the tray status while a monitored device is silent, "Last unlock", and "Unlock the PC (needs update)"; also drafts in every language.
 
 On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 

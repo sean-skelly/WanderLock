@@ -31,7 +31,7 @@ public sealed class AppServices : IDisposable
     private bool _disposed;
 
     /// <param name="settingsFilePath">Settings file location; defaults to <see cref="WindowsAppFiles.Default"/>. With
-    /// another one, the password, the event script and the logs are looked for beside it.</param>
+    /// another one, the passwords, the event script and the logs are looked for beside it.</param>
     /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>), and log
     /// nothing: what they do would only confuse.</param>
     /// <param name="dryRun">Report automatic locks and unlocks instead of making them (<c>--dry-run</c>, <c>--simulate</c>).</param>
@@ -49,17 +49,18 @@ public sealed class AppServices : IDisposable
             string settingsLine() => $"Settings: {SettingsText.All(Settings!.Settings)}";
             var files = settingsFilePath is null ? WindowsAppFiles.Default : WindowsAppFiles.Beside(settingsFilePath);
             Func<IReadOnlyList<string>> introduction = () => []; // the first file gets these lines below, as they are known
+            var logFile = new FileLog(files.Logs, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
+                () => introduction());
             Log = simulateBluetooth ? NoLog.Instance
-                : new RedactingLog(new FileLog(files.Logs, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
-                    () => introduction()),
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                : new RedactingLog(logFile, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            Run = new RunLog(Log, simulateBluetooth ? [] : logFile.NewestMessages()); // read before anything is written
 
-            // Settings, and the unlock password, encrypted for the user's account
+            // Settings, and whether an unlock password is stored: only the sign-in plug-in can read it
             Settings = new SettingsService(files.Settings, Log);
             // Only now: they say whether anything is to be logged.
-            Log.Info($"Started: {version()}");
+            Run.Started(version());
             Log.Info($"{settingsLine()}");
-            Passwords = new PasswordStore(files.Password, new DpapiSecretProtector(), Log);
+            Passwords = WindowsPasswordStore.ForThisUser(files.Passwords);
             Settings settings() => Settings.Settings; // the current settings, read when needed
 
             // Bluetooth. Real advertisements are posted to this thread; names are read over brief LE connections to
@@ -77,10 +78,12 @@ public sealed class AppServices : IDisposable
             var urls = new ShellUrlOpener();
 
             // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place; the menu offers to
-            // update it when it isn't the one this copy of the app carries
+            // update it when this copy of the app carries a newer one
             var installer = UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild);
             var developmentSource = BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null;
-            UnlockSupport = new UnlockSupport(installer, () => BundledUnlockSupport.OpenCarried(developmentSource));
+            var unlockSupport = new UnlockSupport(installer, () => BundledUnlockSupport.OpenCarried(developmentSource),
+                PlugInVersion.Carried, PlugInVersion.Required, BuildInfo.IsDevelopmentBuild);
+            UnlockSupport = unlockSupport;
 
             // Toasts, with the tray balloon as the fallback once the tray icon exists
             var toasts = new WindowsToastNotifier(
@@ -136,9 +139,9 @@ public sealed class AppServices : IDisposable
                 launchAtLogin, TrayHost, Strings, updates,
                 UnlockSupport, Passwords);
 
-            string state() => $"State: unlock support {DescribeUnlockSupport(UnlockSupport)}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
+            string state() => $"State: unlock support {unlockSupport.Description}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
             Log.Info($"{state()}");
-            introduction = () => [$"Still running: {version()}", settingsLine(), state()];
+            introduction = () => [RunLog.StillRunning(version()), settingsLine(), state()];
             created?.Invoke();
         }
         catch (Exception ex)
@@ -149,13 +152,13 @@ public sealed class AppServices : IDisposable
         }
     }
 
-    private static string DescribeUnlockSupport(IUnlockSupport support) =>
-        !support.IsInstalled ? "not installed" : support.NeedsUpdate ? "installed by another version" : "installed";
-
     public IStrings Strings { get; }
 
     /// <summary>The log files; nothing with the simulated devices.</summary>
     public ILog Log { get; }
+
+    /// <summary>Logs the run's start and end, and whether the last one had no end.</summary>
+    public RunLog Run { get; }
 
     /// <summary>Logs whether nearby devices can be identified; tick it once a second.</summary>
     public IdentifyLog IdentifyLog { get; }
@@ -212,7 +215,7 @@ public sealed class AppServices : IDisposable
         for (var i = _owned.Count - 1; i >= 0; i--)
             _owned[i].Dispose();
         _owned.Clear();
-        Log?.Info($"Stopped"); // null if creating it failed
+        Run?.Stopped(); // null if creating the log failed
     }
 
     private T Own<T>(T service) where T : IDisposable

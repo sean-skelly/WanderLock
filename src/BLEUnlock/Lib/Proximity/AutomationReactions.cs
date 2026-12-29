@@ -7,6 +7,8 @@ public enum UnlockObstacle
     TurnedOff,
     /// <summary>The sign-in plug-in isn't installed.</summary>
     NotInstalled,
+    /// <summary>The installed sign-in plug-in doesn't work with this version of the app.</summary>
+    NeedsUpdate,
     /// <summary>The display is off, and Wake the Display is too.</summary>
     DisplayOff,
     /// <summary>Win+L, Windows' idle lock and the like, which <see cref="Settings.OtherLockUnlock"/> doesn't let it undo yet.</summary>

@@ -7,8 +7,9 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// Asks the sign-in plug-in to unlock, over the pipe it opens on this session's lock screen
-/// (<see cref="UnlockProtocol"/>). The password is sent only if the pipe's owner is SYSTEM: a pipe created
-/// by any other process of the user can't have that owner, so it never receives the password.
+/// (<see cref="UnlockProtocol"/>). It asks only if the pipe's owner is SYSTEM: a pipe created by any
+/// other process of the user can't have that owner, so it can't pretend to be the plug-in. The password isn't sent; the
+/// plug-in has it.
 /// </summary>
 /// <param name="expectedOwner">The pipe's required owner; SYSTEM unless a test says otherwise.</param>
 /// <param name="pipeName">The pipe; this session's by default.</param>
@@ -24,12 +25,8 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
 
     public string PipeName { get; } = pipeName ?? UnlockProtocol.PipeName(Process.GetCurrentProcess().SessionId);
 
-    public UnlockRequestResult RequestUnlock(string password)
+    public UnlockRequestResult RequestUnlock()
     {
-        if (string.IsNullOrEmpty(password) || password.Length > UnlockProtocol.MaxPasswordLength)
-            return UnlockRequestResult.UnusablePassword;
-
-        byte[]? message = null;
         try
         {
             // Identification only: the plug-in may check who is calling, but can't act as the user. Asynchronous,
@@ -43,11 +40,10 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
             if (!ExpectedOwner.Equals(owner))
                 return UnlockRequestResult.NotTrusted;
 
-            message = UnlockProtocol.EncodeUnlock(password);
             var reply = new byte[1];
             using var limit = new CancellationTokenSource(_timeout);
             // Waiting here is safe: pipe I/O completes on the thread pool, never needing the UI thread.
-            if (ExchangeAsync(pipe, message, reply, limit.Token).GetAwaiter().GetResult() != 1)
+            if (ExchangeAsync(pipe, UnlockProtocol.EncodeUnlock(), reply, limit.Token).GetAwaiter().GetResult() != 1)
                 return UnlockRequestResult.NoAnswer;
 #pragma warning disable IDE0055 // aligned by hand
             return (UnlockReply)reply[0] switch
@@ -56,6 +52,7 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
                 UnlockReply.PasswordRejected => UnlockRequestResult.PasswordRejected,
                 UnlockReply.NotLocked        => UnlockRequestResult.NotLocked,
                 UnlockReply.Refused          => UnlockRequestResult.Refused,
+                UnlockReply.NoPassword       => UnlockRequestResult.NoPassword,
                 _                            => UnlockRequestResult.Failed,
             };
 #pragma warning restore IDE0055
@@ -70,11 +67,6 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
                 UnauthorizedAccessException => UnlockRequestResult.AccessDenied,
                 _ => UnlockRequestResult.Failed,
             };
-        }
-        finally
-        {
-            if (message is not null)
-                Array.Clear(message);
         }
     }
 

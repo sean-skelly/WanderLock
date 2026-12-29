@@ -37,7 +37,7 @@ public sealed partial class UnlockSupportInstaller
     /// <summary>The real location: HKLM, and <c>C:\Program Files\BLEUnlockWin</c>.</summary>
     /// <param name="untilRestart">True in a development build, for testing the plug-in; see the constructor.</param>
     public static UnlockSupportInstaller ForThisComputer(bool untilRestart) => new(Registry.LocalMachine, "",
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BLEUnlockWin"), untilRestart);
+        PasswordVault.PlugInFolder, untilRestart);
 
     /// <summary>Where the native build is looked for by default: <c>native\</c> next to the app.</summary>
     public static string DefaultSource => Path.Combine(AppContext.BaseDirectory, "native", DllName);

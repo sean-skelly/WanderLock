@@ -1,3 +1,5 @@
+using System.Security.Principal;
+
 namespace BLEUnlock.Wpf.Test;
 
 /// <summary>
@@ -33,11 +35,10 @@ public sealed class AppServicesTests : IDisposable
     [Fact]
     public void ThePassword_IsBesideTheGivenSettings()
     {
-        // Never the user's own: only looked for here, since saving one with the wrong path would replace it.
         Assert.False(_services.Passwords.HasPassword);
 
-        Directory.CreateDirectory(_testDir);
-        File.WriteAllBytes(Path.Combine(_testDir, "password.bin"), [1]);
+        var folder = Directory.CreateDirectory(Path.Combine(_testDir, "data")).FullName;
+        File.WriteAllBytes(Path.Combine(folder, WindowsIdentity.GetCurrent().User!.Value + ".bin"), [1]);
 
         Assert.True(_services.Passwords.HasPassword);
     }
@@ -55,6 +56,22 @@ public sealed class AppServicesTests : IDisposable
         Assert.Contains(lines, l => l.EndsWith("Setting changed: AwayRssiThreshold -80 to -85"));
         Assert.Single(lines, l => l.Contains(" State: unlock support ") && l.Contains(", password ") && l.Contains(", starts with Windows: "));
         Assert.EndsWith("Stopped", lines[^1]);
+    }
+
+    [Fact]
+    public void TheLog_SaysWhenTheRunBeforeDidNotCloseNormally()
+    {
+        const string abrupt = "The last run didn't close normally";
+        var log = Assert.Single(Directory.GetFiles(Path.Combine(_testDir, "logs")));
+        var cutOff = File.ReadAllText(log); // as if the app had been ended by force here
+        _services.Dispose();
+
+        new AppServices(SettingsPath, dryRun: true).Dispose();
+        Assert.DoesNotContain(abrupt, File.ReadAllText(log));
+
+        File.WriteAllText(log, cutOff);
+        new AppServices(SettingsPath, dryRun: true).Dispose();
+        Assert.Contains(abrupt, File.ReadAllText(log));
     }
 
     [Fact]

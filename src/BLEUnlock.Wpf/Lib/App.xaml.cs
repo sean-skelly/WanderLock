@@ -26,10 +26,13 @@ public partial class App : Application
         System.Windows.Forms.Application.SetColorMode(System.Windows.Forms.SystemColorMode.System);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        // The elevated copy started by Install / Remove Unlock Support: do that, report it, and exit.
-        var exitCode = UnlockSupportCommand.Run(e.Args, UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild), new ResourceStrings(),
+        // The elevated copy started by Install / Remove Unlock Support and Set / Remove Password: do that, report it, and exit.
+        var strings = new ResourceStrings();
+        var exitCode = UnlockSupportCommand.Run(e.Args, UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild),
+            WindowsPasswordStore.ForSignedInUser, strings,
             (text, isError) => MessageBox.Show(text, AppInfo.Name, MessageBoxButton.OK,
                 isError ? MessageBoxImage.Error : MessageBoxImage.Information),
+            passwords => new View.SetPasswordWindow(new SetPasswordViewModel(passwords, strings)).ShowDialog() == true,
             BundledUnlockSupport.Open, BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null);
         if (exitCode is { } code)
         {
@@ -42,7 +45,7 @@ public partial class App : Application
         {
             _singleInstance.Dispose();
             _singleInstance = null;
-            MessageBox.Show(new ResourceStrings()[Text.AlreadyRunning],
+            MessageBox.Show(strings[Text.AlreadyRunning],
                 AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
@@ -59,10 +62,6 @@ public partial class App : Application
 
         if (_services.Ble.GetMonitoredUuids().Count == 0)
             tray.ShowHint(_services.Strings[Text.RunningHintTitle], _services.Strings[Text.RunningHintText]);
-
-        // macOS: ask for the password at launch when unlocking would need it and none is stored.
-        if (SetPasswordViewModel.ShouldAskAtLaunch(_services.Settings.Settings, _services.Passwords, _services.UnlockSupport.IsInstalled))
-            _services.TrayHost.ShowSetPassword();
     }
 
     /// <summary>Log what ends the app, or would go unseen in a background task, with where it happened.</summary>
@@ -113,7 +112,7 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        _services?.Log.Info($"Windows ends the session: {(e.ReasonSessionEnding == ReasonSessionEnding.Shutdown ? "shutting down or restarting" : "signing out")}");
+        _services?.Run.SessionEnds(shuttingDown: e.ReasonSessionEnding == ReasonSessionEnding.Shutdown);
         base.OnSessionEnding(e);
     }
 

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Security;
+using System.Security.Principal;
 
 namespace BLEUnlock.Wpf;
 
@@ -17,18 +18,25 @@ public enum UnlockSupportExit
     AccessDenied = 3,
     /// <summary>A file could not be read, written or deleted.</summary>
     FileProblem = 4,
+    /// <summary>The user closed the password dialog without giving one.</summary>
+    Cancelled = 5,
 }
 
 /// <summary>
-/// The exe's install switches (PLAN §6 decision 13), run by an elevated copy of the app that the tray menu
-/// starts: <c>--install-unlock-support</c> and <c>--uninstall-unlock-support</c>. No path is accepted: an
-/// elevated install of a DLL chosen on the command line would let any program put its own code on the lock
-/// screen as SYSTEM.
+/// The exe's switches for what needs an administrator (PLAN §6 decisions 13 and 18), run by an elevated copy of the app that
+/// the tray menu starts. Nothing else on the command line counts:
+/// <list type="bullet">
+/// <item>no path: an elevated install of a DLL chosen there would let any program put its own code on the lock screen as
+/// SYSTEM;</item>
+/// <item>no user and no password: Windows says who is signed in, and the password is typed into this copy's own dialog,
+/// where programs without administrator rights can't watch the keys.</item>
+/// </list>
 /// </summary>
 public static class UnlockSupportCommand
 {
     public const string InstallSwitch = "--install-unlock-support";
     public const string UninstallSwitch = "--uninstall-unlock-support";
+    public const string SetPasswordSwitch = "--set-password";
 
     /// <summary>
     /// The arguments for the elevated copy of this app that runs <paramref name="command"/>: just the switch, or,
@@ -50,33 +58,69 @@ public static class UnlockSupportCommand
         UnlockSupportExit.NoPlugIn => "failed, there was no plug-in to install",
         UnlockSupportExit.AccessDenied => "failed, Windows denied access",
         UnlockSupportExit.FileProblem => "failed, a file couldn't be read, written or deleted",
+        UnlockSupportExit.Cancelled => "cancelled",
         _ => FormattableString.Invariant($"ended unexpectedly, exit code {exitCode}"),
     };
 
     /// <summary>Run the command in <paramref name="args"/>, if there is one.</summary>
+    /// <param name="openPasswords">The signed-in user's stored password (<see cref="WindowsPasswordStore.ForSignedInUser"/>).</param>
     /// <param name="show">Tells the user how it went: the text, and whether it is an error.</param>
+    /// <param name="askPassword">Shows the password dialog, which stores what the user types or removes the stored password;
+    /// false if it was cancelled.</param>
     /// <param name="openBundled">The plug-in embedded in the exe (<see cref="BundledUnlockSupport.Open"/>).</param>
     /// <param name="developmentSource">Only in a development build, which carries no plug-in: the native DLL in
     /// the <c>native\</c> folder next to the app (<see cref="UnlockSupportInstaller.DefaultSource"/>).</param>
-    /// <returns>The exit code (<see cref="UnlockSupportExit"/>), or null if the arguments are not an install command.</returns>
-    public static int? Run(string[] args, UnlockSupportInstaller installer, IStrings strings, Action<string, bool> show,
-        Func<Stream?> openBundled, string? developmentSource)
+    /// <returns>The exit code (<see cref="UnlockSupportExit"/>), or null if the arguments are none of these commands.</returns>
+    public static int? Run(string[] args, UnlockSupportInstaller installer, Func<WindowsPasswordStore> openPasswords, IStrings strings,
+        Action<string, bool> show, Func<WindowsPasswordStore, bool> askPassword, Func<Stream?> openBundled, string? developmentSource)
     {
         ArgumentNullException.ThrowIfNull(args);
         ArgumentNullException.ThrowIfNull(installer);
+        ArgumentNullException.ThrowIfNull(openPasswords);
         ArgumentNullException.ThrowIfNull(strings);
         ArgumentNullException.ThrowIfNull(show);
+        ArgumentNullException.ThrowIfNull(askPassword);
         ArgumentNullException.ThrowIfNull(openBundled);
 
         if (Array.IndexOf(args, InstallSwitch) >= 0)
-            return Attempt(() => Install(installer, strings, openBundled, developmentSource), strings[Text.UnlockSupportInstalled],
+            return Attempt(() => InstallAndAsk(installer, openPasswords, strings, askPassword, openBundled, developmentSource), strings[Text.UnlockSupportInstalled],
                 message => strings.Format(Text.UnlockSupportInstallFailed, message), show);
 
         if (Array.IndexOf(args, UninstallSwitch) >= 0)
-            return Attempt(installer.Uninstall, strings[Text.UnlockSupportRemoved],
+            return Attempt(() => RemoveAll(installer, openPasswords), strings[Text.UnlockSupportRemoved],
                 message => strings.Format(Text.UnlockSupportRemoveFailed, message), show);
 
+        if (Array.IndexOf(args, SetPasswordSwitch) >= 0)
+            return Attempt(() =>
+            {
+                var passwords = openPasswords();
+                if (!askPassword(passwords))
+                    return UnlockSupportExit.Cancelled;
+                if (!passwords.HasPassword)
+                    show(strings[Text.PasswordRemoved], false); // with the dialog's Remove Password button
+                return UnlockSupportExit.Done;
+            }, done: "", message => strings.Format(Text.PasswordSaveFailed, message), show);
+
         return null;
+    }
+
+    /// <summary>Install the plug-in, then ask for the password unless there is one: setting up takes one administrator prompt.</summary>
+    private static UnlockSupportExit InstallAndAsk(UnlockSupportInstaller installer, Func<WindowsPasswordStore> openPasswords,
+        IStrings strings, Func<WindowsPasswordStore, bool> askPassword, Func<Stream?> openBundled, string? developmentSource)
+    {
+        Install(installer, strings, openBundled, developmentSource);
+        var passwords = openPasswords();
+        if (!passwords.HasPassword)
+            _ = askPassword(passwords); // cancelled: Set Password… is there for later
+        return UnlockSupportExit.Done;
+    }
+
+    /// <summary>Remove the plug-in and everyone's password, which nothing else can use.</summary>
+    private static UnlockSupportExit RemoveAll(UnlockSupportInstaller installer, Func<WindowsPasswordStore> openPasswords)
+    {
+        installer.Uninstall();
+        openPasswords().ClearAll();
+        return UnlockSupportExit.Done;
     }
 
     private static void Install(UnlockSupportInstaller installer, IStrings strings, Func<Stream?> openBundled,
@@ -101,16 +145,18 @@ public static class UnlockSupportCommand
         _ => UnlockSupportExit.Failed,
     };
 
-    private static int Attempt(Action action, string done, Func<string, string> failed, Action<string, bool> show)
+    /// <param name="done">What to tell the user when it worked; empty for nothing.</param>
+    private static int Attempt(Func<UnlockSupportExit> action, string done, Func<string, string> failed, Action<string, bool> show)
     {
         try
         {
-            action();
-            show(done, false);
-            return (int)UnlockSupportExit.Done;
+            var exit = action();
+            if (exit == UnlockSupportExit.Done && done.Length > 0)
+                show(done, false);
+            return (int)exit;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException
-            or InvalidOperationException or ArgumentException)
+            or InvalidOperationException or ArgumentException or IdentityNotMappedException)
         {
             show(failed(ex.Message), true);
             return (int)ExitFor(ex);

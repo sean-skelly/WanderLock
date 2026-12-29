@@ -248,6 +248,11 @@ public sealed class ProximityUnlocker : IDisposable
             HeldBack(current, UnlockObstacle.NotInstalled);
             return;
         }
+        if (_support.RequiresUpdate)
+        {
+            HeldBack(current, UnlockObstacle.NeedsUpdate);
+            return;
+        }
         if (!current.MayAttempt(now))
         {
             if (current.HasGivenUp(now))
@@ -255,16 +260,19 @@ public sealed class ProximityUnlocker : IDisposable
             return;
         }
 
-        var password = _passwords.Read();
-        if (password is null)
+        if (!_passwords.HasPassword)
         {
-            if (current.ShouldWarnAboutMissingPassword())
-                _reactions.PasswordMissing();
+            WarnAboutMissingPassword(current);
             return;
         }
 
         current.AttemptMade(now);
-        var result = _requester.RequestUnlock(password);
+        var result = _requester.RequestUnlock();
+        if (result == UnlockRequestResult.NoPassword) // there is one, but the plug-in can't read it
+        {
+            WarnAboutMissingPassword(current);
+            return;
+        }
         if (result == UnlockRequestResult.PasswordRejected)
         {
             current.PasswordWasRejected();
@@ -281,5 +289,12 @@ public sealed class ProximityUnlocker : IDisposable
         var request = new UnlockRequest(_device, _rssi, IsSimulated: false);
         current.Requested(request, now);
         _reactions.UnlockRequested(request);
+    }
+
+    /// <summary>Say so once per lock.</summary>
+    private void WarnAboutMissingPassword(SessionLock current)
+    {
+        if (current.ShouldWarnAboutMissingPassword())
+            _reactions.PasswordMissing();
     }
 }

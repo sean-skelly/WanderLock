@@ -116,6 +116,12 @@ public sealed class ProximityMonitor
     /// <summary>Strongest filtered RSSI among monitored devices with a current reading, or null.</summary>
     public int? BestRssi => _states.Values.Max(s => s.LastRssi);
 
+    /// <summary>
+    /// How long a monitored device has been silent (<see cref="ProximityEvidence.SilentFor"/>); null if that isn't known
+    /// or it isn't monitored.
+    /// </summary>
+    public TimeSpan? SilentFor(Guid device) => _states.GetValueOrDefault(device)?.Evidence.SilentFor(_clock());
+
     /// <summary>Every monitored device as it stands now, for the log.</summary>
     public IReadOnlyList<DeviceReading> Readings =>
         [.. _states.Select(s => new DeviceReading(s.Key, s.Value.Status, s.Value.LastRssi))];
@@ -203,7 +209,9 @@ public sealed class ProximityMonitor
     }
 
     /// <summary>
-    /// Fire any due away and signal-loss deadlines.
+    /// Fire any due away and signal-loss deadlines, and mark a device present once it has been close for long enough:
+    /// that can come true between two samples, and the unlock path, which asks for the evidence, must not find the device
+    /// close and away at once.
     /// </summary>
     public void Tick()
     {
@@ -213,6 +221,12 @@ public sealed class ProximityMonitor
         var now = _clock();
         foreach (var (id, state) in _states.ToList())
         {
+            if (state.Status != DevicePresence.Present && state.Evidence.IsStablyClose(now))
+            {
+                state.Status = DevicePresence.Present;
+                UpdateAggregate(id, state.LastRssi, notify: true);
+            }
+
             if (state.AwayDeadline is { } awayAt && awayAt <= now)
             {
                 state.AwayDeadline = null;

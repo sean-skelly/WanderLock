@@ -12,7 +12,7 @@ public sealed class UnlockPipeServerTests : IDisposable
 {
     private static readonly SecurityIdentifier CurrentUser = WindowsIdentity.GetCurrent().User!;
     private readonly string _pipeName = "BLEUnlockWin.Tests." + Guid.NewGuid().ToString("N");
-    private readonly List<string> _passwords = [];
+    private int _requests;
     private UnlockReply _reply = UnlockReply.Accepted;
     private UnlockPipeServer? _server;
 
@@ -23,12 +23,11 @@ public sealed class UnlockPipeServerTests : IDisposable
     private static readonly TimeSpan HangLimit = TimeSpan.FromSeconds(10);
 
     private UnlockPipeServer Start(SecurityIdentifier allowedUser, SecurityIdentifier? extraAccess = null,
-        TimeSpan? timeout = null, Func<char[], UnlockReply>? onUnlock = null)
+        TimeSpan? timeout = null, Func<UnlockReply>? onUnlock = null)
     {
-        _server = new UnlockPipeServer(_pipeName, allowedUser, owner: null, onUnlock ?? (password =>
+        _server = new UnlockPipeServer(_pipeName, allowedUser, owner: null, onUnlock ?? (() =>
         {
-            lock (_passwords)
-                _passwords.Add(new string(password));
+            Interlocked.Increment(ref _requests);
             return _reply;
         }), extraAccess, timeout);
         _server.Start();
@@ -59,14 +58,14 @@ public sealed class UnlockPipeServerTests : IDisposable
     }
 
     [Fact]
-    public void TheLockedUser_IsAccepted_AndThePasswordPassedOn()
+    public void TheLockedUser_IsAccepted_AndTheRequestPassedOn()
     {
         Start(CurrentUser);
 
-        var reply = Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"));
+        var reply = Send(_pipeName, UnlockProtocol.EncodeUnlock());
 
         Assert.Equal((byte)UnlockReply.Accepted, reply);
-        Assert.Equal(["secret"], _passwords);
+        Assert.Equal(1, _requests);
     }
 
     [Fact]
@@ -75,19 +74,19 @@ public sealed class UnlockPipeServerTests : IDisposable
         _reply = UnlockReply.NotLocked;
         Start(CurrentUser);
 
-        Assert.Equal((byte)UnlockReply.NotLocked, Send(_pipeName, UnlockProtocol.EncodeUnlock("secret")));
+        Assert.Equal((byte)UnlockReply.NotLocked, Send(_pipeName, UnlockProtocol.EncodeUnlock()));
     }
 
     [Fact]
-    public void AnotherUser_IsRefused_BeforeThePasswordIsUsed()
+    public void AnotherUser_IsRefused_BeforeAnythingIsAsked()
     {
         // The pipe's ACL normally keeps other users out entirely; this checks the second line of defence.
         Start(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), extraAccess: CurrentUser);
 
-        var reply = Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"));
+        var reply = Send(_pipeName, UnlockProtocol.EncodeUnlock());
 
         Assert.Equal((byte)UnlockReply.Refused, reply);
-        Assert.Empty(_passwords);
+        Assert.Equal(0, _requests);
     }
 
     [Fact]
@@ -96,7 +95,7 @@ public sealed class UnlockPipeServerTests : IDisposable
         Start(CurrentUser);
 
         Assert.Equal((byte)UnlockReply.BadRequest, Send(_pipeName, "hello"u8.ToArray()));
-        Assert.Empty(_passwords);
+        Assert.Equal(0, _requests);
     }
 
     [Fact]
@@ -104,10 +103,10 @@ public sealed class UnlockPipeServerTests : IDisposable
     {
         Start(CurrentUser);
 
-        Send(_pipeName, UnlockProtocol.EncodeUnlock("one"));
-        Send(_pipeName, UnlockProtocol.EncodeUnlock("two"));
+        Send(_pipeName, UnlockProtocol.EncodeUnlock());
+        Send(_pipeName, UnlockProtocol.EncodeUnlock());
 
-        Assert.Equal(["one", "two"], _passwords);
+        Assert.Equal(2, _requests);
     }
 
     [Fact]
@@ -116,8 +115,8 @@ public sealed class UnlockPipeServerTests : IDisposable
         // Re-creating the pipe after each request would leave a moment for another program to take the name.
         var server = Start(CurrentUser);
 
-        Send(_pipeName, UnlockProtocol.EncodeUnlock("one"));
-        Send(_pipeName, UnlockProtocol.EncodeUnlock("two"));
+        Send(_pipeName, UnlockProtocol.EncodeUnlock());
+        Send(_pipeName, UnlockProtocol.EncodeUnlock());
         Send(_pipeName, [1, 2, 3]);
 
         Assert.Equal(1, server.InstancesCreated);
@@ -129,7 +128,7 @@ public sealed class UnlockPipeServerTests : IDisposable
     {
         Start(CurrentUser).Dispose();
 
-        Assert.Throws<TimeoutException>(() => Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"), timeoutMs: 300));
+        Assert.Throws<TimeoutException>(() => Send(_pipeName, UnlockProtocol.EncodeUnlock(), timeoutMs: 300));
     }
 
     [Fact]
@@ -137,14 +136,14 @@ public sealed class UnlockPipeServerTests : IDisposable
     {
         // Dispose doesn't wait for the loop, so the loop may first run after Dispose has returned (as if Start
         // came last). It must not open the pipe then: a client could connect to a server that is stopped.
-        var server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, _ => UnlockReply.Accepted);
+        var server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, () => UnlockReply.Accepted);
         server.Dispose();
         server.Start();
 
         Thread.Sleep(300); // time for the loop to run
 
         Assert.Equal(0, server.InstancesCreated);
-        Assert.Throws<TimeoutException>(() => Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"), timeoutMs: 100));
+        Assert.Throws<TimeoutException>(() => Send(_pipeName, UnlockProtocol.EncodeUnlock(), timeoutMs: 100));
     }
 
     [Fact]
@@ -172,10 +171,10 @@ public sealed class UnlockPipeServerTests : IDisposable
             Thread.Sleep(Short * 3); // connected, but silent past the timeout
 
         var reply = Deadline.Run(HangLimit, "the request after a silent client",
-            () => Send(_pipeName, UnlockProtocol.EncodeUnlock("secret")));
+            () => Send(_pipeName, UnlockProtocol.EncodeUnlock()));
 
         Assert.Equal((byte)UnlockReply.Accepted, reply);
-        Assert.Equal(["secret"], _passwords);
+        Assert.Equal(1, _requests);
     }
 
     [Fact]
@@ -183,14 +182,14 @@ public sealed class UnlockPipeServerTests : IDisposable
     {
         Start(CurrentUser, timeout: Short);
         using var stalled = Connect();
-        stalled.Write(UnlockProtocol.EncodeUnlock("one"));
+        stalled.Write(UnlockProtocol.EncodeUnlock());
         stalled.Flush(); // and never reads the reply, nor hangs up
 
         var reply = Deadline.Run(HangLimit, "the request after a client that never reads",
-            () => Send(_pipeName, UnlockProtocol.EncodeUnlock("two")));
+            () => Send(_pipeName, UnlockProtocol.EncodeUnlock()));
 
         Assert.Equal((byte)UnlockReply.Accepted, reply);
-        Assert.Equal(["one", "two"], _passwords);
+        Assert.Equal(2, _requests);
     }
 
     [Fact]
@@ -199,12 +198,12 @@ public sealed class UnlockPipeServerTests : IDisposable
         Start(CurrentUser, timeout: Short);
         using (var quitter = Connect())
         {
-            quitter.Write(UnlockProtocol.EncodeUnlock("one"));
+            quitter.Write(UnlockProtocol.EncodeUnlock());
             quitter.Flush();
         }
 
         var reply = Deadline.Run(HangLimit, "the request after a client that hung up",
-            () => Send(_pipeName, UnlockProtocol.EncodeUnlock("two")));
+            () => Send(_pipeName, UnlockProtocol.EncodeUnlock()));
 
         Assert.Equal((byte)UnlockReply.Accepted, reply);
     }
@@ -213,12 +212,12 @@ public sealed class UnlockPipeServerTests : IDisposable
     public void AClientThatHangsUpBeforeTheServerFirstWaits_DoesNotStopTheServer()
     {
         // .NET never saw this client connect, but Windows fails every wait until its connection is undone.
-        _server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, _ => _reply)
+        _server = new UnlockPipeServer(_pipeName, CurrentUser, owner: null, () => _reply)
         {
             BeforeFirstWait = () =>
             {
                 using var quitter = Connect();
-                quitter.Write(UnlockProtocol.EncodeUnlock("one"));
+                quitter.Write(UnlockProtocol.EncodeUnlock());
                 quitter.Flush();
             },
         };
@@ -226,7 +225,7 @@ public sealed class UnlockPipeServerTests : IDisposable
         Assert.True(SpinWait.SpinUntil(() => _server.InstancesCreated == 1, HangLimit), "the pipe never opened");
 
         var reply = Deadline.Run(HangLimit, "the request after a client that hung up early",
-            () => Send(_pipeName, UnlockProtocol.EncodeUnlock("two")));
+            () => Send(_pipeName, UnlockProtocol.EncodeUnlock()));
 
         Assert.Equal((byte)UnlockReply.Accepted, reply);
         Assert.Equal(1, _server.InstancesCreated); // the same pipe: its name was never free
@@ -240,7 +239,7 @@ public sealed class UnlockPipeServerTests : IDisposable
         var cancel = TestContext.Current.CancellationToken;
         using var handling = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
-        var server = Start(CurrentUser, onUnlock: password =>
+        var server = Start(CurrentUser, onUnlock: () =>
         {
             handling.Set();
             release.Wait(HangLimit, cancel);
@@ -250,7 +249,7 @@ public sealed class UnlockPipeServerTests : IDisposable
         {
             try
             {
-                Send(_pipeName, UnlockProtocol.EncodeUnlock("secret"));
+                Send(_pipeName, UnlockProtocol.EncodeUnlock());
             }
             catch (IOException)
             {
@@ -286,7 +285,7 @@ public sealed class UnlockPipeServerTests : IDisposable
         {
             try
             {
-                replies[i] = Send(_pipeName, UnlockProtocol.EncodeUnlock($"p{i}"), timeoutMs: 20_000);
+                replies[i] = Send(_pipeName, UnlockProtocol.EncodeUnlock(), timeoutMs: 20_000);
             }
             catch (Exception ex)
             {
@@ -307,7 +306,7 @@ public sealed class UnlockPipeServerTests : IDisposable
 
         Assert.Empty(errors);
         Assert.All(replies, reply => Assert.Equal((byte)UnlockReply.Accepted, reply));
-        Assert.Equal(clients, _passwords.Count);
-        Assert.Equal((byte)UnlockReply.Accepted, Send(_pipeName, UnlockProtocol.EncodeUnlock("after")));
+        Assert.Equal(clients, _requests);
+        Assert.Equal((byte)UnlockReply.Accepted, Send(_pipeName, UnlockProtocol.EncodeUnlock()));
     }
 }

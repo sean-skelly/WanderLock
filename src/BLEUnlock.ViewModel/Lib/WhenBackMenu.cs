@@ -15,7 +15,7 @@ public sealed class WhenBackMenu(SettingsEditor settings, IStrings strings, IUnl
     public TrayMenuItem Build()
     {
         var current = _settings.Current;
-        var canUnlock = _unlockSupport.IsInstalled && _passwords.HasPassword;
+        var canUnlock = _unlockSupport is { IsInstalled: true, RequiresUpdate: false } && _passwords.HasPassword;
         // Which locks and devices count for waking the locked PC's display as well as for unlocking it.
         var opensLocks = current.WakeDisplayWhenBack || (canUnlock && current.UnlockWhenBack);
         return new TrayMenuItem(_strings[Text.WhenBack], children:
@@ -39,8 +39,10 @@ public sealed class WhenBackMenu(SettingsEditor settings, IStrings strings, IUnl
     }
 
     /// <summary>Unlock the PC, with what it still depends on.</summary>
-    private static TextKey UnlockText(Settings current, bool canUnlock)
+    private TextKey UnlockText(Settings current, bool canUnlock)
     {
+        if (_unlockSupport.RequiresUpdate)
+            return Text.UnlockPcNeedsUpdate;
         if (!canUnlock) // until both parts of Setup are done
             return Text.UnlockPcNeedsSetup;
         // The app never unlocks behind a dark screen: without Wake the Display, someone has to turn it on.

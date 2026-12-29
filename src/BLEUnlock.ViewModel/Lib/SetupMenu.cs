@@ -2,15 +2,17 @@ namespace BLEUnlock.ViewModel;
 
 /// <summary>
 /// The tray menu's Setup submenu, for what is done once: starting with Windows, unlock support, the password, how much
-/// is logged, updates.
+/// is logged and what happened last, updates.
 /// </summary>
-public sealed class SetupMenu(SettingsEditor settings, IStrings strings, ILaunchAtLogin launchAtLogin, IUnlockSupport unlockSupport,
-    UpdateChecker updates, ITrayHost host)
+public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel automation, IStrings strings, ILaunchAtLogin launchAtLogin, IUnlockSupport unlockSupport,
+    IPasswordStore passwords, UpdateChecker updates, ITrayHost host)
 {
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    private readonly AutomationViewModel _automation = automation ?? throw new ArgumentNullException(nameof(automation));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
     private readonly ILaunchAtLogin _launchAtLogin = launchAtLogin ?? throw new ArgumentNullException(nameof(launchAtLogin));
     private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
+    private readonly IPasswordStore _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
     private readonly UpdateChecker _updates = updates ?? throw new ArgumentNullException(nameof(updates));
     private readonly ITrayHost _host = host ?? throw new ArgumentNullException(nameof(host));
 
@@ -21,23 +23,43 @@ public sealed class SetupMenu(SettingsEditor settings, IStrings strings, ILaunch
             () => _settings.Try(() => _launchAtLogin.SetEnabled(!_launchAtLogin.IsEnabled)), isChecked: _launchAtLogin.IsEnabled),
         TrayMenuItem.Separator("separator-unlock"),
         .. UnlockSupportEntries(),
-        new TrayMenuItem(_strings[Text.SetPassword], _host.ShowSetPassword),
         TrayMenuItem.Separator("separator-log"),
         LogDetailChoices(),
+        .. WhatHappenedLast(),
         .. UpdateEntries(),
     ]);
 
     private IEnumerable<TrayMenuItem> UnlockSupportEntries()
     {
-        if (!_unlockSupport.IsInstalled)
-        {
+        var isInstalled = _unlockSupport.IsInstalled;
+        if (!isInstalled)
             yield return new TrayMenuItem(_strings[Text.InstallUnlockSupport], _host.InstallUnlockSupport);
-            yield break;
-        }
-        // Installed by an older copy of the app: installing again puts this copy's plug-in in its place.
-        if (_unlockSupport.NeedsUpdate)
+        // Installing again puts this copy's plug-in in place of the installed one.
+        else if (_unlockSupport.HasUpdate || _unlockSupport.RequiresUpdate)
             yield return new TrayMenuItem(_strings[Text.UpdateUnlockSupport], _host.InstallUnlockSupport);
-        yield return new TrayMenuItem(_strings[Text.RemoveUnlockSupport], _host.RemoveUnlockSupport);
+
+        // Without the plug-in a password can be left behind: a development build's registration ends at a restart.
+        if (isInstalled || _passwords.HasPassword)
+            yield return new TrayMenuItem(_strings[Text.RemoveUnlockSupport], _host.RemoveUnlockSupport);
+
+        // Only the plug-in can use a password, and installing it asks for one too. The dialog also removes it.
+        // While the app can't work with the installed plug-in, updating it comes first.
+        if (isInstalled && !_unlockSupport.RequiresUpdate)
+            yield return new TrayMenuItem(_strings[Text.SetPassword], _host.ShowSetPassword);
+    }
+
+    /// <summary>
+    /// When and why the PC was last locked, kept after the return; when the app last unlocked it; and the latest action if
+    /// it was neither. For information only.
+    /// </summary>
+    private IEnumerable<TrayMenuItem> WhatHappenedLast()
+    {
+        if (_automation.LastLockText.Length > 0)
+            yield return TrayMenuItem.Label(_automation.LastLockText, key: "last-lock");
+        if (_automation.LastUnlockText.Length > 0)
+            yield return TrayMenuItem.Label(_automation.LastUnlockText, key: "last-unlock");
+        if (_automation.LastActionText.Length > 0 && !_automation.LastActionHasItsOwnLine)
+            yield return TrayMenuItem.Label(_automation.LastActionText, key: "last-action");
     }
 
     /// <summary>How much goes into the log files; the About window opens their folder.</summary>

@@ -11,7 +11,7 @@ namespace BLEUnlock.Windows.CredentialProvider;
 /// The plug-in's end of the unlock pipe. Created by LogonUI (running as SYSTEM) for the locked session:
 /// <list type="bullet">
 /// <item>the pipe's ACL lets in only SYSTEM and the locked user, and its owner is SYSTEM, which the tray
-/// app checks before it sends the password;</item>
+/// app checks before it asks;</item>
 /// <item>it is the first instance of the name, so a pipe squatted by another process makes it fail rather
 /// than share the name;</item>
 /// <item>each caller is checked again (impersonated at identification level), one message is read, a
@@ -33,7 +33,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
     private readonly SecurityIdentifier _allowedUser;
     private readonly SecurityIdentifier? _owner;
     private readonly SecurityIdentifier? _extraAccess;
-    private readonly Func<char[], UnlockReply> _onUnlock;
+    private readonly Func<UnlockReply> _onUnlock;
     private readonly CancellationTokenSource _stop = new();
 
     /// <summary>Held only to create the pipe and to stop, so a pipe never outlives <see cref="Dispose"/>.</summary>
@@ -42,12 +42,12 @@ internal sealed partial class UnlockPipeServer : IDisposable
     private Task? _loop;
 
     /// <param name="owner">The pipe's owner; SYSTEM in LogonUI. Null keeps the default (tests run as the user).</param>
-    /// <param name="onUnlock">Called with a valid request's password; the buffer is cleared afterwards.</param>
+    /// <param name="onUnlock">Called for each valid request; its answer is the reply.</param>
     /// <param name="extraAccess">Tests only: a second SID let through the ACL, to exercise the caller check.</param>
     /// <param name="timeout">How long the server waits on a client at each step (its request; then taking the
     /// reply and hanging up); two seconds by default.</param>
     public UnlockPipeServer(string pipeName, SecurityIdentifier allowedUser, SecurityIdentifier? owner,
-        Func<char[], UnlockReply> onUnlock, SecurityIdentifier? extraAccess = null, TimeSpan? timeout = null)
+        Func<UnlockReply> onUnlock, SecurityIdentifier? extraAccess = null, TimeSpan? timeout = null)
     {
         _timeout = timeout ?? DefaultTimeout;
         ArgumentException.ThrowIfNullOrEmpty(pipeName);
@@ -116,7 +116,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
                 if (stop.IsCancellationRequested)
                     return;
                 pipe = NamedPipeServerStreamAcl.Create(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message,
-                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, UnlockProtocol.MaxMessageLength + 1, 1,
+                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, UnlockProtocol.MessageLength + 1, 1,
                     CreateSecurity());
                 _pipe = pipe;
             }
@@ -186,8 +186,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
 
     private async Task ServeAsync(NamedPipeServerStream pipe, CancellationToken stop)
     {
-        var buffer = new byte[UnlockProtocol.MaxMessageLength + 1];
-        char[] password = [];
+        var buffer = new byte[UnlockProtocol.MessageLength + 1]; // one more, to notice a longer message
         try
         {
             var reply = UnlockReply.BadRequest;
@@ -201,8 +200,8 @@ internal sealed partial class UnlockPipeServer : IDisposable
                 request.CancelAfter(_timeout);
                 var read = await pipe.ReadAsync(buffer, request.Token).ConfigureAwait(false);
                 if (pipe.IsMessageComplete
-                    && UnlockProtocol.TryDecodeUnlock(buffer.AsSpan(0, read), out password) == UnlockDecodeResult.Ok)
-                    reply = _onUnlock(password);
+                    && UnlockProtocol.DecodeUnlock(buffer.AsSpan(0, read)) == UnlockDecodeResult.Ok)
+                    reply = _onUnlock();
             }
 
             // A timer of its own: the handler may have taken a while.
@@ -216,8 +215,6 @@ internal sealed partial class UnlockPipeServer : IDisposable
         }
         finally
         {
-            Array.Clear(buffer);
-            Array.Clear(password);
             TryDisconnect(pipe);
         }
     }

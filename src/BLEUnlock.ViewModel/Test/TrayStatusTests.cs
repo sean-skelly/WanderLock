@@ -8,12 +8,14 @@ public sealed class TrayStatusTests : IDisposable
 {
     private readonly FakeAdvertisementSource _source = new();
     private readonly BleService _ble;
-    private readonly ProximityMonitor _monitor = new(() => TimeSpan.FromSeconds(1000), new Settings());
+    private readonly ProximityMonitor _monitor;
+    private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly TrayStatus _status;
 
     public TrayStatusTests()
     {
-        _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000));
+        _monitor = new ProximityMonitor(() => _now, new Settings());
+        _ble = new BleService(_source, NoLog.Instance, () => _now);
         _ble.StartWatching();
         _status = new TrayStatus(_ble, _monitor, TestStrings.English);
     }
@@ -56,6 +58,69 @@ public sealed class TrayStatusTests : IDisposable
 
         Assert.EndsWith(" · Paused", _status.Line);
         Assert.Equal(TrayIconState.Paused, _status.IconState);
+    }
+
+    private void Wait(int seconds)
+    {
+        for (var i = 0; i < seconds; i++)
+        {
+            _now += TimeSpan.FromSeconds(1);
+            _monitor.Tick();
+        }
+    }
+
+    [Theory]
+    [InlineData(9, "Pixel: -50dBm · Present")]
+    [InlineData(10, "Pixel: No signal for 10 s")] // still counts as present, but saying so would mislead
+    [InlineData(29, "Pixel: No signal for 29 s")]
+    [InlineData(45, "Pixel: No signal for 45 s")] // no longer in the list of nearby devices
+    [InlineData(60, "Pixel: Signal not detected · Away")] // the No-Signal Timeout
+    public void ASilentDevice_ShowsHowLong_UntilItCountsAsAway(int seconds, string expected)
+    {
+        Monitor("Pixel");
+
+        Wait(seconds);
+
+        Assert.Equal(expected, _status.Line);
+    }
+
+    [Fact]
+    public void ADeviceHeardAgain_ShowsItsSignalAtOnce()
+    {
+        Monitor("Pixel");
+        Wait(20);
+
+        _source.Advertise(0x001122334455, -55, "Pixel");
+        _monitor.OnSample(BleService.CreateDeviceGuid("00:11:22:33:44:55"), -55);
+
+        Assert.Equal("Pixel: -55dBm · Present", _status.Line);
+    }
+
+    [Fact]
+    public void ADeviceThatTimedOutQuickly_ShowsNoOldSignal()
+    {
+        _monitor.Configure(new Settings { SignalTimeout = 15000 });
+        Monitor("Pixel");
+
+        Wait(15); // away, and still in the list of nearby devices
+
+        Assert.Equal("Pixel: Signal not detected · Away", _status.Line);
+    }
+
+    [Fact]
+    public void OfSeveralDevices_OnlyThoseHeardLatelyCount()
+    {
+        _source.Advertise(0x001122334455, -50, "Pixel");
+        _source.Advertise(0x001122334466, -60, "Watch");
+        Guid[] ids = [BleService.CreateDeviceGuid("00:11:22:33:44:55"), BleService.CreateDeviceGuid("00:11:22:33:44:66")];
+        _ble.SetMonitoredDevices(ids);
+        _monitor.SetMonitoredDevices(ids);
+        Wait(10);
+        Assert.Equal("Detected 0/2, no signal", _status.Line);
+
+        _source.Advertise(0x001122334466, -60, "Watch");
+        _monitor.OnSample(ids[1], -60);
+        Assert.Equal("Detected 1/2, strongest -60dBm · Present", _status.Line);
     }
 
     [Fact]

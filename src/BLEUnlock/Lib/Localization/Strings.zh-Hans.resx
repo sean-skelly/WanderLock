@@ -264,6 +264,11 @@
     <comment>en: Last lock
 [draft]</comment>
   </data>
+  <data name="last_unlock" xml:space="preserve">
+    <value>上次解锁</value>
+    <comment>en: Last unlock
+[draft]</comment>
+  </data>
   <data name="license" xml:space="preserve">
     <value>许可证</value>
     <comment>en: License
@@ -352,8 +357,8 @@
 [draft]</comment>
   </data>
   <data name="password_info" xml:space="preserve">
-    <value>请使用你的 Windows 账户密码，而不是 PIN。密码将针对你的 Windows 账户加密保存。</value>
-    <comment>en: Use your Windows account password, not your PIN. It is stored encrypted for your Windows account.
+    <value>请使用你的 Windows 账户密码，而不是 PIN。密码保存后，只有 Windows 和这台电脑的管理员才能读取。</value>
+    <comment>en: Use your Windows account password, not your PIN. Only Windows and administrators of this PC can read it once it is stored.
 [draft]</comment>
   </data>
   <data name="password_not_set" xml:space="preserve">
@@ -363,6 +368,16 @@
   <data name="password_rejected" xml:space="preserve">
     <value>已保存的密码无法登录。如果你更改了 Windows 密码，请使用“设置密码…”。</value>
     <comment>en: The stored password didn't work. If your Windows password changed, use Set Password…
+[draft]</comment>
+  </data>
+  <data name="password_remove_failed" xml:space="preserve">
+    <value>无法移除密码：{0}</value>
+    <comment>en: The password could not be removed: {0}
+[draft]</comment>
+  </data>
+  <data name="password_removed" xml:space="preserve">
+    <value>已移除保存的密码。</value>
+    <comment>en: The stored password was removed.
 [draft]</comment>
   </data>
   <data name="password_save_failed" xml:space="preserve">
@@ -422,6 +437,11 @@
   <data name="release_notes" xml:space="preserve">
     <value>发布说明</value>
     <comment>en: Release Notes</comment>
+  </data>
+  <data name="remove_password" xml:space="preserve">
+    <value>移除密码</value>
+    <comment>en: Remove Password
+[draft]</comment>
   </data>
   <data name="remove_unlock_support" xml:space="preserve">
     <value>移除解锁支持…</value>
@@ -618,6 +638,11 @@
     <comment>en: Away After: {0}
 [draft]</comment>
   </data>
+  <data name="no_signal_for" xml:space="preserve">
+    <value>已 {0} 秒无信号</value>
+    <comment>en: No signal for {0} s
+[draft]</comment>
+  </data>
   <data name="no_signal_timeout" xml:space="preserve">
     <value>无信号超时：{0}</value>
     <comment>en: No-Signal Timeout: {0}
@@ -656,6 +681,11 @@
   <data name="unlock_pc_needs_setup" xml:space="preserve">
     <value>解锁电脑（需要设置）</value>
     <comment>en: Unlock the PC (needs setup)
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_needs_update" xml:space="preserve">
+    <value>解锁电脑（需要更新）</value>
+    <comment>en: Unlock the PC (needs update)
 [draft]</comment>
   </data>
   <data name="other_lock_unlock" xml:space="preserve">

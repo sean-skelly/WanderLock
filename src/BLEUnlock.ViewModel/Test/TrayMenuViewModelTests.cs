@@ -157,7 +157,24 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         var texts = Menu("Setup").Children.Select(i => i.IsSeparator ? "---" : i.Text);
 
-        Assert.Equal(["Start with Windows", "---", "Install Unlock Support…", "Set Password…", "---", "Log Detail: Normal"], texts);
+        Assert.Equal(["Start with Windows", "---", "Install Unlock Support…", "---", "Log Detail: Normal"], texts);
+    }
+
+    [Theory]
+    [InlineData(false, false, new[] { "Install Unlock Support…" })] // installing asks for the password itself
+    [InlineData(true, false, new[] { "Remove Unlock Support…", "Set Password…" })]
+    [InlineData(true, true, new[] { "Remove Unlock Support…", "Set Password…" })]
+    // A password left behind, for example by a test install that a restart ended, can still be removed.
+    [InlineData(false, true, new[] { "Install Unlock Support…", "Remove Unlock Support…" })]
+    public void Setup_OffersWhatTheUnlockSetupNeeds(bool isInstalled, bool hasPassword, string[] expected)
+    {
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(isInstalled);
+        _passwords.SetupGet(p => p.HasPassword).Returns(hasPassword);
+
+        var entries = Menu("Setup").Children.SkipWhile(i => i.Key != "separator-unlock").Skip(1).TakeWhile(i => !i.IsSeparator).ToList();
+
+        Assert.Equal(expected, entries.Select(i => i.Text));
+        Assert.All(entries, i => Assert.True(i.IsEnabled));
     }
 
     [Theory]
@@ -179,6 +196,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void HostActions_AreForwarded()
     {
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
         Submenu("Setup", "Set Password…").Invoke();
         Menu("About BLE Unlock Win").Invoke();
         Menu("Quit BLE Unlock Win").Invoke();
@@ -303,6 +321,24 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     [Fact]
+    public void AMonitoredDeviceSilentForTenSeconds_ShowsNoOldSignalInTheList()
+    {
+        var source = new FakeAdvertisementSource();
+        Create(new BleService(source, NoLog.Instance, () => _now));
+        source.Advertise(0x001122334455, -50, "Pixel");
+        source.Advertise(0x001122334466, -60, "Watch");
+        _devices.SetMonitoring(BleService.CreateDeviceGuid("00:11:22:33:44:55"), true, out _);
+        _monitor.SetMonitoredDevices(_ble.GetMonitoredUuids()); // the automation host's job in the app
+
+        _now += TimeSpan.FromSeconds(9);
+        Assert.Contains(DeviceItems(), i => i.Text == "Pixel  -50 dBm");
+
+        _now += TimeSpan.FromSeconds(1);
+        Assert.Contains(DeviceItems(), i => i is { Text: "Pixel (Signal not detected)", IsChecked: true });
+        Assert.Contains(DeviceItems(), i => i.Text == "Watch  -60 dBm"); // others are listed for 30 seconds, as before
+    }
+
+    [Fact]
     public void MonitoredDeviceNotNearby_IsNotDetected()
     {
         var unknown = Guid.NewGuid();
@@ -382,32 +418,36 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8);
 
-        var line = Assert.Single(_tray.BuildMenu(), i => i.Key == "last-lock");
+        var line = Assert.Single(Menu("Setup").Children, i => i.Key == "last-lock");
         Assert.Equal($"Last lock (dry run): {_wallClock:t}, away (Simulated Tag, -81 dBm)", line.Text);
         Assert.False(line.IsEnabled);
         // The lock is the latest action too: not repeated on a line of its own.
-        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Key == "last-action");
+        Assert.DoesNotContain(Menu("Setup").Children, i => i.Key == "last-action");
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Key is "last-lock" or "last-action"); // the top is for what is true now
     }
 
     [Fact]
-    public void LatestAction_AfterTheLock_IsShownBelowIt()
+    public void WhatHappenedLast_IsShownBelowLogDetail()
     {
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8);
 
         _automation.UnlockRequested(new UnlockRequest(SimulatedTag, -55, IsSimulated: true));
+        Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock"], LogEntries().Select(i => i.Key));
+        Assert.Equal($"Last unlock (dry run): {_wallClock:t} (Simulated Tag, -55 dBm)", LogEntries()[3].Text);
 
-        var texts = _tray.BuildMenu().Select(i => i.Key).ToList();
-        var line = Assert.Single(_tray.BuildMenu(), i => i.Key == "last-action");
-        Assert.Equal("Would unlock the PC (Simulated Tag)", line.Text);
-        Assert.False(line.IsEnabled);
-        Assert.Equal(texts.IndexOf("last-lock") + 1, texts.IndexOf("last-action"));
+        _automation.UserReturned(new PresenceUpdate(true, false, SimulatedTag, -55), wokeDisplay: false);
+        Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock", "last-action"], LogEntries().Select(i => i.Key));
+        Assert.Equal("Returned: Simulated Tag", LogEntries()[4].Text);
+        Assert.All(LogEntries().Skip(2), i => Assert.False(i.IsEnabled));
+
+        List<TrayMenuItem> LogEntries() => [.. Menu("Setup").Children.SkipWhile(i => i.Key != "separator-log")];
     }
 
     [Fact]
-    public void NoLatestAction_NoLine()
+    public void NothingHappenedYet_NoLines()
     {
-        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Key == "last-action");
+        Assert.DoesNotContain(Menu("Setup").Children, i => i.Key.StartsWith("last-"));
     }
 
     // ----- When Away -----
@@ -614,13 +654,58 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         // A new exe carries a new plug-in; the one installed by the old exe stays until it is installed again.
         _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
-        _unlockSupport.SetupGet(u => u.NeedsUpdate).Returns(true);
+        _unlockSupport.SetupGet(u => u.HasUpdate).Returns(true);
         var texts = Menu("Setup").Children.Select(i => i.Text).ToList();
 
         Menu("Setup").Children.Single(i => i.Text == "Update Unlock Support…").Invoke();
 
         _host.Verify(h => h.InstallUnlockSupport(), Times.Once);
         Assert.Equal(texts.IndexOf("Update Unlock Support…") + 1, texts.IndexOf("Remove Unlock Support…"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // updating asks for a missing password
+    public void APlugInThatDoesNotWorkWithThisApp_NeedsAnUpdate_WhichSetupOffers(bool hasPassword)
+    {
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
+        _unlockSupport.SetupGet(u => u.RequiresUpdate).Returns(true); // not HasUpdate: the carried one may be older
+        _passwords.SetupGet(p => p.HasPassword).Returns(hasPassword);
+
+        var unlock = Assert.Single(Menu("When Back").Children, i => i.Key == "unlock-pc");
+        Assert.Equal("Unlock the PC (needs update)", unlock.Text);
+        Assert.False(unlock.IsEnabled);
+        Assert.Single(Menu("Setup").Children, i => i.Text == "Update Unlock Support…");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // then nothing under When Back works without unlocking
+    public void WhileAnUpdateIsRequired_UnlockingIsAsGreyAsWithoutThePlugIn(bool wakesTheDisplay)
+    {
+        _settings.Change(s => s.WakeDisplayWhenBack = wakesTheDisplay);
+        _passwords.SetupGet(p => p.HasPassword).Returns(true);
+        var notInstalled = WhenBack();
+
+        _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
+        _unlockSupport.SetupGet(u => u.RequiresUpdate).Returns(true);
+
+        Assert.Equal(notInstalled, WhenBack());
+        Assert.DoesNotContain(Menu("Setup").Children, i => i.Text == "Set Password…"); // the update comes first
+
+        List<(string Key, bool IsEnabled, bool IsChecked)> WhenBack() =>
+            [.. Menu("When Back").Children.Select(i => (i.Key, i.IsEnabled, i.IsChecked))];
+    }
+
+    [Fact]
+    public void ANewerPlugInThatIsNotNeeded_OnlyShowsInSetup()
+    {
+        SetUpUnlocking();
+        _unlockSupport.SetupGet(u => u.HasUpdate).Returns(true);
+
+        var unlock = Assert.Single(Menu("When Back").Children, i => i.Key == "unlock-pc");
+        Assert.Equal("Unlock the PC", unlock.Text);
+        Assert.True(unlock.IsEnabled);
     }
 
     // ----- Devices -----
@@ -877,7 +962,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         source.Advertise(0x5A1122334401UL, -41, addressType: BleAddressType.Random,
             manufacturerData: new Dictionary<ushort, byte[]> { [0x004C] = [0x10, 0x02, 0x00, 0x00] });
 
-        Assert.Equal("MyPhone (iPhone)  -41 dBm", DeviceItems().Single().Text);
+        Assert.Equal("MyPhone (iPhone 18 Pro Max)  -41 dBm", DeviceItems().Single().Text);
     }
 
     [Fact]

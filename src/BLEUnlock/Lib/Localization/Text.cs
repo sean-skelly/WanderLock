@@ -59,6 +59,7 @@ public static class Text
     public static readonly TextKey IdentifyNearby = new("identify_nearby");
     public static readonly TextKey InstallUnlockSupport = new("install_unlock_support");
     public static readonly TextKey LastLock = new("last_lock");
+    public static readonly TextKey LastUnlock = new("last_unlock");
     public static readonly TextKey License = new("license");
     public static readonly TextKey LogDetail = new("log_detail");
     public static readonly TextKey LogDetailed = new("log_detailed");
@@ -73,6 +74,7 @@ public static class Text
     public static readonly TextKey MonitorStatusStrongestDetected = new("monitor_status_strongest_detected");
     public static readonly TextKey MonitoringDevice = new("monitoring_device");
     public static readonly TextKey NoMinimum = new("no_minimum");
+    public static readonly TextKey NoSignalFor = new("no_signal_for");
     public static readonly TextKey NoSignalTimeout = new("no_signal_timeout");
     public static readonly TextKey NotDetected = new("not_detected");
     public static readonly TextKey NotificationDeviceAway = new("notification_device_away");
@@ -102,6 +104,8 @@ public static class Text
     public static readonly TextKey PasswordInfo = new("password_info");
     public static readonly TextKey PasswordNotSet = new("password_not_set");
     public static readonly TextKey PasswordRejected = new("password_rejected");
+    public static readonly TextKey PasswordRemoved = new("password_removed");
+    public static readonly TextKey PasswordRemoveFailed = new("password_remove_failed");
     public static readonly TextKey PasswordSaveFailed = new("password_save_failed");
     public static readonly TextKey PauseMedia = new("pause_media");
     public static readonly TextKey PresenceAway = new("presence_away");
@@ -114,6 +118,7 @@ public static class Text
     public static readonly TextKey ReasonAway = new("reason_away");
     public static readonly TextKey ReasonLost = new("reason_lost");
     public static readonly TextKey ReleaseNotes = new("release_notes");
+    public static readonly TextKey RemovePassword = new("remove_password");
     public static readonly TextKey RemoveUnlockSupport = new("remove_unlock_support");
     public static readonly TextKey Returned = new("returned");
     public static readonly TextKey RunningHintText = new("running_hint_text");
@@ -130,6 +135,7 @@ public static class Text
     public static readonly TextKey UnknownDevice = new("unknown_device");
     public static readonly TextKey UnlockPc = new("unlock_pc");
     public static readonly TextKey UnlockPcNeedsSetup = new("unlock_pc_needs_setup");
+    public static readonly TextKey UnlockPcNeedsUpdate = new("unlock_pc_needs_update");
     public static readonly TextKey UnlockPcOnceDisplayOn = new("unlock_pc_once_display_on");
     public static readonly TextKey UnlockSupportInstallFailed = new("unlock_support_install_failed");
     public static readonly TextKey UnlockSupportNotIncluded = new("unlock_support_not_included");

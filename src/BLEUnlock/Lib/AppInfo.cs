@@ -10,13 +10,14 @@ public static class AppInfo
 
     /// <summary>
     /// The repository's LICENSE, shown in the About window: the MIT notice of the macOS app this ports, which
-    /// must go with every copy. A test keeps it identical to the file.
+    /// must go with every copy, and of this port. A test keeps it identical to the file.
     /// </summary>
     public const string License = """
         MIT License
 
         Copyright © 2019-2022 Takeshi Sone. MIT Licensed.
         Copyright © 2026 Skyearn. MIT Licensed.
+        Copyright © 2026 Sean Skelly. MIT Licensed.
 
         Permission is hereby granted, free of charge, to any person obtaining a copy
         of this software and associated documentation files (the "Software"), to deal

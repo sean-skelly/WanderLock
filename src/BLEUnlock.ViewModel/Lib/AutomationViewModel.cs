@@ -1,8 +1,8 @@
 namespace BLEUnlock.ViewModel;
 
 /// <summary>
-/// What automation last did, for the tray menu: when and why it last locked, and the latest action since
-/// (a return, or "Would unlock the PC" in a dry run).
+/// What automation last did, for the tray menu: when and why it last locked, when it last unlocked, and the
+/// latest action if it was neither (a return, for example).
 /// </summary>
 public sealed class AutomationViewModel : IAutomationReaction
 {
@@ -10,8 +10,9 @@ public sealed class AutomationViewModel : IAutomationReaction
     private readonly IStrings _strings;
     private readonly Func<DateTime> _clock;
     private (DateTime At, string What, string Why)? _lastLock;
+    private (DateTime At, string What, string For)? _lastUnlock;
 
-    /// <param name="clock">Local wall-clock time, for the last lock's time (default <see cref="DateTime.Now"/>).</param>
+    /// <param name="clock">Local wall-clock time, for the times of the last lock and unlock (default <see cref="DateTime.Now"/>).</param>
     public AutomationViewModel(IWorkstation workstation, IDeviceDirectory devices, IStrings strings, Func<DateTime>? clock = null)
     {
         ArgumentNullException.ThrowIfNull(workstation);
@@ -29,8 +30,10 @@ public sealed class AutomationViewModel : IAutomationReaction
     /// <summary>The latest thing automation did (or in a dry run would have done); empty until then.</summary>
     public string LastActionText { get; private set; } = "";
 
-    /// <summary>Whether the latest action is the lock <see cref="LastLockText"/> already describes.</summary>
-    public bool LastActionIsLock { get; private set; }
+    /// <summary>
+    /// Whether <see cref="LastLockText"/> or <see cref="LastUnlockText"/> already describes the latest action.
+    /// </summary>
+    public bool LastActionHasItsOwnLine { get; private set; }
 
     /// <summary>
     /// When and why the PC was last locked (or the display turned off), kept after the user returns, so an unexpected
@@ -38,21 +41,50 @@ public sealed class AutomationViewModel : IAutomationReaction
     /// </summary>
     public string LastLockText { get; private set; } = "";
 
-    /// <summary>Bring the last lock's time up to date (it gains the date once the lock is from an earlier day).</summary>
+    /// <summary>
+    /// When the app last unlocked the PC, and for which device (in a dry run: when it would have). Not for an unlock by
+    /// hand. Empty until then.
+    /// </summary>
+    public string LastUnlockText { get; private set; } = "";
+
+    /// <summary>Bring the times up to date (they gain the date once they are from an earlier day).</summary>
     public void Refresh()
     {
-        if (_lastLock is { } last)
-        {
-            // The time alone while it is today, with the date once it isn't.
-            var at = last.At.Date == _clock().Date ? last.At.ToString("t") : last.At.ToString("g");
-            LastLockText = $"{last.What}: {at}, {last.Why}";
-        }
+        if (_lastLock is { } locked)
+            LastLockText = $"{locked.What}: {TimeOf(locked.At)}, {locked.Why}";
+        if (_lastUnlock is { } unlocked)
+            LastUnlockText = $"{unlocked.What}: {TimeOf(unlocked.At)} ({unlocked.For})";
     }
 
-    public void UnlockRequested(UnlockRequest request) =>
-        SetAction(request.IsSimulated
-            ? _strings.Format(Text.ActionWouldUnlock, DeviceName(request.Device))
-            : _strings.Format(Text.ActionUnlockRequested, DeviceName(request.Device)));
+    /// <summary>The time alone while it is today, with the date once it isn't.</summary>
+    private string TimeOf(DateTime at) => at.ToString(at.Date == _clock().Date ? "t" : "g");
+
+    public void UnlockRequested(UnlockRequest request)
+    {
+        if (request.IsSimulated)
+        {
+            SetAction(_strings.Format(Text.ActionWouldUnlock, DeviceName(request.Device)), hasItsOwnLine: true);
+            SetLastUnlock(request); // nothing more will come of it
+        }
+        else
+            SetAction(_strings.Format(Text.ActionUnlockRequested, DeviceName(request.Device)));
+    }
+
+    public void Unlocked(UnlockRequest request)
+    {
+        LastActionHasItsOwnLine = true;
+        SetLastUnlock(request);
+    }
+
+    private void SetLastUnlock(UnlockRequest request)
+    {
+        _lastUnlock = (_clock(), $"{_strings[Text.LastUnlock]}{DryRunSuffix}", $"{DeviceName(request.Device)}{SignalSuffix(request.Rssi)}");
+        Refresh();
+    }
+
+    private string DryRunSuffix => IsDryRun ? $" ({_strings[Text.DryRunTag]})" : "";
+
+    private static string SignalSuffix(int? rssi) => rssi is { } value ? $", {value} dBm" : "";
 
     public void AutomaticallyLocked(AwayAction locked)
     {
@@ -70,12 +102,12 @@ public sealed class AutomationViewModel : IAutomationReaction
             _                      => _strings[Text.LastLock],
         };
 #pragma warning restore IDE0055
-        var rssi = locked.Rssi is { } value ? $", {value} dBm" : "";
-        SetAction($"{action} ({ReasonText(locked.Reason)}: {DeviceName(locked.Device)}{rssi})", isLock: true);
+        // A lost device has only an old signal, which says nothing about the lock.
+        var rssi = locked.Reason == AwayReason.Lost ? "" : SignalSuffix(locked.Rssi);
+        SetAction($"{action} ({ReasonText(locked.Reason)}: {DeviceName(locked.Device)}{rssi})", hasItsOwnLine: true);
 
-        var dryRun = IsDryRun ? $" ({_strings[Text.DryRunTag]})" : "";
         // The time is added in Refresh, which also adds the date once the lock is from an earlier day.
-        _lastLock = (_clock(), $"{what}{dryRun}", $"{ReasonText(locked.Reason)} ({DeviceName(locked.Device)}{rssi})");
+        _lastLock = (_clock(), $"{what}{DryRunSuffix}", $"{ReasonText(locked.Reason)} ({DeviceName(locked.Device)}{rssi})");
         Refresh();
     }
 
@@ -87,9 +119,9 @@ public sealed class AutomationViewModel : IAutomationReaction
             : _strings.Format(Text.Returned, device));
     }
 
-    private void SetAction(string text, bool isLock = false)
+    private void SetAction(string text, bool hasItsOwnLine = false)
     {
-        LastActionIsLock = isLock;
+        LastActionHasItsOwnLine = hasItsOwnLine;
         LastActionText = text;
     }
 

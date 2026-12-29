@@ -14,6 +14,7 @@ public sealed class DeviceMenuTests : IDisposable
     private readonly SettingsEditor _editor;
     private readonly DeviceViewModel _devices;
     private readonly Mock<ITrayHost> _host = new();
+    private readonly ProximityMonitor _monitor = new(() => TimeSpan.Zero, new Settings());
     private readonly DeviceMenu _menu;
 
     public DeviceMenuTests()
@@ -21,7 +22,7 @@ public sealed class DeviceMenuTests : IDisposable
         _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
         _editor = new SettingsEditor(_settings);
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
-        _menu = new DeviceMenu(_ble, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object);
+        _menu = new DeviceMenu(_ble, _monitor, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object);
     }
 
     public void Dispose() => Directory.Delete(_dir, recursive: true);
@@ -85,7 +86,7 @@ public sealed class DeviceMenuTests : IDisposable
             ble.SetMonitoredDevices([Hidden]);
             now += BleService.DiscoveryWindow + TimeSpan.FromSeconds(1);
         }
-        var menu = new DeviceMenu(ble, _devices, new NearbyIdentifier(ble), _editor, TestStrings.English, _host.Object);
+        var menu = new DeviceMenu(ble, _monitor, _devices, new NearbyIdentifier(ble), _editor, TestStrings.English, _host.Object);
         return menu.Build(showDetails).Children.Single(i => i.Key == $"device:{Hidden}").Text;
     }
 
@@ -129,11 +130,12 @@ public sealed class DeviceMenuTests : IDisposable
     [Fact]
     public void NullArguments_AreRejected()
     {
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(null!, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object));
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _devices, null!, _editor, TestStrings.English, _host.Object));
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, null!, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object));
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _devices, new NearbyIdentifier(_ble), null!, TestStrings.English, _host.Object));
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _devices, new NearbyIdentifier(_ble), _editor, null!, _host.Object));
-        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, null!));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, null!, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(null!, _monitor, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _monitor, _devices, null!, _editor, TestStrings.English, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _monitor, null!, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _monitor, _devices, new NearbyIdentifier(_ble), null!, TestStrings.English, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _monitor, _devices, new NearbyIdentifier(_ble), _editor, null!, _host.Object));
+        Assert.Throws<ArgumentNullException>(() => new DeviceMenu(_ble, _monitor, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, null!));
     }
 }

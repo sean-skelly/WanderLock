@@ -17,13 +17,14 @@ public sealed unsafe partial class UnlockFlowTests
 
     private TimeSpan _now = TimeSpan.FromSeconds(100);
     private SecurityIdentifier? _signedIn; // the user signed in to the lock screen's session, for a "logon"
+    private string? _stored; // the locked user's password, as the vault has it
     private readonly Mock<ICredentialProviderEvents> _events = new();
     private readonly BleUnlockCredentialProvider _provider;
 
     public UnlockFlowTests()
     {
         _events.Setup(e => e.CredentialsChanged(It.IsAny<nuint>())).Returns(HResults.S_OK);
-        _provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
+        _provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null);
     }
 
     // The user and user array stay hand-written: their methods take raw pointers, which Moq can't set up.
@@ -63,8 +64,14 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(HResults.S_OK, provider.Advise(_events.Object, 7));
     }
 
-    private static UnlockReply Request(BleUnlockCredentialProvider provider, string password) =>
-        provider.RequestUnlock(password.ToCharArray());
+    private char[]? ReadStored(SecurityIdentifier user) => user.Value == UserSid ? _stored?.ToCharArray() : null;
+
+    /// <summary>The app's request, with <paramref name="password"/> stored for the user.</summary>
+    private UnlockReply Request(BleUnlockCredentialProvider provider, string password)
+    {
+        _stored = password;
+        return provider.RequestUnlock();
+    }
 
     private ICredentialProviderCredential2 OfferedCredential()
     {
@@ -102,6 +109,60 @@ public sealed unsafe partial class UnlockFlowTests
     }
 
     [Fact]
+    public void WithoutAStoredPassword_TheAppIsTold_AndNothingIsOffered()
+    {
+        LockScreen();
+
+        Assert.Equal(UnlockReply.NoPassword, _provider.RequestUnlock());
+
+        _events.VerifyNoOtherCalls();
+        Assert.Equal(HResults.S_OK, _provider.GetCredentialCount(out var count, out _, out _));
+        Assert.Equal(0u, count);
+    }
+
+    [Fact]
+    public void APasswordThatCannotBeRead_CountsAsNone()
+    {
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", _ => throw new IOException("disk"),
+            () => _signedIn, startServer: _ => null);
+        LockScreen(provider);
+
+        Assert.Equal(UnlockReply.NoPassword, provider.RequestUnlock());
+    }
+
+    [Fact]
+    public void ThePassword_IsNotRead_WhileThereIsNothingToUnlock()
+    {
+        var reads = 0;
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", _ =>
+        {
+            reads++;
+            return null;
+        }, () => _signedIn, startServer: _ => null);
+
+        Assert.Equal(UnlockReply.NotLocked, provider.RequestUnlock());
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
+    public void TheLockScreenGoing_WhileThePasswordIsRead_LeavesNothingBehind()
+    {
+        char[] read = [.. "pw"];
+        BleUnlockCredentialProvider? provider = null;
+        provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", _ =>
+        {
+            provider!.UnAdvise();
+            return read;
+        }, () => _signedIn, startServer: _ => null);
+        LockScreen(provider);
+
+        Assert.Equal(UnlockReply.NotLocked, provider.RequestUnlock());
+
+        Assert.Null(provider.TakePassword());
+        Assert.Equal(new char[2], read); // wiped
+    }
+
+    [Fact]
     public void TheCredential_SignsTheUserIn_Once()
     {
         LockScreen();
@@ -125,7 +186,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void AFailedPackageLookup_OffersNoCredential_AndUsesUpThePassword()
     {
         // The lookup comes before the password is packed, so nothing packed is left behind in unmanaged memory.
-        var provider = new BleUnlockCredentialProvider(() => _now, () => throw new InvalidOperationException("LSA"), "THISPC", () => _signedIn,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => throw new InvalidOperationException("LSA"), "THISPC", ReadStored, () => _signedIn,
             startServer: _ => null);
         LockScreen(provider);
         Request(provider, "pw");
@@ -204,7 +265,7 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(UnlockReply.PasswordRejected, Request(_provider, "old password"));
 
         // The next lock screen creates a new provider, which starts afresh.
-        var nextLock = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
+        var nextLock = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null);
         LockScreen(nextLock);
         Assert.Equal(UnlockReply.Accepted, Request(nextLock, "new password"));
     }
@@ -227,7 +288,7 @@ public sealed unsafe partial class UnlockFlowTests
     {
         var expiries = new List<Action>();
         var stopped = 0;
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null,
             schedule: (_, action) =>
             {
                 expiries.Add(action);
@@ -265,7 +326,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void ARequestNobodyTakes_IsWipedByTheTimer()
     {
         var expiries = new List<Action>();
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null,
             schedule: (delay, action) =>
             {
                 Assert.Equal(PendingPassword.Lifetime, delay);
@@ -331,7 +392,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void TheSignInAfterARestart_IsLeftAlone()
     {
         var started = 0;
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => null, startServer: _ =>
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => null, startServer: _ =>
         {
             started++;
             return null;
@@ -422,7 +483,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void ThePipe_OpensForTheSignedInUser_AmongSeveral()
     {
         var started = new List<string>();
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => new SecurityIdentifier(UserSid),
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => new SecurityIdentifier(UserSid),
             startServer: sid =>
             {
                 started.Add(sid.Value);
@@ -437,7 +498,7 @@ public sealed unsafe partial class UnlockFlowTests
     [Fact]
     public void IfTheSignedInUserCannotBeFound_ALogonIsLeftAlone()
     {
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored,
             () => throw new InvalidOperationException("WTS"), startServer: _ => null);
 
         Assert.False(LogonScreen(provider, new FakeUser(UserSid, "alex")));
@@ -448,7 +509,7 @@ public sealed unsafe partial class UnlockFlowTests
     [Fact]
     public void AnUnlock_DoesNotDependOnFindingTheSignedInUser()
     {
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored,
             () => throw new InvalidOperationException("WTS"), startServer: _ => null);
         LockScreen(provider);
 
@@ -468,7 +529,7 @@ public sealed unsafe partial class UnlockFlowTests
     {
         var started = new List<string>();
         var stopped = 0;
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: sid =>
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: sid =>
         {
             started.Add(sid.Value);
             return new Disposable(() => stopped++);
@@ -593,7 +654,7 @@ public sealed unsafe partial class UnlockFlowTests
     public void RequestsTimersSignInsAndUnadvise_AtOnce_NeverDeadlock_AndUseEachPasswordOnce()
     {
         // The pipe thread, the expiry timers and LogonUI's thread all reach the provider at once.
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null,
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null,
             schedule: (_, action) => new Timer(_ => action(), null, TimeSpan.FromMilliseconds(Random.Shared.Next(0, 3)),
                 Timeout.InfiniteTimeSpan));
         LockScreen(provider);
@@ -670,7 +731,7 @@ public sealed unsafe partial class UnlockFlowTests
     {
         // For a domain account the lookup may wait on the network; LogonUI calls on the thread that draws the lock screen.
         using var never = new ManualResetEventSlim();
-        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC",
+        var provider = new BleUnlockCredentialProvider(() => _now, () => Negotiate, "THISPC", ReadStored,
             () =>
             {
                 never.Wait(TestContext.Current.CancellationToken);
@@ -695,7 +756,7 @@ public sealed unsafe partial class UnlockFlowTests
             {
                 never.Wait(TestContext.Current.CancellationToken);
                 return Negotiate;
-            }, "THISPC", () => _signedIn, startServer: _ => null)
+            }, "THISPC", ReadStored, () => _signedIn, startServer: _ => null)
         { AnswerLimit = TimeSpan.FromMilliseconds(50) };
         LockScreen(provider);
         Assert.Equal(UnlockReply.Accepted, Request(provider, "pw"));
@@ -716,7 +777,7 @@ public sealed unsafe partial class UnlockFlowTests
         // through to native code would end LogonUI.
         var fail = false;
         var provider = new BleUnlockCredentialProvider(() => fail ? throw new InvalidOperationException("broken") : _now,
-            () => Negotiate, "THISPC", () => _signedIn, startServer: _ => null);
+            () => Negotiate, "THISPC", ReadStored, () => _signedIn, startServer: _ => null);
         LockScreen(provider);
         Assert.Equal(UnlockReply.Accepted, Request(provider, "pw"));
         var native = ComInterfaceMarshaller<ICredentialProvider>.ConvertToUnmanaged(provider);

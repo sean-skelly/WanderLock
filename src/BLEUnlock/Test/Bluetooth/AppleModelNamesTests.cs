@@ -9,6 +9,23 @@ public class AppleModelNamesTests
     [InlineData("AppleTV11,1", "Apple TV 4K (2nd generation)")]
     [InlineData("iPhone17,1", "iPhone 16 Pro")]       // added since
     [InlineData("iPhone17,5", "iPhone 16e")]
+    [InlineData("iPhone18,4", "iPhone Air")]
+    [InlineData("iPhone19,2", "iPhone 18 Pro")]
+    [InlineData("iPhone19,3", "iPhone 18 Pro Max")]   // one number for the US, one for elsewhere
+    [InlineData("iPhone19,7", "iPhone 18 Pro Max")]
+    [InlineData("iPad13,18", "iPad (10th generation)")]
+    [InlineData("iPad14,5", "iPad Pro 12.9-inch (6th generation)")]
+    [InlineData("iPad15,7", "iPad (A16)")]
+    [InlineData("iPad16,1", "iPad mini (A17 Pro)")]   // Wi-Fi
+    [InlineData("iPad16,2", "iPad mini (A17 Pro)")]   // Wi-Fi + Cellular
+    [InlineData("iPad16,6", "iPad Pro 13-inch (M4)")]
+    [InlineData("iPad16,8", "iPad Air 11-inch (M4)")]
+    [InlineData("iPad17,1", "iPad Pro 11-inch (M5)")]
+    [InlineData("Watch6,18", "Apple Watch Ultra")]
+    [InlineData("Watch7,16", "Apple Watch SE 3")]
+    [InlineData("Watch8,2", "Apple Watch Series 12")]
+    [InlineData("AppleTV14,1", "Apple TV 4K (3rd generation)")]
+    [InlineData("AudioAccessory6,1", "HomePod (2nd generation)")]
     [InlineData(" iPhone15,2 ", "iPhone 14 Pro")]
     [InlineData("Mac16,11", "Mac mini (M4 Pro, 2024)")]       // Macs, from Apple's support pages
     [InlineData("Mac16,10", "Mac mini (M4, 2024)")]
@@ -23,13 +40,13 @@ public class AppleModelNamesTests
     }
 
     [Theory]
-    [InlineData("iPhone19,3", "iPhone")]              // the user's phone (2026): newer than the table
-    [InlineData("iPad16,6", "iPad")]
-    [InlineData("Watch9,1", "Apple Watch")]
+    [InlineData("iPhone99,3", "iPhone")]              // newer than the table
+    [InlineData("iPad99,6", "iPad")]
+    [InlineData("Watch99,1", "Apple Watch")]
     [InlineData("MacBookPro99,1", "Mac")]
     [InlineData("Mac99,1", "Mac")]
     [InlineData("iMac99,1", "Mac")]
-    [InlineData("AudioAccessory6,1", "HomePod")]
+    [InlineData("AudioAccessory99,1", "HomePod")]
     public void UnknownAppleIdentifiers_GiveTheirFamily(string model, string family)
     {
         Assert.Equal(family, AppleModelNames.Describe(model));
@@ -56,6 +73,7 @@ public class AppleModelNamesTests
     [InlineData("MyPhone", "iPhone14,5", "MyPhone (iPhone 13)")]
     [InlineData("iPhone", "iPhone14,5", "iPhone 13")]
     [InlineData("Mac", "Mac16,11", "Mac mini (M4 Pro, 2024)")]
+    [InlineData("iPad", "iPad16,1", "iPad mini (A17 Pro)")]
     [InlineData("Mac", "MacBookPro18,1", "MacBook Pro (16-inch, 2021)")]
     [InlineData("Mac mini (M4 Pro, 2024)", "Mac16,11", "Mac mini (M4 Pro, 2024)")] // named after its model
     [InlineData("Mac", "Mac99,1", "Mac (Mac99,1)")]                // newer than the table

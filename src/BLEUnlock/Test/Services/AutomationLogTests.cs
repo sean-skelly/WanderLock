@@ -76,7 +76,7 @@ public class AutomationLogTests
     [Fact]
     public void EachReasonForNotAskingThePlugIn_HasItsOwnLine()
     {
-        var failures = Enum.GetValues<UnlockRequestResult>().Except([UnlockRequestResult.Sent, UnlockRequestResult.PasswordRejected]).ToList();
+        var failures = Enum.GetValues<UnlockRequestResult>().Except([UnlockRequestResult.Sent, UnlockRequestResult.PasswordRejected, UnlockRequestResult.NoPassword]).ToList();
 
         foreach (var failure in failures)
             _automation.UnlockNotSent(failure);

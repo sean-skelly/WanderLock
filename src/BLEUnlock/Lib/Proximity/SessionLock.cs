@@ -85,9 +85,14 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
     }
 
     /// <summary>
-    /// The stored password failed: no more attempts during this lock (Windows locks accounts out after repeated failures).
+    /// The stored password failed: no more attempts during this lock (Windows locks accounts out after repeated failures),
+    /// and the request it was used for doesn't explain a later unlock.
     /// </summary>
-    public void PasswordWasRejected() => _passwordRejected = true;
+    public void PasswordWasRejected()
+    {
+        _passwordRejected = true;
+        _lastRequest = null;
+    }
 
     /// <summary>True the first time: the missing password is reported once per lock.</summary>
     public bool ShouldWarnAboutMissingPassword()

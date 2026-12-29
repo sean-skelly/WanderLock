@@ -12,12 +12,12 @@ How a release of BLE Unlock Win is numbered, built, checked and published, and w
 - **Automation locks for real** since 2026-12-28; `--dry-run` only reports what it would do.
 - **Devices followed by name only lock by default:** the decision 16 setting, *When Back* → *Unlock with Devices Recognised by Name*, is off unless the user turns it on (PLAN.md §6 decision 16).
 - **The build works:** `dotnet publish` gives one `BLEUnlockWin.exe` (about 86 MB) with the .NET runtime and the sign-in plug-in inside (README "Release Build").
-- **Versions come from publishing:** `-p:Version=1.3.0`; a build not given one reports 0.0.0 (`BLEUnlock.Wpf.csproj`, `BuildInfo.Version`). The sign-in plug-in built into the exe gets the same version.
-- **A new exe updates the installed plug-in on request:** when the installed plug-in isn't the one the exe carries (compared by SHA-256), the menu offers **Update Unlock Support…**, which installs the carried one with one UAC prompt.
+- **Versions come from publishing:** `-p:Version=1.3.0`; a build not given one reports 0.0.0 (`BLEUnlock.Wpf.csproj`, `BuildInfo.Version`). The sign-in plug-in built into the exe has a version of its own (below).
+- **A new exe updates the installed plug-in on request:** when the exe carries a newer plug-in than the installed one, the menu offers **Update Unlock Support…**, which installs the carried one with one UAC prompt.
 - **Update checks are built but off** while the repository is private (`AppServices.UpdateChecksEnabled`): GitHub's API answers 404 for a private repository.
 - **Not code-signed.** SmartScreen warns; Smart App Control blocks the exe outright.
 - **Built by hand** on the developer's PC; there is no CI. The SDK is pinned in `global.json`: 11.0.101, or a later patch in the same band (11.0.1xx).
-- **The unlock path hasn't been tried on a real lock screen yet** (the VM test in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md)).
+- **The unlock path works on a real lock screen** with a local and a Microsoft account, from a Debug build (2026-12-29). Not yet tried: the plug-in from a release build ([`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md)).
 
 ---
 
@@ -29,7 +29,21 @@ How a release of BLE Unlock Win is numbered, built, checked and published, and w
   - a beta must have a higher number than the release before it, and the final release a number of its own or the same one;
   - someone running `1.3.0-beta.2` is **not** offered the final `1.3.0`, since both report 1.3.0. Tell beta users directly.
 - **Never reuse or move a tag** once it has been pushed: the update check and anyone's download refer to it.
-- **What the parts mean:** MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
+- **What the parts mean,** for the app: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
+
+### The sign-in plug-in's own version
+
+The plug-in follows [SemVer](https://semver.org) separately from the app (PLAN.md §6 decision 19), so that a new app doesn't ask everyone to update a plug-in that still works. **Raise its version in every release that changes it,** in `BLEUnlock.Windows.CredentialProvider.csproj`; without that, nobody is offered the new one.
+
+| Raise | When | `PlugInVersion.Required` | What users see |
+|---|---|---|---|
+| MAJOR | An app and a plug-in from either side of the change don't understand each other: the unlock request, or where or how the password is stored | Raise it to the new version | "Unlock the PC (needs update)", and no automatic unlock until they choose **Update Unlock Support…** |
+| MINOR | It can do something new, and still works with older apps. | Raise it only if the app can't do without the new part | The same if raised; otherwise only the **Update Unlock Support…** entry |
+| PATCH | Fixes only, security fixes included: nothing new, nothing broken | Leave it: it has no patch number | Only the **Update Unlock Support…** entry |
+
+**Raising a number sets the ones after it back to 0:** after 1.4.2 comes 1.4.3, 1.5.0 or 2.0.0.
+
+The numbers say only what works together, not how urgent an update is. When `Required` is raised, say in the release notes that unlock support must be updated; after a security fix, that it should be.
 
 ---
 
@@ -94,8 +108,8 @@ What changed for users, anything they must do (for example choose **Update Unloc
 
 In order of importance. Code changes are test-first, as everywhere in this project.
 
-1. **Replacing a plug-in the lock screen has loaded** isn't checked. Removing one that is in use already falls back to deleting it at the next restart; installing over one doesn't. Check in the VM whether installing over a loaded plug-in can fail (normally LogonUI isn't running while the user is signed in), and handle it the same way if it can.
-2. **The port's own copyright line**, before going public: add `Copyright © 2026 <name>` under the two existing lines in `LICENSE`, which must stay as they are (the MIT License requires it). `AppInfo.License`, which the About window shows, needs the same line; a test compares the two. The name is still to be chosen (below).
+1. ✅ **Replacing a plug-in the lock screen has used** works (2026-12-29, PLAN.md check H3). Not tried: while another user of the PC is at the lock screen.
+2. ✅ **The port's own copyright line** (2026-12-29): in `LICENSE` and `AppInfo.License`, which the About window shows; a test compares the two. The macOS authors' two lines must stay as they are (the MIT License requires it).
 3. **Going public** (decision 11): make the repository public, set `AppServices.UpdateChecksEnabled` to `true`, and check that an older build finds the release.
 4. **Code signing** (decision 14), before announcing the app: likely Microsoft's Trusted Signing (Artifact Signing), signing the exe and the plug-in DLL inside it. Until then Smart App Control blocks the app.
 
@@ -108,4 +122,3 @@ In order of importance. Code changes are test-first, as everywhere in this proje
 | Where releases are built | By hand on the developer's PC (as now); or a GitHub Actions workflow on a Windows runner, started by pushing a tag | By hand for the first releases. A workflow once signing is set up: the signing service works from a workflow, and a build from a public workflow can be traced to its source. |
 | The first version number | `0.1.0` (not ready for everyone), or `1.0.0` | `0.1.0` until the unlock path has passed the VM test and signing is in place. |
 | Release notes | Written for each GitHub release only, or also kept in a `CHANGELOG.md` | GitHub releases only: the update dialog's Open Releases button goes there. |
-| The name in the port's copyright line | A real name, a nickname or GitHub user name, or "BLE Unlock Win contributors" | The same name as on the commits, chosen before going public. No email address. |

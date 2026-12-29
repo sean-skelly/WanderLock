@@ -116,6 +116,45 @@ public class ProximityMonitorTests
     }
 
     [Fact]
+    public void CloseForLongEnough_CountsAsPresent_WithoutWaitingForAnotherSample()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        TickAt(60); // never seen → lost
+        _updates.Clear();
+        foreach (var t in new[] { 61, 61.3 })
+        {
+            At(t);
+            _monitor.OnSample(Phone, -55);
+        }
+        Assert.False(_monitor.Presence); // two samples, but not yet for StableCloseDuration
+
+        TickAt(62);
+
+        Assert.True(_monitor.HasStableUnlockEvidence());
+        Assert.True(_monitor.Presence);
+        Assert.False(_monitor.IsAway);
+        Assert.Equal([new PresenceUpdate(IsBack: true, IsAway: false, Phone, -55)], _updates);
+    }
+
+    [Fact]
+    public void CloseSamplesFollowedBySilence_DoNotCountAsPresent()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        TickAt(60);
+        _updates.Clear();
+        foreach (var t in new[] { 61, 61.3 })
+        {
+            At(t);
+            _monitor.OnSample(Phone, -55);
+        }
+
+        TickAt(67); // longer than MaximumSampleGap
+
+        Assert.True(_monitor.IsAway);
+        Assert.Empty(_updates);
+    }
+
+    [Fact]
     public void FreshCloseEvidence_NotifiesEvenWhenAlreadyPresent()
     {
         // macOS: close evidence after a display wake or short dropout re-runs the unlock path.
@@ -514,6 +553,35 @@ public class ProximityMonitorTests
         Samples(Phone, -90, 0, 10);
 
         Assert.True(_monitor.IsAway);
+    }
+
+    [Fact]
+    public void SilentFor_IsTheTimeSinceTheLastSample_AlsoAfterTheSignalTimeout()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        TickAt(4);
+        Assert.Equal(TimeSpan.FromSeconds(4), _monitor.SilentFor(Phone)); // never heard: since monitoring started
+
+        Samples(Phone, -50, 5, 7);
+        Assert.Equal(TimeSpan.Zero, _monitor.SilentFor(Phone));
+
+        TickAt(70);
+        Assert.True(_monitor.IsAway);
+        Assert.Equal(TimeSpan.FromSeconds(63), _monitor.SilentFor(Phone));
+    }
+
+    [Fact]
+    public void SilentFor_IsUnknown_AfterASuspension_AndForOtherDevices()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        Samples(Phone, -50, 0, 2);
+
+        _monitor.Suspend();
+        _monitor.Resume();
+        TickAt(100);
+
+        Assert.Null(_monitor.SilentFor(Phone));
+        Assert.Null(_monitor.SilentFor(Watch));
     }
 
     [Fact]

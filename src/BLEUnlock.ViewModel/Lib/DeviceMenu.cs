@@ -4,7 +4,7 @@ namespace BLEUnlock.ViewModel;
 /// The tray menu's Devices submenu: the pairing hint, the devices nearby and the monitored ones, with how each is
 /// named and described, and the weakest signal listed.
 /// </summary>
-public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyIdentifier identifier, SettingsEditor settings,
+public sealed class DeviceMenu(IBleService ble, ProximityMonitor monitor, DeviceViewModel devices, NearbyIdentifier identifier, SettingsEditor settings,
     IStrings strings, ITrayHost host)
 {
     /// <summary>The most nearby devices listed, not counting monitored ones.</summary>
@@ -13,6 +13,7 @@ public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyI
     private static readonly int[] MinimumLevels = [.. Enumerable.Range(0, 12).Select(i => -40 - 5 * i)];
 
     private readonly IBleService _ble = ble ?? throw new ArgumentNullException(nameof(ble));
+    private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly DeviceViewModel _devices = devices ?? throw new ArgumentNullException(nameof(devices));
     private readonly NearbyIdentifier _identifier = identifier ?? throw new ArgumentNullException(nameof(identifier));
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -59,7 +60,9 @@ public sealed class DeviceMenu(IBleService ble, DeviceViewModel devices, NearbyI
         {
             var id = device.Uuid;
             var isMonitored = monitored.Contains(id);
-            items.Add(new TrayMenuItem($"{LabelOf(device, showDetails)}  {device.Rssi} dBm", () => SetMonitoring(id, !isMonitored),
+            var label = LabelOf(device, showDetails);
+            var text = isMonitored && TrayStatus.IsSilent(id, _monitor) ? $"{label} ({_strings[Text.NotDetected]})" : $"{label}  {device.Rssi} dBm";
+            items.Add(new TrayMenuItem(text, () => SetMonitoring(id, !isMonitored),
                 isChecked: isMonitored, key: isMonitored ? KeyOf(id) : EntryKeyOf(device), isListEntry: true, isDimmed: !device.HasStableAddress));
         }
 
