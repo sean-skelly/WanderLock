@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Net.Http;
 
 namespace BLEUnlock.Wpf;
@@ -26,36 +27,52 @@ public sealed class AppServices : IDisposable
     private readonly List<IDisposable> _owned = [];
     private bool _disposed;
 
-    /// <param name="settingsFilePath">Settings file location; defaults to <see cref="SettingsService.DefaultFilePath"/>.</param>
-    /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>).</param>
-    /// <param name="liveLocking">Lock and unlock for real instead of the dry run (<c>--live</c>, for a test machine).</param>
-    public AppServices(string? settingsFilePath = null, bool simulateBluetooth = false, bool liveLocking = false)
+    /// <param name="settingsFilePath">Settings file location; defaults to <see cref="SettingsService.DefaultFilePath"/>. With
+    /// another one, the logs go to a <c>logs</c> folder beside it.</param>
+    /// <param name="simulateBluetooth">Use the three simulated devices instead of real Bluetooth (<c>--simulate</c>), and log
+    /// nothing: what they do would only confuse.</param>
+    /// <param name="dryRun">Report automatic locks and unlocks instead of making them (<c>--dry-run</c>, <c>--simulate</c>).</param>
+    /// <param name="created">Called once every service exists, as the last step of starting; for tests of a failing start.</param>
+    public AppServices(string? settingsFilePath = null, bool simulateBluetooth = false, bool dryRun = false, Action? created = null)
     {
         try
         {
             // UI text in the Windows display language (falls back to English)
             Strings = new ResourceStrings();
 
+            // The log, as detailed as the settings say; Normal until they are loaded. A new day's file starts with what
+            // the app is and how it is set up.
+            string version() => $"{AppInfo.Name} {BuildInfo.Version}{(BuildInfo.IsDevelopmentBuild ? " (development build)" : "")}{(dryRun ? ", dry run" : "")}, Windows {Environment.OSVersion.Version}";
+            string settingsLine() => $"Settings: {SettingsText.All(Settings!.Settings)}";
+            var logPath = settingsFilePath is null ? WindowsLogFolder.DefaultPath
+                : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsFilePath))!, "logs");
+            Func<IReadOnlyList<string>> introduction = () => []; // the first file gets these lines below, as they are known
+            Log = simulateBluetooth ? NoLog.Instance
+                : new RedactingLog(new FileLog(logPath, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
+                    () => introduction()),
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
             // Settings and secrets (paired-device keys, the unlock password), encrypted for the user's account
             var protector = new DpapiSecretProtector();
-            Settings = new SettingsService(settingsFilePath ?? SettingsService.DefaultFilePath, protector);
-            Passwords = new PasswordStore(PasswordStore.DefaultPath, protector);
+            Settings = new SettingsService(settingsFilePath ?? SettingsService.DefaultFilePath, protector, Log);
+            // Only now: they say whether anything is to be logged.
+            Log.Info($"Started: {version()}");
+            Log.Info($"{settingsLine()}");
+            Passwords = new PasswordStore(PasswordStore.DefaultPath, protector, Log);
             Settings settings() => Settings.Settings; // the current settings, read when needed
 
             // Bluetooth. Real advertisements are posted to this thread; names are read over brief LE connections to
-            // follow phones whose address rotates (PLAN §4 Risk 4 step 4).
+            // follow phones whose address rotates (PLAN §4 Risk 4 step 4), and a paired device has the name Windows keeps.
             Ble = simulateBluetooth
-                ? Own(new BleService(new SimulatedAdvertisementSource()))
-                : Own(new BleService(Own(new WinRtAdvertisementSource(SynchronizationContext.Current)),
-                    nameReader: new WinRtDeviceNameReader()));
+                ? Own(new BleService(new SimulatedAdvertisementSource(), Log))
+                : Own(new BleService(Own(new WinRtAdvertisementSource(SynchronizationContext.Current)), Log,
+                    nameReader: new WinRtDeviceNameReader(Log), pairedNames: Own(new WindowsPairedDeviceNames())));
 
-            // Windows. DRY RUN by default: lock actions are reported, not performed, until real readings have been
-            // checked on this PC. --live uses the real workstation (the one Lock Screen Now uses) for a test machine.
-            var realWorkstation = Own(new WindowsWorkstation());
-            Workstation = liveLocking ? realWorkstation : new DryRunWorkstation(WindowsWorkstation.IsScreensaverSet);
+            // Windows. Automation locks for real; a dry run reports what it would do instead.
+            Workstation = dryRun ? new DryRunWorkstation() : Own(new WindowsWorkstation(Log));
             var power = Own(new WindowsPowerEvents(SynchronizationContext.Current));
             var session = Own(new WindowsSessionEvents(SynchronizationContext.Current));
-            var display = Own(new WindowsDisplayEvents());
+            var display = Own(new WindowsDisplayEvents(Log));
             var urls = new ShellUrlOpener();
 
             // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place; the menu offers to
@@ -66,6 +83,7 @@ public sealed class AppServices : IDisposable
 
             // Toasts, with the tray balloon as the fallback once the tray icon exists
             var toasts = new WindowsToastNotifier(
+                Log,
                 (title, text) => Tray?.Notify(title, text),
                 iconPath: () =>
                 {
@@ -76,50 +94,70 @@ public sealed class AppServices : IDisposable
             // Updates (Phase 12, macOS checkUpdate.swift)
             var updates = new UpdateChecker(
                 new GitHubReleaseSource(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ReleasesRepository),
-                Settings, BuildInfo.Version, () => DateTimeOffset.Now, toasts, Strings, UpdateChecksEnabled);
+                Settings, BuildInfo.Version, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled);
 
             // Presence from the monitored devices' signal (Phase 6); the event script reports its strongest reading.
             Monitor = new ProximityMonitor(MonotonicClock.Now, Settings.Settings);
 
             // The parts that react to automation and unlocking (Phase 9), told in this order once the engine and the
             // unlocker have acted. The notifier watches Bluetooth from here on, so a problem at startup is reported.
-            Devices = new DeviceViewModel(Ble, Strings, Settings, toasts);
+            Devices = new DeviceViewModel(Ble, Strings, Settings, toasts, Log);
             Automation = new AutomationViewModel(Workstation, Ble, Strings);
             UpdateChecks = Own(new AutomaticUpdateChecks(updates));
+            var idle = new WindowsIdleTimeSource();
+            var numbers = new DeviceNumbers();
             Reactions = new AutomationReactions([
+                new AutomationLog(Log, idle, Monitor, settings, numbers),
                 Automation,
                 Own(new LockNotifier(Ble, toasts, settings, Strings)),
-                new MediaPauser(new SmtcMediaSessions(), settings),
-                new EventScript(Monitor, Ble, new ProcessLauncher(), EventScript.DefaultPath),
+                new MediaPauser(new SmtcMediaSessions(Log), settings, Log),
+                new EventScript(Monitor, Ble, new ProcessLauncher(), EventScript.DefaultPath, Log),
                 UpdateChecks,
-            ]);
+            ], failed: ex => Log.UnexpectedError("A reaction to a lock or unlock failed", ex));
 
             // The rest of the decision path (Phase 6 and 11): the engine and the unlocker
-            Engine = Own(new ProximityAutomationEngine(Monitor, new WindowsIdleTimeSource(), Workstation, Settings.Settings,
+            Engine = Own(new ProximityAutomationEngine(Monitor, idle, Workstation, Settings.Settings,
                 Reactions));
-            var manualLock = new ManualLock(realWorkstation, settings);
-            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, manualLock, Workstation, session, display,
+            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display,
                 new PipeUnlockRequester(), UnlockSupport, Passwords, MonotonicClock.Now, settings, Reactions));
 
             // The saved monitored and paired devices go to Bluetooth, and the settings to the engine, now and after
             // each change; then the host connects Bluetooth and sleep and wake to the decision path.
             Own(new SettingsBinding(Settings, Ble, Engine));
-            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, power));
+            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, new SignalLog(Log, Monitor, numbers), power, Log));
 
-            // The tray menu
-            TrayHost = new AppTrayHost(manualLock, Passwords, Strings, urls);
-            TrayMenu = new TrayMenuViewModel(Ble, Devices, Settings, Monitor, Automation,
-                new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand()), TrayHost, Strings, updates,
-                UnlockSupport);
+            // The tray menu, and what the log says about its Identify Nearby Devices
+            var identifier = new NearbyIdentifier(Ble);
+            IdentifyLog = new IdentifyLog(Log, identifier, settings, MonotonicClock.Now);
+            TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(logPath, urls), UnlockSupport, Log);
+            var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
+            TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
+                launchAtLogin, TrayHost, Strings, updates,
+                UnlockSupport, Passwords);
+
+            string state() => $"State: unlock support {DescribeUnlockSupport(UnlockSupport)}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
+            Log.Info($"{state()}");
+            introduction = () => [$"Still running: {version()}", settingsLine(), state()];
+            created?.Invoke();
         }
-        catch
+        catch (Exception ex)
         {
+            Log?.UnexpectedError("Starting failed", ex); // null if creating the log is what failed
             Dispose();
             throw;
         }
     }
 
+    private static string DescribeUnlockSupport(IUnlockSupport support) =>
+        !support.IsInstalled ? "not installed" : support.NeedsUpdate ? "installed by another version" : "installed";
+
     public IStrings Strings { get; }
+
+    /// <summary>The log files; nothing with the simulated devices.</summary>
+    public ILog Log { get; }
+
+    /// <summary>Logs whether nearby devices can be identified; tick it once a second.</summary>
+    public IdentifyLog IdentifyLog { get; }
 
     public SettingsService Settings { get; }
 
@@ -127,7 +165,7 @@ public sealed class AppServices : IDisposable
 
     public BleService Ble { get; }
 
-    /// <summary>What automation locks: the dry run unless <c>--live</c>.</summary>
+    /// <summary>What automation locks: this PC, or nothing in a dry run.</summary>
     public IWorkstation Workstation { get; }
 
     public IUnlockSupport UnlockSupport { get; }
@@ -161,7 +199,7 @@ public sealed class AppServices : IDisposable
     public TrayIcon CreateTrayIcon()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return Tray ??= Own(new TrayIcon(TrayMenu));
+        return Tray ??= Own(new TrayIcon(TrayMenu, Log));
     }
 
     /// <summary>Dispose every service this created, the most recent first (the tray icon goes first).</summary>
@@ -173,6 +211,7 @@ public sealed class AppServices : IDisposable
         for (var i = _owned.Count - 1; i >= 0; i--)
             _owned[i].Dispose();
         _owned.Clear();
+        Log?.Info($"Stopped"); // null if creating it failed
     }
 
     private T Own<T>(T service) where T : IDisposable

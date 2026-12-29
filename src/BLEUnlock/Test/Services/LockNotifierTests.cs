@@ -11,10 +11,10 @@ public class LockNotifierTests
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly RecordingToasts _toasts = new();
-    private readonly Settings _settings = new() { DelayToLock = 2000, SignalTimeout = 30_000 };
+    private readonly Settings _settings = new() { AwayAfter = 2000, SignalTimeout = 30_000 };
     private readonly ProximityMonitor _monitor;
     private ProximityAutomationEngine _engine = null!;
-    private BleService _ble = new(new SimulatedAdvertisementSource());
+    private BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
 
     public LockNotifierTests()
     {
@@ -37,7 +37,7 @@ public class LockNotifierTests
         var notifier = new LockNotifier(_ble, _toasts, () => _settings, TestStrings.English);
         _engine = new ProximityAutomationEngine(_monitor,
             Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock() && w.StartScreensaver()), _settings, notifier);
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, notifier);
         return notifier;
     }
 
@@ -114,9 +114,9 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void DryRun_BlankScreen_SaysTheDisplayWouldHaveBeenTurnedOff()
+    public void DryRun_OnlyTheDisplay_SaysTheDisplayWouldHaveBeenTurnedOff()
     {
-        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         using var notifier = Create(isDryRun: true);
 
         Samples(-90, 10);
@@ -125,24 +125,10 @@ public class LockNotifierTests
             Assert.Single(_toasts.Shown).Value);
     }
 
-    [Theory]
-    [InlineData(false, "The screensaver has been started by BLE Unlock Win.")]
-    [InlineData(true, "Dry run: the screensaver would have been started.")]
-    public void Screensaver_IsNotCalledALock(bool isDryRun, string expected)
-    {
-        // Whether Windows locks the session with it depends on Windows' own setting.
-        _settings.UseScreensaverToLock = true;
-        using var notifier = Create(isDryRun);
-
-        Samples(-90, 10);
-
-        Assert.Equal(("Device is away", expected), Assert.Single(_toasts.Shown).Value);
-    }
-
     [Fact]
-    public void BlankScreen_SaysTheDisplayWasTurnedOff()
+    public void OnlyTheDisplay_SaysTheDisplayWasTurnedOff()
     {
-        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         using var notifier = Create();
 
         Samples(-90, 10);
@@ -155,7 +141,7 @@ public class LockNotifierTests
     public void BluetoothUnavailable_WarnsOncePerRun_AndTheWarningGoesWhenItIsBack()
     {
         var source = new FakeAdvertisementSource { StartException = new InvalidOperationException("RadioNotAvailable") };
-        _ble = new BleService(source, () => _now);
+        _ble = new BleService(source, NoLog.Instance, () => _now);
         _settings.NotifyOnLock = false; // the Bluetooth warning doesn't depend on it
         using var notifier = Create();
 
@@ -177,7 +163,7 @@ public class LockNotifierTests
     public void Dispose_StopsWatchingBluetooth()
     {
         var source = new FakeAdvertisementSource { StartException = new InvalidOperationException("RadioNotAvailable") };
-        _ble = new BleService(source, () => _now);
+        _ble = new BleService(source, NoLog.Instance, () => _now);
         var notifier = Create();
         notifier.Dispose();
 

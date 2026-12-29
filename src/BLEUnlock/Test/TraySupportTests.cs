@@ -12,23 +12,23 @@ public class TraySupportTests
     {
         var settings = new Settings();
 
-        Assert.True(settings.LockEnabled);
-        Assert.True(settings.UnlockEnabled);
+        Assert.True(settings.LockWhenAway);
+        Assert.True(settings.UnlockWhenBack);
     }
 
     [Fact]
     public void Clone_IsIndependent()
     {
-        var original = new Settings { DelayToLock = 15000, LockEnabled = false };
-        original.MonitoringUuids.Add(Guid.NewGuid());
+        var original = new Settings { AwayAfter = 15000, LockWhenAway = false };
+        original.MonitoredDevices.Add(Guid.NewGuid());
 
         var copy = original.Clone();
-        copy.DelayToLock = 2000;
-        copy.MonitoringUuids.Clear();
+        copy.AwayAfter = 2000;
+        copy.MonitoredDevices.Clear();
 
-        Assert.Equal(15000, original.DelayToLock);
-        Assert.False(copy.LockEnabled);
-        Assert.Single(original.MonitoringUuids);
+        Assert.Equal(15000, original.AwayAfter);
+        Assert.False(copy.LockWhenAway);
+        Assert.Single(original.MonitoredDevices);
     }
 
     // ----- Engine -----
@@ -56,7 +56,7 @@ public class TraySupportTests
     [Fact]
     public void LockDisabled_NeverLocks()
     {
-        var (monitor, engine, workstation, advance) = CreateEngine(new Settings { LockEnabled = false });
+        var (monitor, engine, workstation, advance) = CreateEngine(new Settings { LockWhenAway = false });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 
@@ -69,7 +69,7 @@ public class TraySupportTests
     [Fact]
     public void ReenablingLock_LocksOnTheNextAwayEvidence()
     {
-        var settings = new Settings { LockEnabled = false };
+        var settings = new Settings { LockWhenAway = false };
         var (monitor, engine, workstation, advance) = CreateEngine(settings);
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
@@ -82,10 +82,10 @@ public class TraySupportTests
     }
 
     [Fact]
-    public void UnlockDisabled_LeavesTheBlankedScreenOff()
+    public void WithoutWakeTheDisplay_TheDisplayStaysOff()
     {
         var (monitor, engine, workstation, advance) = CreateEngine(
-            new Settings { UnlockStrategy = UnlockStrategy.BlankScreen, UnlockEnabled = false });
+            new Settings { LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = false });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 
@@ -100,7 +100,7 @@ public class TraySupportTests
     [Fact]
     public void GetNearbyDevices_Simulated_ReturnsTheThreeDevicesStrongestFirst()
     {
-        var ble = new BleService(new SimulatedAdvertisementSource());
+        var ble = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
         ble.StartWatching();
         ble.SetMonitoredDevices([BleService.CreateDeviceGuid("12:34:56:78:9A:BC")]);
 
@@ -115,7 +115,7 @@ public class TraySupportTests
     {
         var now = TimeSpan.FromSeconds(1000);
         var source = new FakeAdvertisementSource();
-        var ble = new BleService(source, () => now);
+        var ble = new BleService(source, NoLog.Instance, () => now);
         source.Advertise(0x123456789ABC, -81);
         now += BleService.DiscoveryWindow + TimeSpan.FromSeconds(1);
         source.Advertise(0x001122334455, -60, "Pixel");
@@ -130,7 +130,7 @@ public class TraySupportTests
     {
         var now = TimeSpan.FromSeconds(1000);
         var source = new FakeAdvertisementSource();
-        var ble = new BleService(source, () => now);
+        var ble = new BleService(source, NoLog.Instance, () => now);
         source.Advertise(0x001122334455, -60, "Pixel");
         source.Advertise(0x123456789ABC, -70);
         now += TimeSpan.FromHours(1);
@@ -143,7 +143,7 @@ public class TraySupportTests
     [Fact]
     public void GetDeviceName_Simulated()
     {
-        var ble = new BleService(new SimulatedAdvertisementSource());
+        var ble = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
         ble.StartWatching();
 
         Assert.Equal("Simulated Watch", ble.GetDeviceName(BleService.CreateDeviceGuid("AA:BB:CC:DD:EE:FF")));

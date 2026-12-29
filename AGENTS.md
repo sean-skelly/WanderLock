@@ -247,6 +247,22 @@ If an agent encounters uncertainty about whether to make a change:
 
 ---
 
+## 7.5 Keep Personal Information Out of the Repository
+
+The repository is meant to become public, and removing something later means rewriting the history. Never put any of these in docs, code, comments, tests, file names or commit messages:
+
+- **Real device details:** Bluetooth addresses (temporary ones too) and device names. Use "MyPhone" and made-up addresses such as `00:11:22:33:44:55`.
+- **Personal details:** email addresses, Windows account or computer names, passwords, keys and tokens. For sample data use `name@example.com`.
+- **Local paths:** anything under a user profile or a local projects folder. Write paths relative to the repository root (`src\BLEUnlock.slnx`, `..\BLEUnlockMac`).
+- **Build output:** `bin/` and `obj/` files contain local paths.
+- **AI session details in commit messages and pull requests:** session links, "Generated with …" lines and AI `Co-Authored-By` lines.
+
+**Findings from tests with real devices** can go in the docs: describe the behaviour, signal strengths and timings, not the device or its owner.
+
+**Before every commit:** check the staged diff and the message for the above, and check that `git config user.email` gives a GitHub no-reply address.
+
+---
+
 ## 8. Quick Reference
 
 | Action | Approval Needed? | Notes |

@@ -10,7 +10,8 @@ public class MediaPauserTests
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeMedia _media = new();
-    private readonly Settings _settings = new() { DelayToLock = 2000, PauseMediaWhileLocked = true };
+    private readonly Mock<ILog> _log = new();
+    private readonly Settings _settings = new() { AwayAfter = 2000, PauseMediaWhileLocked = true };
     private readonly ProximityMonitor _monitor;
 
     public MediaPauserTests()
@@ -52,9 +53,9 @@ public class MediaPauserTests
     /// <summary>The pauser, with an engine that reports its locks and returns to it.</summary>
     private MediaPauser Create(bool isDryRun = false)
     {
-        var pauser = new MediaPauser(_media, () => _settings);
+        var pauser = new MediaPauser(_media, () => _settings, _log.Object);
         _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock() && w.StartScreensaver()), _settings, pauser);
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, pauser);
         return pauser;
     }
 
@@ -65,6 +66,29 @@ public class MediaPauserTests
             _now = TimeSpan.FromSeconds(1000 + t);
             _monitor.OnSample(Phone, rssi);
         }
+    }
+
+    [Fact]
+    public void WhatIsPausedAndResumed_IsLogged_ByNumberOnly()
+    {
+        var pauser = Create();
+        Samples(-90, 0, 10);
+
+        pauser.SessionUnlocked();
+
+        Assert.Equal(["Paused media in 2 app(s)", "Resumed media in 2 app(s)"], _log.Invocations.Select(i => (string)i.Arguments[1]!));
+    }
+
+    [Fact]
+    public void WithNothingPlaying_TheDetailedLogSaysSo()
+    {
+        _media.Playing.Clear();
+        Create();
+
+        Samples(-90, 0, 10);
+
+        _log.Verify(l => l.Write(LogDetail.Detailed, "No media was playing, so none was paused"), Times.Once);
+        _log.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -123,19 +147,9 @@ public class MediaPauserTests
     }
 
     [Fact]
-    public void ManualLock_Pauses()
+    public void OnlyTheDisplay_ReturningResumes()
     {
-        var pauser = Create();
-
-        pauser.ManuallyLocked(LockOutcome.SessionLocked);
-
-        Assert.Empty(_media.Playing);
-    }
-
-    [Fact]
-    public void BlankScreen_ReturningResumes()
-    {
-        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         Create();
 
         Samples(-90, 0, 10); // display off, media paused
@@ -146,7 +160,7 @@ public class MediaPauserTests
     }
 
     [Fact]
-    public void LockStrategy_TheReturn_DoesNotResume_UntilTheSessionIsUnlocked()
+    public void Locked_TheReturn_DoesNotResume_UntilTheSessionIsUnlocked()
     {
         var pauser = Create();
         Samples(-90, 0, 10); // locked, media paused
@@ -159,12 +173,12 @@ public class MediaPauserTests
     }
 
     [Fact]
-    public void BlankScreen_ThenLockScreenNow_TheReturnDoesNotResume_UntilTheSessionIsUnlocked()
+    public void OnlyTheDisplay_ThenWinL_TheReturnDoesNotResume_UntilTheSessionIsUnlocked()
     {
-        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         var pauser = Create();
         Samples(-90, 0, 10); // display off, media paused
-        pauser.ManuallyLocked(LockOutcome.SessionLocked); // then the session is locked as well
+        pauser.SessionLocked(byApp: false); // then the session is locked as well
 
         Samples(-50, 11, 20);
         Assert.Empty(_media.Resumed);
@@ -179,7 +193,7 @@ public class MediaPauserTests
         // Run without a synchronization context, so every continuation runs at once when the pause finishes.
         _media.PauseGate = new TaskCompletionSource();
         var pauser = Create();
-        pauser.ManuallyLocked(LockOutcome.SessionLocked);
+        Samples(-90, 0, 10);
 
         pauser.SessionUnlocked(); // unlocked again before Windows has answered the pause
         _media.PauseGate.SetResult();
@@ -233,55 +247,10 @@ public class MediaPauserTests
         Assert.Equal(["Music"], _media.Resumed);
     }
 
-    // ----- The screensaver, which may or may not lock the session -----
-
-    [Fact]
-    public void AScreensaverThatLocksNothing_TheReturnResumes()
-    {
-        _settings.UseScreensaverToLock = true;
-        Create();
-        Samples(-90, 0, 10);
-        Assert.Empty(_media.Playing);
-
-        Samples(-50, 11, 20); // no session unlock will ever come
-
-        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
-    }
-
-    [Fact]
-    public void AScreensaverThatLocksTheSession_TheReturnDoesNotResume_UntilItIsUnlocked()
-    {
-        _settings.UseScreensaverToLock = true;
-        var pauser = Create();
-        Samples(-90, 0, 10);
-        pauser.SessionLocked(LockKind.Automatic);
-
-        Samples(-50, 11, 20);
-        Assert.Empty(_media.Resumed);
-
-        pauser.SessionUnlocked();
-        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
-    }
-
-    [Fact]
-    public void LockScreenNow_WithTheScreensaver_PausesOnceTheSessionIsLocked()
-    {
-        // Nothing reports the end of a screensaver that locks nothing: media paused for it would stay paused.
-        var pauser = Create();
-        pauser.ManuallyLocked(LockOutcome.ScreensaverStarted);
-        Assert.Equal(2, _media.Playing.Count);
-
-        pauser.SessionLocked(LockKind.Manual);
-        Assert.Empty(_media.Playing);
-
-        pauser.SessionUnlocked();
-        Assert.Equal(["Edge", "Spotify"], _media.Resumed);
-    }
-
     [Fact]
     public void ALockTheAppDidNotMake_DoesNotPause()
     {
-        Create().SessionLocked(LockKind.Other);
+        Create().SessionLocked(byApp: true);
 
         Assert.Equal(2, _media.Playing.Count);
     }

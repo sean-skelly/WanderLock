@@ -18,25 +18,25 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_AppliesRaisesAndSaves()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector());
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() =>
         {
             raised++;
-            Assert.Equal(-85, service.Settings.LockRssiThreshold); // already applied when reported
+            Assert.Equal(-85, service.Settings.AwayRssiThreshold); // already applied when reported
         });
 
-        service.Change(s => s.LockRssiThreshold = -85);
+        service.Change(s => s.AwayRssiThreshold = -85);
 
         Assert.Equal(1, raised);
-        var reloaded = new SettingsService(SettingsPath, new XorProtector());
-        Assert.Equal(-85, reloaded.Settings.LockRssiThreshold);
+        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        Assert.Equal(-85, reloaded.Settings.AwayRssiThreshold);
     }
 
     [Fact]
     public void Change_ReplacesTheSettingsObject()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector());
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
         var before = service.Settings;
 
         service.Change(s => s.NotifyOnLock = false);
@@ -48,36 +48,36 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_KeepsEverySetting()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector());
-        service.Change(s => s.MonitoringUuids.Add(Guid.NewGuid()));
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+        service.Change(s => s.MonitoredDevices.Add(Guid.NewGuid()));
 
         service.Change(s =>
         {
-            s.DelayToLock = 1234;
-            s.UnlockStrategy = UnlockStrategy.BlankScreen;
+            s.AwayAfter = 1234;
+            s.TurnOffDisplayWhenAway = true;
             s.MinimumRssi = null;
-            s.LockEnabled = false;
+            s.LockWhenAway = false;
         });
 
-        var reloaded = new SettingsService(SettingsPath, new XorProtector());
+        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
         var r = reloaded.Settings;
-        Assert.Equal(1234, r.DelayToLock);
-        Assert.Equal(UnlockStrategy.BlankScreen, r.UnlockStrategy);
+        Assert.Equal(1234, r.AwayAfter);
+        Assert.True(r.TurnOffDisplayWhenAway);
         Assert.Null(r.MinimumRssi);
-        Assert.False(r.LockEnabled);
-        Assert.Single(r.MonitoringUuids);
+        Assert.False(r.LockWhenAway);
+        Assert.Single(r.MonitoredDevices);
     }
 
     [Fact]
     public void Change_Invalid_ThrowsAndChangesNothing()
     {
-        var service = new SettingsService(SettingsPath, new XorProtector());
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => service.Change(s => s.LockRssiThreshold = -10));
+        Assert.Throws<ArgumentOutOfRangeException>(() => service.Change(s => s.AwayRssiThreshold = -10));
 
-        Assert.Equal(new Settings().LockRssiThreshold, service.Settings.LockRssiThreshold);
+        Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
         Assert.Equal(0, raised);
         Assert.False(File.Exists(SettingsPath));
     }
@@ -86,7 +86,7 @@ public sealed class SettingsChangeTests : IDisposable
     public void Change_WhenSavingFails_StillAppliesAndRaises_ThenThrows()
     {
         Directory.CreateDirectory(SettingsPath); // a folder where the file should be: writing it fails
-        var service = new SettingsService(SettingsPath, new XorProtector());
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
@@ -103,13 +103,13 @@ public sealed class SettingsChangeTests : IDisposable
         var device = Guid.NewGuid();
         Directory.CreateDirectory(_dir);
         File.WriteAllText(SettingsPath,
-            $$"""{ "UnlockRssiThreshold": -90, "LockRssiThreshold": -50, "MonitoringUuids": ["{{device}}"] }""");
+            $$"""{ "BackRssiThreshold": -90, "AwayRssiThreshold": -50, "MonitoredDevices": ["{{device}}"] }""");
 
-        var service = new SettingsService(SettingsPath, new XorProtector());
+        var service = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
 
-        Assert.Equal(new Settings().UnlockRssiThreshold, service.Settings.UnlockRssiThreshold);
-        Assert.Equal(new Settings().LockRssiThreshold, service.Settings.LockRssiThreshold);
-        Assert.Contains(device, service.Settings.MonitoringUuids);
+        Assert.Equal(new Settings().BackRssiThreshold, service.Settings.BackRssiThreshold);
+        Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
+        Assert.Contains(device, service.Settings.MonitoredDevices);
     }
 
     [Fact]
@@ -118,13 +118,13 @@ public sealed class SettingsChangeTests : IDisposable
         // Resetting everything would turn unlocking back on for a user who turned it off.
         Directory.CreateDirectory(_dir);
         File.WriteAllText(SettingsPath,
-            /*lang=json,strict*/ """{ "UnlockEnabled": false, "UseScreensaverToLock": true, "DelayToLock": 9000, "MinimumRssi": 5 }""");
+            /*lang=json,strict*/ """{ "UnlockWhenBack": false, "PauseMediaWhileLocked": true, "AwayAfter": 9000, "MinimumRssi": 5 }""");
 
-        var settings = new SettingsService(SettingsPath, new XorProtector()).Settings;
+        var settings = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
 
         Assert.Equal(new Settings().MinimumRssi, settings.MinimumRssi);
-        Assert.False(settings.UnlockEnabled);
-        Assert.True(settings.UseScreensaverToLock);
-        Assert.Equal(9000, settings.DelayToLock);
+        Assert.False(settings.UnlockWhenBack);
+        Assert.True(settings.PauseMediaWhileLocked);
+        Assert.Equal(9000, settings.AwayAfter);
     }
 }

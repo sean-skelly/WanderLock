@@ -17,6 +17,7 @@ namespace BLEUnlock.Wpf.View;
 public sealed partial class TrayIcon : IDisposable
 {
     private readonly TrayMenuViewModel _viewModel;
+    private readonly ILog _log;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
     private readonly TrayMenuBuilder _builder;
@@ -27,14 +28,15 @@ public sealed partial class TrayIcon : IDisposable
     private TrayIconState? _shownState;
     private bool _disposed;
 
-    public TrayIcon(TrayMenuViewModel viewModel)
+    public TrayIcon(TrayMenuViewModel viewModel, ILog log)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         _lightTaskbar = IsLightTaskbar();
         _icons = CreateIcons(_lightTaskbar);
         SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
-        _builder = new TrayMenuBuilder(ShowError, Refresh);
+        _builder = new TrayMenuBuilder(OnFailed, Refresh);
         _menu = new ContextMenuStrip { ShowItemToolTips = true };
         _menu.Items.Add("…"); // an empty menu never raises Opening
         _menu.Opening += (_, e) =>
@@ -123,9 +125,12 @@ public sealed partial class TrayIcon : IDisposable
     private static bool IsShiftDown => (Control.ModifierKeys & Keys.Shift) != 0;
 
     // There's no WinForms message loop to catch a failed menu action; keep the tray app alive and report it.
-    private static void ShowError(string message) =>
-        System.Windows.MessageBox.Show(message, AppInfo.Name, System.Windows.MessageBoxButton.OK,
+    private void OnFailed(Exception error)
+    {
+        _log.UnexpectedError("A menu entry failed", error);
+        System.Windows.MessageBox.Show(error.Message, AppInfo.Name, System.Windows.MessageBoxButton.OK,
             System.Windows.MessageBoxImage.Error);
+    }
 
     /// <summary>The macOS padlocks (filled while the device is close), in the taskbar's colour.</summary>
     private static Dictionary<TrayIconState, Icon> CreateIcons(bool lightTaskbar) =>

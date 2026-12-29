@@ -47,8 +47,9 @@ Real unlock goes through the plug-in on the lock screen, so try it in a virtual 
 1. Give the VM a second administrator account with a password: a way back in, and a test that the plug-in picks the signed-in user when several are listed.
 2. Install the .NET 11 Desktop Runtime in the VM and copy in the **Debug** build folder (`src\BLEUnlock.Wpf\Lib\bin\Debug\net11.0-windows10.0.19041.0\`), with the published plug-in (the command above) in a `native\` folder inside it. The release exe won't do: it ignores `--live` together with `--simulate`, since Simulated Phone is always close and would unlock the PC whenever it is locked.
 3. Start it with `dotnet exec BLEUnlockWin.dll --simulate --live`. `--live` locks and unlocks for real for this run only; monitor **Simulated Phone**, never Simulated Tag (it is below the lock threshold and would lock again at once).
-4. **Install Unlock Support…** (one UAC prompt), then **Set Password…** with the VM account's password.
-5. Choose **Win+L and Idle Locks › Unlock After 30 Seconds**, then press Win+L. With Simulated Phone close, the PC should unlock about 30 seconds later. (By default these locks, like Lock Screen Now, wait for the device to go away and come back.)
+4. **Setup › Install Unlock Support…** (one UAC prompt), then **Setup › Set Password…** with the VM account's password.
+5. Choose **When Back › If Locked Another Way › Unlock When the Screen Wakes**, then press Win+L. Wait until the display turns off by itself, then press a key: with Simulated Phone close, the PC should unlock within seconds. The display has to go off first, since only someone waking it counts. (By default these locks wait for the device to go away and come back, which Simulated Phone never does.)
+6. If it stays locked, sign in and look at **About › Open Logs**: the log says why, for example that the plug-in didn't answer.
 
 ### Directly on a PC
 
@@ -56,7 +57,7 @@ A Debug build's registration ends at the next restart, so a broken lock screen c
 
 1. Check that a restart really clears such a key on that PC. In an elevated PowerShell, run `[Microsoft.Win32.Registry]::LocalMachine.CreateSubKey('SOFTWARE\BLEUnlockWinRestartCheck', $true, 'Volatile')`, choose **Restart**, then run `Test-Path HKLM:\SOFTWARE\BLEUnlockWinRestartCheck`. If it says `True`, don't install the plug-in there.
 2. Look at **Settings › Accounts › Sign-in options**: if only Windows Hello sign-in is allowed for Microsoft accounts, that may block the plug-in, which signs in with a password.
-3. Save your work, then follow steps 2 to 5 above on that PC. Install the plug-in again after each restart.
+3. Save your work, then follow steps 2 to 6 above on that PC. Install the plug-in again after each restart.
 
 ### Undoing it
 

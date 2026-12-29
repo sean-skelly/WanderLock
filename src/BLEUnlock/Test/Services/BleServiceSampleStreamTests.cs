@@ -5,7 +5,7 @@ namespace BLEUnlock.Test.Services;
 /// </summary>
 public class BleServiceSampleStreamTests
 {
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly List<RssiSample> _samples = [];
     private readonly List<HashSet<Guid>> _monitoredSets = []; // what the listener reads at each change
 

@@ -12,15 +12,14 @@ public class SettingsTests
     {
         var settings = new Settings();
 
-        Assert.Equal(-60, settings.UnlockRssiThreshold);
-        Assert.Equal(-80, settings.LockRssiThreshold);
-        Assert.Equal(5000, settings.DelayToLock);
+        Assert.Equal(-60, settings.BackRssiThreshold);
+        Assert.Equal(-80, settings.AwayRssiThreshold);
+        Assert.Equal(5000, settings.AwayAfter);
         Assert.Equal(60000, settings.SignalTimeout);
         Assert.True(settings.LockOnSignalLoss);
-        Assert.False(settings.PreventLockWhileActive);
-        Assert.Equal(UnlockDeviceLogic.AnyClose, settings.UnlockDeviceLogic);
-        Assert.Equal(LockDeviceLogic.AllAway, settings.LockDeviceLogic);
-        Assert.Equal(UnlockStrategy.LockWorkstation, settings.UnlockStrategy); // PLAN §4 Risk 1: default A
+        Assert.Equal(BackDeviceRule.AnyClose, settings.BackDeviceRule);
+        Assert.Equal(AwayDeviceRule.AllAway, settings.AwayDeviceRule);
+        Assert.True(settings.LockWhenAway); // PLAN §4 Risk 1: lock
     }
 
     [Fact]
@@ -29,31 +28,34 @@ public class SettingsTests
         var settings = new Settings();
 
         Assert.Equal(-70, settings.MinimumRssi);        // BLE.swift thresholdRSSI
-        Assert.False(settings.TurnOffScreenOnLock);     // "sleepDisplay"
-        Assert.False(settings.UseScreensaverToLock);    // "screensaver"
+        Assert.False(settings.TurnOffDisplayWhenAway);  // "sleepDisplay"
         Assert.False(settings.PauseMediaWhileLocked);   // "pauseItunes"
         Assert.True(settings.NotifyOnLock);             // the macOS app always notifies
     }
 
     [Fact]
-    public void UnlockDefaults_MatchMacApp()
+    public void LockingWhileInUse_IsPrevented_ByDefault() => // "preventLockWhileActive" is off on the Mac
+        Assert.True(new Settings().PreventLockWhileInUse);
+
+    [Fact]
+    public void WhenBack_WakesAndUnlocks_ByDefault()
     {
         var settings = new Settings();
 
-        Assert.False(settings.WakeOnProximity);      // "wakeOnProximity", off unless set
-        Assert.False(settings.WakeWithoutUnlocking); // "wakeWithoutUnlocking"
+        Assert.True(settings.WakeDisplayWhenBack && settings.UnlockWhenBack); // "wakeOnProximity" is off on the Mac
+        Assert.Equal(OtherLockUnlock.AwayAndBack, settings.OtherLockUnlock);
     }
 
     [Fact]
     public void UnlockOptions_SurviveCloneAndJson()
     {
-        var settings = new Settings { WakeOnProximity = true, WakeWithoutUnlocking = true, UnlockWithDevicesFollowedByName = true };
+        var settings = new Settings { WakeDisplayWhenBack = true, TurnOffDisplayWhenAway = true, UnlockWithDevicesFollowedByName = true };
 
         var copy = settings.Clone();
         var json = JsonSerializer.Deserialize<Settings>(JsonSerializer.Serialize(settings))!;
 
-        Assert.True(copy.WakeOnProximity && copy.WakeWithoutUnlocking && copy.UnlockWithDevicesFollowedByName);
-        Assert.True(json.WakeOnProximity && json.WakeWithoutUnlocking && json.UnlockWithDevicesFollowedByName);
+        Assert.True(copy.WakeDisplayWhenBack && copy.TurnOffDisplayWhenAway && copy.UnlockWithDevicesFollowedByName);
+        Assert.True(json.WakeDisplayWhenBack && json.TurnOffDisplayWhenAway && json.UnlockWithDevicesFollowedByName);
     }
 
     [Fact]
@@ -115,17 +117,17 @@ public class SettingsTests
     }
 
     [Theory]
-    [InlineData(0, -80, 5000, 60000, nameof(Settings.UnlockRssiThreshold))]
-    [InlineData(-60, -50, 5000, 60000, nameof(Settings.LockRssiThreshold))]
-    [InlineData(-60, -80, -1, 60000, nameof(Settings.DelayToLock))]
+    [InlineData(0, -80, 5000, 60000, nameof(Settings.BackRssiThreshold))]
+    [InlineData(-60, -50, 5000, 60000, nameof(Settings.AwayRssiThreshold))]
+    [InlineData(-60, -80, -1, 60000, nameof(Settings.AwayAfter))]
     [InlineData(-60, -80, 5000, 0, nameof(Settings.SignalTimeout))]
     public void Validate_RejectsOutOfRangeValues(int unlock, int lockRssi, int delay, int timeout, string expectedParam)
     {
         var settings = new Settings
         {
-            UnlockRssiThreshold = unlock,
-            LockRssiThreshold = lockRssi,
-            DelayToLock = delay,
+            BackRssiThreshold = unlock,
+            AwayRssiThreshold = lockRssi,
+            AwayAfter = delay,
             SignalTimeout = timeout,
         };
 
@@ -134,17 +136,17 @@ public class SettingsTests
     }
 
     [Fact]
-    public void Validate_AllowsZeroDelayToLock()
+    public void Validate_AllowsZeroAwayAfter()
     {
-        new Settings { DelayToLock = 0 }.Validate();
+        new Settings { AwayAfter = 0 }.Validate();
     }
 
     [Fact]
     public void DurationProperties_ConvertMilliseconds()
     {
-        var settings = new Settings { DelayToLock = 1500, SignalTimeout = 30000 };
+        var settings = new Settings { AwayAfter = 1500, SignalTimeout = 30000 };
 
-        Assert.Equal(TimeSpan.FromSeconds(1.5), settings.DelayToLockDuration);
+        Assert.Equal(TimeSpan.FromSeconds(1.5), settings.AwayAfterDuration);
         Assert.Equal(TimeSpan.FromSeconds(30), settings.SignalTimeoutDuration);
     }
 
@@ -161,45 +163,81 @@ public class SettingsTests
     {
         var json = JsonSerializer.Serialize(new Settings
         {
-            UnlockDeviceLogic = UnlockDeviceLogic.AllClose,
-            LockDeviceLogic = LockDeviceLogic.AnyAway,
+            BackDeviceRule = BackDeviceRule.AllClose,
+            AwayDeviceRule = AwayDeviceRule.AnyAway,
         });
 
         var loaded = JsonSerializer.Deserialize<Settings>(json)!;
 
-        Assert.Equal(UnlockDeviceLogic.AllClose, loaded.UnlockDeviceLogic);
-        Assert.Equal(LockDeviceLogic.AnyAway, loaded.LockDeviceLogic);
+        Assert.Equal(BackDeviceRule.AllClose, loaded.BackDeviceRule);
+        Assert.Equal(AwayDeviceRule.AnyAway, loaded.AwayDeviceRule);
     }
 
-    [Theory]
-    [InlineData(UnlockStrategy.LockWorkstation, true)]
-    [InlineData(UnlockStrategy.BlankScreen, false)]
-    // A value this version doesn't know (a hand-edited file): the engine locks with it, so it counts as a lock.
-    [InlineData((UnlockStrategy)99, true)]
-    public void LocksSession_IsTrue_ForEveryStrategyButTurningTheDisplayOff(UnlockStrategy strategy, bool locks)
+    [Fact]
+    public void ValidCopy_IsIndependent_AndRefusesInvalidSettings()
     {
-        Assert.Equal(locks, strategy.LocksSession());
+        var settings = new Settings();
+        var copy = settings.ValidCopy();
+        settings.LockWhenAway = false;
+        settings.AwayAfter = -1;
+
+        Assert.True(copy.LockWhenAway);
+        Assert.Throws<ArgumentOutOfRangeException>(settings.ValidCopy);
     }
 
     [Theory]
-    [InlineData(0, -80, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold))]
-    [InlineData(-60, -80, -1, 60000, -70, nameof(Settings.DelayToLock))]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void ActsWhenAway_IsFalse_OnlyWithNothingToDo(bool locks, bool turnsOffDisplay, bool acts)
+    {
+        Assert.Equal(acts, new Settings { LockWhenAway = locks, TurnOffDisplayWhenAway = turnsOffDisplay }.ActsWhenAway);
+    }
+
+    [Theory]
+    [InlineData(2)] // "after a delay", which earlier versions had
+    [InlineData(99)]
+    public void AnUnknownChoiceForOtherLocks_IsReset(int choice)
+    {
+        var settings = new Settings { OtherLockUnlock = (OtherLockUnlock)choice };
+        Assert.Equal(nameof(Settings.OtherLockUnlock), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
+
+        settings.ResetInvalidValues();
+
+        Assert.Equal(OtherLockUnlock.AwayAndBack, settings.OtherLockUnlock);
+    }
+
+    [Fact]
+    public void AnUnknownLogDetail_IsReset()
+    {
+        var settings = new Settings { LogDetail = (LogDetail)7 };
+        Assert.Equal(nameof(Settings.LogDetail), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
+
+        settings.ResetInvalidValues();
+
+        Assert.Equal(LogDetail.Normal, settings.LogDetail);
+    }
+
+    [Theory]
+    [InlineData(0, -80, 5000, 60000, -70, nameof(Settings.BackRssiThreshold))]
+    [InlineData(-60, -80, -1, 60000, -70, nameof(Settings.AwayAfter))]
     [InlineData(-60, -80, 5000, 0, -70, nameof(Settings.SignalTimeout))]
     [InlineData(-60, -80, 5000, 60000, 0, nameof(Settings.MinimumRssi))]
-    [InlineData(-90, -50, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold), nameof(Settings.LockRssiThreshold))] // only wrong together
-    [InlineData(0, -50, 5000, 60000, -70, nameof(Settings.UnlockRssiThreshold), nameof(Settings.LockRssiThreshold))] // wrong once the first is reset
+    [InlineData(-90, -50, 5000, 60000, -70, nameof(Settings.BackRssiThreshold), nameof(Settings.AwayRssiThreshold))] // only wrong together
+    [InlineData(0, -50, 5000, 60000, -70, nameof(Settings.BackRssiThreshold), nameof(Settings.AwayRssiThreshold))] // wrong once the first is reset
     [InlineData(-55, -75, 1, 1, -1)]
     public void ResetInvalidValues_ResetsThoseValues_AndNoOthers(int unlock, int lockRssi, int delay, int timeout, int minimum,
         params string[] expected)
     {
         var settings = new Settings
         {
-            UnlockRssiThreshold = unlock,
-            LockRssiThreshold = lockRssi,
-            DelayToLock = delay,
+            BackRssiThreshold = unlock,
+            AwayRssiThreshold = lockRssi,
+            AwayAfter = delay,
             SignalTimeout = timeout,
             MinimumRssi = minimum,
-            UnlockEnabled = false,
+            UnlockWhenBack = false,
         };
         var before = settings.Clone();
 

@@ -4,6 +4,22 @@ using System.Security;
 namespace BLEUnlock.Wpf;
 
 /// <summary>
+/// How the elevated copy of the app ended, its exit code. That copy tells the user the details but writes no log: it may
+/// run as another account, and nothing elevated should write into a folder that the user's programs control. The app that
+/// started it logs this instead.
+/// </summary>
+public enum UnlockSupportExit
+{
+    Done = 0,
+    Failed = 1,
+    /// <summary>This copy of the app carries no plug-in, and none was found.</summary>
+    NoPlugIn = 2,
+    AccessDenied = 3,
+    /// <summary>A file could not be read, written or deleted.</summary>
+    FileProblem = 4,
+}
+
+/// <summary>
 /// The exe's install switches (PLAN §6 decision 13), run by an elevated copy of the app that the tray menu
 /// starts: <c>--install-unlock-support</c> and <c>--uninstall-unlock-support</c>. No path is accepted: an
 /// elevated install of a DLL chosen on the command line would let any program put its own code on the lock
@@ -26,12 +42,23 @@ public static class UnlockSupportCommand
         return viaDotnet ? $"exec \"{Path.Combine(appDirectory, "BLEUnlockWin.dll")}\" {command}" : command;
     }
 
+    /// <summary>What an exit code of the elevated copy means, for the log.</summary>
+    public static string Describe(int exitCode) => (UnlockSupportExit)exitCode switch
+    {
+        UnlockSupportExit.Done => "done",
+        UnlockSupportExit.Failed => "failed",
+        UnlockSupportExit.NoPlugIn => "failed, there was no plug-in to install",
+        UnlockSupportExit.AccessDenied => "failed, Windows denied access",
+        UnlockSupportExit.FileProblem => "failed, a file couldn't be read, written or deleted",
+        _ => FormattableString.Invariant($"ended unexpectedly, exit code {exitCode}"),
+    };
+
     /// <summary>Run the command in <paramref name="args"/>, if there is one.</summary>
     /// <param name="show">Tells the user how it went: the text, and whether it is an error.</param>
     /// <param name="openBundled">The plug-in embedded in the exe (<see cref="BundledUnlockSupport.Open"/>).</param>
     /// <param name="developmentSource">Only in a development build, which carries no plug-in: the native DLL in
     /// the <c>native\</c> folder next to the app (<see cref="UnlockSupportInstaller.DefaultSource"/>).</param>
-    /// <returns>The exit code, or null if the arguments are not an install command.</returns>
+    /// <returns>The exit code (<see cref="UnlockSupportExit"/>), or null if the arguments are not an install command.</returns>
     public static int? Run(string[] args, UnlockSupportInstaller installer, IStrings strings, Action<string, bool> show,
         Func<Stream?> openBundled, string? developmentSource)
     {
@@ -59,12 +86,20 @@ public static class UnlockSupportCommand
         if (bundled is not null)
             installer.Install(bundled);
         else if (developmentSource is null)
-            throw new InvalidOperationException(strings[Text.UnlockSupportNotIncluded]);
+            throw new FileNotFoundException(strings[Text.UnlockSupportNotIncluded]);
         else if (!File.Exists(developmentSource))
             throw new FileNotFoundException(strings.Format(Text.UnlockSupportNotFound, developmentSource), developmentSource);
         else
             installer.Install(developmentSource);
     }
+
+    private static UnlockSupportExit ExitFor(Exception error) => error switch
+    {
+        FileNotFoundException => UnlockSupportExit.NoPlugIn,
+        UnauthorizedAccessException or SecurityException => UnlockSupportExit.AccessDenied,
+        IOException => UnlockSupportExit.FileProblem,
+        _ => UnlockSupportExit.Failed,
+    };
 
     private static int Attempt(Action action, string done, Func<string, string> failed, Action<string, bool> show)
     {
@@ -72,13 +107,13 @@ public static class UnlockSupportCommand
         {
             action();
             show(done, false);
-            return 0;
+            return (int)UnlockSupportExit.Done;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException
             or InvalidOperationException or ArgumentException)
         {
             show(failed(ex.Message), true);
-            return 1;
+            return (int)ExitFor(ex);
         }
     }
 }

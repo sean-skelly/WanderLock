@@ -25,23 +25,22 @@ internal sealed class FakeAdvertisementSource : IAdvertisementSource
     public void Stop() => StopCount++;
 
     public void Advertise(ulong address, int rssi, string name = "", IReadOnlyList<Guid>? services = null,
-        IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified) =>
-        _listener.Current.Received?.Invoke(new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType));
+        IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified,
+        bool isConnectable = true) =>
+        _listener.Current.Received?.Invoke(new BleAdvertisement(address, name, rssi, services, manufacturerData, addressType, isConnectable));
 
     public void Fail(string error) => _listener.Current.Failed?.Invoke(error);
 
     public bool HasListener => _listener.Current.Received is not null;
 }
 
-/// <summary>Records the workstation actions in order ("lock", "screensaver", "off", "wake").</summary>
+/// <summary>Records the workstation actions in order ("lock", "off", "wake").</summary>
 internal sealed class RecordingWorkstation : IWorkstation
 {
     public readonly List<string> Actions = [];
     public bool LockWorks { get; set; } = true;
-    public bool HasScreensaver { get; set; } = true;
     public bool IsLocked => false;
     public bool Lock() { Actions.Add("lock"); return LockWorks; }
-    public bool StartScreensaver() { Actions.Add("screensaver"); return HasScreensaver; }
     public void TurnOffDisplay() => Actions.Add("off");
     public void WakeDisplay() => Actions.Add("wake");
 }
@@ -62,8 +61,14 @@ internal sealed class XorProtector : ISecretProtector
 internal static class TestEngine
 {
     public static ProximityAutomationEngine Create(Settings settings) =>
-        new(new ProximityMonitor(() => TimeSpan.Zero, settings), Mock.Of<IIdleTimeSource>(), new DryRunWorkstation(() => true), settings,
+        new(new ProximityMonitor(() => TimeSpan.Zero, settings), Mock.Of<IIdleTimeSource>(), new DryRunWorkstation(), settings,
             AutomationReactions.None);
+}
+
+/// <summary>A signal log for tests that need one but don't look at it.</summary>
+internal static class TestSignalLog
+{
+    public static SignalLog For(ProximityMonitor monitor) => new(NoLog.Instance, monitor, new DeviceNumbers());
 }
 
 /// <summary>Reads device names over a connection; each test completes the reads by hand.</summary>
@@ -76,9 +81,13 @@ internal sealed class FakeNameReader : IDeviceNameReader
     /// <summary>Whether each call asked for the model too.</summary>
     public List<bool> ModelRequested { get; } = [];
 
-    public Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel,
+    /// <summary>The address type each call gave.</summary>
+    public List<BleAddressType> Types { get; } = [];
+
+    public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel,
         CancellationToken token)
     {
+        Types.Add(type);
         Calls.Add(address);
         ModelRequested.Add(includeModel);
         var read = new TaskCompletionSource<DeviceNameRead?>();

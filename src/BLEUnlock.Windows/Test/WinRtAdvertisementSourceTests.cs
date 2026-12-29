@@ -14,7 +14,7 @@ public class WinRtAdvertisementSourceTests
     public void AnAdvertisement_KeepsItsAddressNameSignalAndServices()
     {
         var advertisement = WinRtAdvertisementSource.ToAdvertisement(0x5A1122334401, "Watch", -61, [Battery], [],
-            BluetoothAddressType.Random);
+            BluetoothAddressType.Random, isConnectable: true);
 
         Assert.Equal(0x5A1122334401UL, advertisement.Address);
         Assert.Equal("Watch", advertisement.LocalName);
@@ -29,7 +29,16 @@ public class WinRtAdvertisementSourceTests
     [InlineData(BluetoothAddressType.Unspecified, BleAddressType.Unspecified)]
     public void TheAddressType_IsMapped(BluetoothAddressType windows, BleAddressType expected)
     {
-        Assert.Equal(expected, WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], windows).AddressType);
+        Assert.Equal(expected, WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], windows, isConnectable: true).AddressType);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhetherItAcceptsConnections_IsKept(bool isConnectable)
+    {
+        Assert.Equal(isConnectable,
+            WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [], [], BluetoothAddressType.Random, isConnectable).IsConnectable);
     }
 
     [Fact]
@@ -37,7 +46,7 @@ public class WinRtAdvertisementSourceTests
     {
         // Several sections from one maker are rare; the first is the one kept.
         var advertisement = WinRtAdvertisementSource.ToAdvertisement(1, "", -50, [],
-            [(0x004C, [0x10, 0x05]), (0x0006, [0x01]), (0x004C, [0x12, 0x02])], BluetoothAddressType.Public);
+            [(0x004C, [0x10, 0x05]), (0x0006, [0x01]), (0x004C, [0x12, 0x02])], BluetoothAddressType.Public, isConnectable: true);
 
         Assert.Equal(2, advertisement.ManufacturerData!.Count);
         Assert.Equal([0x10, 0x05], advertisement.ManufacturerData[0x004C]);

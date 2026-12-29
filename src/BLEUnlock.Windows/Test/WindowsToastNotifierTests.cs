@@ -68,7 +68,7 @@ public class WindowsToastNotifierTests
     public void RemovingAToastThatIsntThere_IsHarmless()
     {
         // The lock toast is withdrawn on return even when it was never shown (or Windows dropped it).
-        var notifier = new WindowsToastNotifier();
+        var notifier = new WindowsToastNotifier(NoLog.Instance);
 
         notifier.Remove($"no-such-toast-{Guid.NewGuid():N}");
     }

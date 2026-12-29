@@ -17,11 +17,11 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
             Directory.Delete(_dir, recursive: true);
     }
 
-    private SettingsService OpenSettings() => new(SettingsPath, new XorProtector());
+    private SettingsService OpenSettings() => new(SettingsPath, new XorProtector(), NoLog.Instance);
 
     /// <summary>The saved lock delay, with its value.</summary>
-    [GeneratedRegex("\"DelayToLock\"\\s*:\\s*\\d+")]
-    private static partial Regex DelayToLockSetting();
+    [GeneratedRegex("\"AwayAfter\"\\s*:\\s*\\d+")]
+    private static partial Regex AwayAfterSetting();
 
     [Fact]
     public void AFollowedDevice_IsSaved_AndRestoredAtStartup()
@@ -120,7 +120,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     {
         OpenSettings().Change(s => s.Follow("MyPhone", null));
         var json = File.ReadAllText(SettingsPath);
-        File.WriteAllText(SettingsPath, DelayToLockSetting().Replace(json, "\"DelayToLock\": -5"));
+        File.WriteAllText(SettingsPath, AwayAfterSetting().Replace(json, "\"AwayAfter\": -5"));
 
         var reopened = OpenSettings();
 
@@ -144,7 +144,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     {
         var settings = OpenSettings();
         settings.Change(s => s.Follow("MyPhone", null));
-        using var ble = new BleService(new SimulatedAdvertisementSource());
+        using var ble = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
 
         using var binding = new SettingsBinding(settings, ble, TestEngine.Create(settings.Settings));
         Assert.Equal("MyPhone", ble.GetDeviceName(DeviceIdentity.IdForName("MyPhone")));

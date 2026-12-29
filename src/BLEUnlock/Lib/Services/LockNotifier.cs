@@ -14,7 +14,7 @@ public interface IToastNotifier
 
 /// <summary>
 /// The macOS app's user notifications (AppDelegate.notifyUser, bluetoothPowerWarn): one after each automatic
-/// lock, naming the reason and removed when the device returns (if Notify on Lock is on), and a warning the
+/// lock, naming the reason and removed when the device returns (if Show a Notification is ticked), and a warning the
 /// first time Bluetooth becomes unavailable in a run, removed when it is back.
 /// </summary>
 public sealed class LockNotifier : IAutomationReaction, IDisposable
@@ -49,27 +49,25 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
         _bluetooth.BluetoothAvailabilityChanged -= OnBluetoothAvailabilityChanged;
     }
 
-    public void AutomaticallyLocked(AutomaticLock locked)
+    public void AutomaticallyLocked(AwayAction locked)
     {
         if (!_settings().NotifyOnLock)
             return;
-        var title = locked.Reason == ProximityLockReason.Away ? _strings[Text.NotificationDeviceAway] : _strings[Text.NotificationLostSignal];
+        var title = locked.Reason == AwayReason.Away ? _strings[Text.NotificationDeviceAway] : _strings[Text.NotificationLostSignal];
 #pragma warning disable IDE0055 // aligned by hand
         var text = (locked.IsSimulated, locked.Outcome) switch
         {
-            (true,  LockOutcome.DisplayOff)         => _strings[Text.DryRunDisplayOff],
-            (true,  LockOutcome.ScreensaverStarted) => _strings[Text.DryRunScreensaver],
-            (true,  _)                              => _strings[Text.DryRunLocked],
-            (false, LockOutcome.DisplayOff)         => _strings[Text.NotificationDisplayOff],
-            (false, LockOutcome.ScreensaverStarted) => _strings[Text.NotificationScreensaver],
-            (false, _)                              => _strings[Text.NotificationLocked],
+            (true,  AwayOutcome.DisplayOff) => _strings[Text.DryRunDisplayOff],
+            (true,  _)                      => _strings[Text.DryRunLocked],
+            (false, AwayOutcome.DisplayOff) => _strings[Text.NotificationDisplayOff],
+            (false, _)                      => _strings[Text.NotificationLocked],
         };
 #pragma warning restore IDE0055
         _toasts.Show(LockTag, title, text);
     }
 
     // As on macOS: the notification is only about the time away.
-    public void UserReturned(PresenceUpdate update) => _toasts.Remove(LockTag);
+    public void UserReturned(PresenceUpdate update, bool wokeDisplay) => _toasts.Remove(LockTag);
 
     private void OnBluetoothAvailabilityChanged(object? sender, EventArgs e)
     {

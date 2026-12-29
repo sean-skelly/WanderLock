@@ -45,11 +45,6 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
-  <data name="action_started_screensaver" xml:space="preserve">
-    <value>Bildschirmschoner gestartet</value>
-    <comment>en: Started the screensaver
-[draft]</comment>
-  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Bildschirm ausgeschaltet</value>
     <comment>en: Turned the display off
@@ -65,11 +60,6 @@
     <comment>en: Would lock the PC
 [draft]</comment>
   </data>
-  <data name="action_would_start_screensaver" xml:space="preserve">
-    <value>Würde den Bildschirmschoner starten</value>
-    <comment>en: Would start the screensaver
-[draft]</comment>
-  </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>Würde den Bildschirm ausschalten</value>
     <comment>en: Would turn the display off
@@ -80,18 +70,10 @@
     <comment>en: Would unlock the PC ({0})
 [draft]</comment>
   </data>
-  <data name="all_short" xml:space="preserve">
-    <value>Alle</value>
-    <comment>en: All</comment>
-  </data>
   <data name="already_running" xml:space="preserve">
     <value>BLE Unlock Win wird bereits ausgeführt. Das Symbol befindet sich im Infobereich der Taskleiste.</value>
     <comment>en: BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.
 [draft]</comment>
-  </data>
-  <data name="any_short" xml:space="preserve">
-    <value>Eine</value>
-    <comment>en: Any</comment>
   </data>
   <data name="automatically_check_for_updates" xml:space="preserve">
     <value>Automatisch nach Updates suchen</value>
@@ -162,10 +144,6 @@
     <comment>en: {0} (could not save settings: {1})
 [draft]</comment>
   </data>
-  <data name="device" xml:space="preserve">
-    <value>Gerät</value>
-    <comment>en: Device</comment>
-  </data>
   <data name="device_kind_apple_airplay" xml:space="preserve">
     <value>Apple TV, HomePod oder Mac</value>
     <comment>en: Apple TV, HomePod or Mac
@@ -201,6 +179,11 @@
     <comment>en: Keyboard or mouse
 [draft]</comment>
   </data>
+  <data name="device_kind_windows_pc" xml:space="preserve">
+    <value>Windows-PC</value>
+    <comment>en: Windows PC
+[draft]</comment>
+  </data>
   <data name="device_kind_maker" xml:space="preserve">
     <value>{0}-Gerät</value>
     <comment>en: {0} device
@@ -228,11 +211,6 @@
   <data name="device_unnamed" xml:space="preserve">
     <value>Gerät {0}</value>
     <comment>en: Device {0}
-[draft]</comment>
-  </data>
-  <data name="disabled" xml:space="preserve">
-    <value>Deaktiviert</value>
-    <comment>en: Disable
 [draft]</comment>
   </data>
   <data name="display_last_turned_off" xml:space="preserve">
@@ -270,11 +248,6 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
-  <data name="dry_run_screensaver" xml:space="preserve">
-    <value>Testlauf: Der Bildschirmschoner wäre gestartet worden.</value>
-    <comment>en: Dry run: the screensaver would have been started.
-[draft]</comment>
-  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>Testlauf</value>
     <comment>en: dry run
@@ -299,30 +272,9 @@
     <comment>en: Last lock
 [draft]</comment>
   </data>
-  <data name="launch_at_login" xml:space="preserve">
-    <value>Beim Login starten</value>
-    <comment>en: Launch at Login</comment>
-  </data>
   <data name="license" xml:space="preserve">
     <value>Lizenz</value>
     <comment>en: License
-[draft]</comment>
-  </data>
-  <data name="lock_delay" xml:space="preserve">
-    <value>Sperrverzögerung</value>
-    <comment>en: Delay to Lock</comment>
-  </data>
-  <data name="lock_now" xml:space="preserve">
-    <value>Jetzt sperren</value>
-    <comment>en: Lock Screen Now</comment>
-  </data>
-  <data name="lock_settings" xml:space="preserve">
-    <value>Lock Settings</value>
-    <comment>en: Lock Settings</comment>
-  </data>
-  <data name="minimum_rssi" xml:space="preserve">
-    <value>Mindest-RSSI</value>
-    <comment>en: Minimum RSSI
 [draft]</comment>
   </data>
   <data name="minute" xml:space="preserve">
@@ -384,19 +336,9 @@
     <value>Signal ging verloren</value>
     <comment>en: Signal is lost</comment>
   </data>
-  <data name="notification_screensaver" xml:space="preserve">
-    <value>Der Bildschirmschoner wurde von BLE Unlock Win gestartet.</value>
-    <comment>en: The screensaver has been started by BLE Unlock Win.
-[draft]</comment>
-  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update verfügbar</value>
     <comment>en: Update is available.</comment>
-  </data>
-  <data name="notify_on_lock" xml:space="preserve">
-    <value>Beim Sperren benachrichtigen</value>
-    <comment>en: Notify on Lock
-[draft]</comment>
   </data>
   <data name="ok" xml:space="preserve">
     <value>OK</value>
@@ -410,26 +352,6 @@
   <data name="open_releases" xml:space="preserve">
     <value>Releases öffnen</value>
     <comment>en: Open Releases
-[draft]</comment>
-  </data>
-  <data name="other_lock_after_delay" xml:space="preserve">
-    <value>Nach {0} Sekunden entsperren</value>
-    <comment>en: Unlock After {0} Seconds
-[draft]</comment>
-  </data>
-  <data name="other_lock_away_and_back" xml:space="preserve">
-    <value>Nur nach Weggehen und Zurückkommen entsperren</value>
-    <comment>en: Unlock Only After Walking Away and Back
-[draft]</comment>
-  </data>
-  <data name="other_lock_screen_wake" xml:space="preserve">
-    <value>Entsperren, wenn der Bildschirm geweckt wird</value>
-    <comment>en: Unlock When the Screen Is Woken
-[draft]</comment>
-  </data>
-  <data name="other_lock_unlock" xml:space="preserve">
-    <value>Sperren per Win+L und bei Inaktivität</value>
-    <comment>en: Win+L and Idle Locks
 [draft]</comment>
   </data>
   <data name="pair_for_mac_hint" xml:space="preserve">
@@ -544,11 +466,6 @@
     <comment>en: Scanning…
 [draft]</comment>
   </data>
-  <data name="screensaver_last_started" xml:space="preserve">
-    <value>Bildschirmschoner zuletzt gestartet</value>
-    <comment>en: Screensaver last started
-[draft]</comment>
-  </data>
   <data name="seconds" xml:space="preserve">
     <value>Sekunden</value>
     <comment>en: seconds
@@ -559,22 +476,10 @@
     <comment>en: Set Password…
 [draft]</comment>
   </data>
-  <data name="sleep_display" xml:space="preserve">
-    <value>Bildschirm beim Sperren ausschalten</value>
-    <comment>en: Turn Off Screen on Lock</comment>
-  </data>
-  <data name="timeout" xml:space="preserve">
-    <value>Kein-Signal Zeitablauf</value>
-    <comment>en: No-Signal Timeout</comment>
-  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>unbekanntes Gerät</value>
     <comment>en: unknown device
 [draft]</comment>
-  </data>
-  <data name="unlock_settings" xml:space="preserve">
-    <value>Unlock Settings</value>
-    <comment>en: Unlock Settings</comment>
   </data>
   <data name="unlock_support_install_failed" xml:space="preserve">
     <value>Die Entsperrunterstützung konnte nicht installiert werden: {0}</value>
@@ -656,34 +561,13 @@
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>
-  <data name="use_screensaver_to_lock" xml:space="preserve">
-    <value>Den Bildschirmschoner verwenden zum Sperren</value>
-    <comment>en: Use Screensaver to Lock</comment>
-  </data>
   <data name="visit_homepage" xml:space="preserve">
     <value>Homepage</value>
     <comment>en: Visit Homepage</comment>
   </data>
-  <data name="wake_on_proximity" xml:space="preserve">
-    <value>Aufwachen bei Annäherung</value>
-    <comment>en: Wake on Proximity</comment>
-  </data>
-  <data name="wake_settings" xml:space="preserve">
-    <value>Aufwach-Einstellungen</value>
-    <comment>en: Wake Settings</comment>
-  </data>
-  <data name="wake_without_unlocking" xml:space="preserve">
-    <value>Aufwachen ohne Entsperren</value>
-    <comment>en: Wake without Unlocking</comment>
-  </data>
   <data name="when_away" xml:space="preserve">
     <value>Bei Abwesenheit</value>
     <comment>en: When Away
-[draft]</comment>
-  </data>
-  <data name="when_away_display_off" xml:space="preserve">
-    <value>Nur den Bildschirm ausschalten</value>
-    <comment>en: Turn Off the Display Only
 [draft]</comment>
   </data>
   <data name="when_away_lock" xml:space="preserve">
@@ -699,6 +583,166 @@
   <data name="would_wake_display" xml:space="preserve">
     <value>Würde den Bildschirm wecken (zurück: {0})</value>
     <comment>en: Would wake the display (returned: {0})
+[draft]</comment>
+  </data>
+  <data name="devices" xml:space="preserve">
+    <value>Geräte</value>
+    <comment>en: Devices
+[draft]</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>Mindest-RSSI: {0}</value>
+    <comment>en: Minimum RSSI: {0}
+[draft]</comment>
+  </data>
+  <data name="away_below" xml:space="preserve">
+    <value>Abwesend unter: {0} dBm</value>
+    <comment>en: Away Below: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="away_below_any" xml:space="preserve">
+    <value>Abwesend unter: {0} dBm (mindestens ein Gerät)</value>
+    <comment>en: Away Below: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="away_below_all" xml:space="preserve">
+    <value>Abwesend unter: {0} dBm (alle Geräte)</value>
+    <comment>en: Away Below: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="back_above" xml:space="preserve">
+    <value>Zurück ab: {0} dBm</value>
+    <comment>en: Back Above: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="back_above_any" xml:space="preserve">
+    <value>Zurück ab: {0} dBm (mindestens ein Gerät)</value>
+    <comment>en: Back Above: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="back_above_all" xml:space="preserve">
+    <value>Zurück ab: {0} dBm (alle Geräte)</value>
+    <comment>en: Back Above: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="any_device" xml:space="preserve">
+    <value>Mindestens ein Gerät</value>
+    <comment>en: Any Device
+[draft]</comment>
+  </data>
+  <data name="all_devices" xml:space="preserve">
+    <value>Alle Geräte</value>
+    <comment>en: All Devices
+[draft]</comment>
+  </data>
+  <data name="away_after" xml:space="preserve">
+    <value>Abwesend nach: {0}</value>
+    <comment>en: Away After: {0}
+[draft]</comment>
+  </data>
+  <data name="no_signal_timeout" xml:space="preserve">
+    <value>Zeitlimit ohne Signal: {0}</value>
+    <comment>en: No-Signal Timeout: {0}
+[draft]</comment>
+  </data>
+  <data name="turn_off_display" xml:space="preserve">
+    <value>Den Bildschirm ausschalten</value>
+    <comment>en: Turn Off the Display
+[draft]</comment>
+  </data>
+  <data name="show_notification" xml:space="preserve">
+    <value>Eine Benachrichtigung anzeigen</value>
+    <comment>en: Show a Notification
+[draft]</comment>
+  </data>
+  <data name="when_back" xml:space="preserve">
+    <value>Bei Rückkehr</value>
+    <comment>en: When Back
+[draft]</comment>
+  </data>
+  <data name="wake_display" xml:space="preserve">
+    <value>Den Bildschirm wecken</value>
+    <comment>en: Wake the Display
+[draft]</comment>
+  </data>
+  <data name="unlock_pc" xml:space="preserve">
+    <value>Den PC entsperren</value>
+    <comment>en: Unlock the PC
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_once_display_on" xml:space="preserve">
+    <value>Den PC entsperren (sobald der Bildschirm an ist)</value>
+    <comment>en: Unlock the PC (once the display is on)
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_needs_setup" xml:space="preserve">
+    <value>Den PC entsperren (Einrichtung erforderlich)</value>
+    <comment>en: Unlock the PC (needs setup)
+[draft]</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>Bei anderweitiger Sperrung</value>
+    <comment>en: If Locked Another Way
+[draft]</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>Entsperren, nachdem ich weg war und zurück bin</value>
+    <comment>en: Unlock After I Leave and Come Back
+[draft]</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>Entsperren, wenn der Bildschirm geweckt wird</value>
+    <comment>en: Unlock When the Screen Wakes
+[draft]</comment>
+  </data>
+  <data name="other_lock_never" xml:space="preserve">
+    <value>Nicht entsperren</value>
+    <comment>en: Don't Unlock
+[draft]</comment>
+  </data>
+  <data name="setup" xml:space="preserve">
+    <value>Einrichtung</value>
+    <comment>en: Setup
+[draft]</comment>
+  </data>
+  <data name="start_with_windows" xml:space="preserve">
+    <value>Mit Windows starten</value>
+    <comment>en: Start with Windows
+[draft]</comment>
+  </data>
+  <data name="identify_nearby" xml:space="preserve">
+    <value>Geräte in der Nähe identifizieren</value>
+    <comment>en: Identify Nearby Devices
+[draft]</comment>
+  </data>
+  <data name="stop_identifying" xml:space="preserve">
+    <value>Identifizierung beenden ({0} von {1})</value>
+    <comment>en: Stop Identifying ({0} of {1})
+[draft]</comment>
+  </data>
+  <data name="log_detail" xml:space="preserve">
+    <value>Protokollumfang: {0}</value>
+    <comment>en: Log Detail: {0}
+[draft]</comment>
+  </data>
+  <data name="log_off" xml:space="preserve">
+    <value>Aus</value>
+    <comment>en: Off
+[draft]</comment>
+  </data>
+  <data name="log_normal" xml:space="preserve">
+    <value>Normal</value>
+    <comment>en: Normal
+[draft]</comment>
+  </data>
+  <data name="log_detailed" xml:space="preserve">
+    <value>Ausführlich</value>
+    <comment>en: Detailed
+[draft]</comment>
+  </data>
+  <data name="open_logs" xml:space="preserve">
+    <value>Protokolle öffnen</value>
+    <comment>en: Open Logs
 [draft]</comment>
   </data>
 </root>

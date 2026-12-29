@@ -14,7 +14,7 @@ public sealed class BleServiceNamingTests : IDisposable
 
     public BleServiceNamingTests()
     {
-        _ble = new BleService(_source, () => _now);
+        _ble = new BleService(_source, NoLog.Instance, () => _now);
         _ble.StartWatching();
     }
 

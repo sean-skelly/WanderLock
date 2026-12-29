@@ -50,7 +50,9 @@ public partial class App : Application
 
         var options = StartupOptions.Parse(e.Args);
         // Every service, created here on the UI thread; the saved devices are registered with Bluetooth.
-        _services = new AppServices(simulateBluetooth: options.SimulateBluetooth, liveLocking: options.LiveLocking);
+        _services = new AppServices(simulateBluetooth: options.SimulateBluetooth, dryRun: options.DryRun);
+
+        LogUnexpectedErrors(_services.Log);
 
         var tray = _services.CreateTrayIcon();
         StartAutomation(_services, tray);
@@ -63,11 +65,23 @@ public partial class App : Application
             _services.TrayHost.ShowSetPassword();
     }
 
+    /// <summary>Log what ends the app, or would go unseen in a background task, with where it happened.</summary>
+    private static void LogUnexpectedErrors(ILog log)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception error)
+                log.UnexpectedError("The app stops after an unexpected error", error);
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => log.UnexpectedError("A background task failed", e.Exception);
+    }
+
     /// <summary>
     /// End the app: the only way out, from the tray menu's Quit.
     /// </summary>
     public void Quit()
     {
+        _services?.Log.Info($"Quit from the menu");
         Shutdown();
     }
 
@@ -80,6 +94,7 @@ public partial class App : Application
         var host = services.Host;
         var unlocker = services.Unlocker;
         var status = services.Automation;
+        var identifyLog = services.IdentifyLog;
         host.Start();
         // Startup check now, then two seconds after each unlock (does nothing while update checks are off).
         _ = services.UpdateChecks.StartAsync();
@@ -88,11 +103,18 @@ public partial class App : Application
         _automationTimer.Tick += (_, _) =>
         {
             host.Tick();
+            identifyLog.Tick();
             unlocker.Tick();
             status.Refresh();
             tray.Refresh();
         };
         _automationTimer.Start();
+    }
+
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        _services?.Log.Info($"Windows ends the session: {(e.ReasonSessionEnding == ReasonSessionEnding.Shutdown ? "shutting down or restarting" : "signing out")}");
+        base.OnSessionEnding(e);
     }
 
     protected override void OnExit(ExitEventArgs e)

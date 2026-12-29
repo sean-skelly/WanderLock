@@ -3,9 +3,9 @@ namespace BLEUnlock.ViewModel.Test;
 public class DeviceViewModelIntegrationTests
 {
     // The simulated service: deterministic, so no mock is needed.
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
 
-    private DeviceViewModel CreateViewModel() => new(_ble, TestStrings.English, Mock.Of<ISettingsService>(), Mock.Of<IToastNotifier>());
+    private DeviceViewModel CreateViewModel() => new(_ble, TestStrings.English, Mock.Of<ISettingsService>(), Mock.Of<IToastNotifier>(), NoLog.Instance);
 
     [Fact]
     public void Constructor_CreatesViewModel_WithNoStatusYet()

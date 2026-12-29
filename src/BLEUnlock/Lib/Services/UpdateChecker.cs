@@ -44,12 +44,14 @@ public sealed class UpdateChecker
     private readonly Func<DateTimeOffset> _now;
     private readonly IToastNotifier _toasts;
     private readonly IStrings _strings;
+    private readonly ILog _log;
     private bool _notified;
 
     /// <param name="currentVersion">This app's version, e.g. "1.2.0".</param>
+    /// <param name="log">Told about a check that failed: an automatic one shows nothing.</param>
     /// <param name="enabled">False while the releases can't be read (PLAN §6 decision 11: the repository is private).</param>
     public UpdateChecker(IReleaseSource source, ISettingsService settings, string currentVersion,
-        Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, bool enabled = true)
+        Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -57,6 +59,7 @@ public sealed class UpdateChecker
         _now = now ?? throw new ArgumentNullException(nameof(now));
         _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         IsEnabled = enabled;
 
         // The remembered update has been installed.
@@ -127,14 +130,21 @@ public sealed class UpdateChecker
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
+            if (!cancellationToken.IsCancellationRequested) // the app is stopping: no problem
+                _log.Problem("The update check failed", ex);
             return new UpdateCheckResult(UpdateCheckStatus.Failed, Error: ex.Message);
         }
 
         if (ParseRelease(json) is not { } release)
+        {
+            _log.Info($"The update check failed: the answer isn't a release");
             return new UpdateCheckResult(UpdateCheckStatus.Failed, Error: _strings[Text.UpdateInvalidResponse]);
+        }
 
         _settings.Change(s => s.LastUpdateCheck = _now());
-        return IsNewer(release.Version, CurrentVersion)
+        var isNewer = IsNewer(release.Version, CurrentVersion);
+        _log.Info($"Update check: {(isNewer ? $"{release.Version} is available" : "this version is up to date")}");
+        return isNewer
             ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, PickDownload(release.Assets), release.ReleaseUrl)
             : new UpdateCheckResult(UpdateCheckStatus.UpToDate, release.Version, ReleaseUrl: release.ReleaseUrl);
     }

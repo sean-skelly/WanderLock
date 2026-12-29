@@ -1,8 +1,8 @@
 namespace BLEUnlock.Localization;
 
 /// <summary>
-/// Every UI text, one key per entry in <c>Strings.resx</c>, named after it (<c>lock_now</c> is <see cref="LockNow"/>):
-/// <c>strings[Text.LockNow]</c>, or <c>strings.Format(Text.UpdateAvailableMessage, version)</c> for a text with
+/// Every UI text, one key per entry in <c>Strings.resx</c>, named after it (<c>when_away</c> is <see cref="WhenAway"/>):
+/// <c>strings[Text.WhenAway]</c>, or <c>strings.Format(Text.UpdateAvailableMessage, version)</c> for a text with
 /// <c>{0}</c> placeholders. To add a text, add it to <c>Strings.resx</c> and a line here; <c>StringsTests</c> checks
 /// that the two match and that every key is used.
 /// </summary>
@@ -15,17 +15,22 @@ public static class Text
     public static readonly TextKey AboutOriginal = new("about_original");
     public static readonly TextKey AboutVersion = new("about_version");
     public static readonly TextKey ActionLocked = new("action_locked");
-    public static readonly TextKey ActionStartedScreensaver = new("action_started_screensaver");
     public static readonly TextKey ActionTurnedOffDisplay = new("action_turned_off_display");
     public static readonly TextKey ActionUnlockRequested = new("action_unlock_requested");
     public static readonly TextKey ActionWouldLock = new("action_would_lock");
-    public static readonly TextKey ActionWouldStartScreensaver = new("action_would_start_screensaver");
     public static readonly TextKey ActionWouldTurnOffDisplay = new("action_would_turn_off_display");
     public static readonly TextKey ActionWouldUnlock = new("action_would_unlock");
-    public static readonly TextKey AllShort = new("all_short");
+    public static readonly TextKey AllDevices = new("all_devices");
     public static readonly TextKey AlreadyRunning = new("already_running");
-    public static readonly TextKey AnyShort = new("any_short");
+    public static readonly TextKey AnyDevice = new("any_device");
     public static readonly TextKey AutomaticallyCheckForUpdates = new("automatically_check_for_updates");
+    public static readonly TextKey AwayAfter = new("away_after");
+    public static readonly TextKey AwayBelow = new("away_below");
+    public static readonly TextKey AwayBelowAll = new("away_below_all");
+    public static readonly TextKey AwayBelowAny = new("away_below_any");
+    public static readonly TextKey BackAbove = new("back_above");
+    public static readonly TextKey BackAboveAll = new("back_above_all");
+    public static readonly TextKey BackAboveAny = new("back_above_any");
     public static readonly TextKey BluetoothOffTitle = new("bluetooth_off_title");
     public static readonly TextKey BluetoothPowerWarn = new("bluetooth_power_warn");
     public static readonly TextKey BluetoothUnavailable = new("bluetooth_unavailable");
@@ -38,10 +43,9 @@ public static class Text
     public static readonly TextKey CheckForUpdates = new("check_for_updates");
     public static readonly TextKey Closer = new("closer");
     public static readonly TextKey CouldNotSave = new("could_not_save");
-    public static readonly TextKey Device = new("device");
     public static readonly TextKey DeviceNotSet = new("device_not_set");
     public static readonly TextKey DeviceUnnamed = new("device_unnamed");
-    public static readonly TextKey Disabled = new("disabled");
+    public static readonly TextKey Devices = new("devices");
     public static readonly TextKey DisplayLastTurnedOff = new("display_last_turned_off");
     public static readonly TextKey DoNotLock = new("do_not_lock");
     public static readonly TextKey DoNotLockHelp = new("do_not_lock_help");
@@ -49,17 +53,17 @@ public static class Text
     public static readonly TextKey DryRunDisplayOff = new("dry_run_display_off");
     public static readonly TextKey DryRunLabel = new("dry_run_label");
     public static readonly TextKey DryRunLocked = new("dry_run_locked");
-    public static readonly TextKey DryRunScreensaver = new("dry_run_screensaver");
     public static readonly TextKey DryRunTag = new("dry_run_tag");
     public static readonly TextKey EnterPassword = new("enter_password");
     public static readonly TextKey Farther = new("farther");
+    public static readonly TextKey IdentifyNearby = new("identify_nearby");
     public static readonly TextKey InstallUnlockSupport = new("install_unlock_support");
     public static readonly TextKey LastLock = new("last_lock");
-    public static readonly TextKey LaunchAtLogin = new("launch_at_login");
     public static readonly TextKey License = new("license");
-    public static readonly TextKey LockDelay = new("lock_delay");
-    public static readonly TextKey LockNow = new("lock_now");
-    public static readonly TextKey LockSettings = new("lock_settings");
+    public static readonly TextKey LogDetail = new("log_detail");
+    public static readonly TextKey LogDetailed = new("log_detailed");
+    public static readonly TextKey LogNormal = new("log_normal");
+    public static readonly TextKey LogOff = new("log_off");
     public static readonly TextKey MinimumRssi = new("minimum_rssi");
     public static readonly TextKey Minute = new("minute");
     public static readonly TextKey Minutes = new("minutes");
@@ -69,15 +73,15 @@ public static class Text
     public static readonly TextKey MonitorStatusStrongestDetected = new("monitor_status_strongest_detected");
     public static readonly TextKey MonitoringDevice = new("monitoring_device");
     public static readonly TextKey NoMinimum = new("no_minimum");
+    public static readonly TextKey NoSignalTimeout = new("no_signal_timeout");
     public static readonly TextKey NotDetected = new("not_detected");
     public static readonly TextKey NotificationDeviceAway = new("notification_device_away");
     public static readonly TextKey NotificationDisplayOff = new("notification_display_off");
     public static readonly TextKey NotificationLocked = new("notification_locked");
     public static readonly TextKey NotificationLostSignal = new("notification_lost_signal");
-    public static readonly TextKey NotificationScreensaver = new("notification_screensaver");
     public static readonly TextKey NotificationUpdateAvailable = new("notification_update_available");
-    public static readonly TextKey NotifyOnLock = new("notify_on_lock");
     public static readonly TextKey Ok = new("ok");
+    public static readonly TextKey OpenLogs = new("open_logs");
     public static readonly TextKey OpenReleasePage = new("open_release_page");
     public static readonly TextKey OpenReleases = new("open_releases");
     public static readonly TextKey PairForMacHint = new("pair_for_mac_hint");
@@ -89,6 +93,7 @@ public static class Text
     public static readonly TextKey DeviceKindTile = new("device_kind_tile");
     public static readonly TextKey DeviceKindHeartRate = new("device_kind_heart_rate");
     public static readonly TextKey DeviceKindInput = new("device_kind_input");
+    public static readonly TextKey DeviceKindWindowsPc = new("device_kind_windows_pc");
     public static readonly TextKey DeviceKindMaker = new("device_kind_maker");
     public static readonly TextKey ChangingAddress = new("changing_address");
     public static readonly TextKey DeviceNameUnreadable = new("device_name_unreadable");
@@ -115,13 +120,17 @@ public static class Text
     public static readonly TextKey RunningHintTitle = new("running_hint_title");
     public static readonly TextKey SaveFailed = new("save_failed");
     public static readonly TextKey Scanning = new("scanning");
-    public static readonly TextKey ScreensaverLastStarted = new("screensaver_last_started");
     public static readonly TextKey Seconds = new("seconds");
     public static readonly TextKey SetPassword = new("set_password");
-    public static readonly TextKey SleepDisplay = new("sleep_display");
-    public static readonly TextKey Timeout = new("timeout");
+    public static readonly TextKey Setup = new("setup");
+    public static readonly TextKey ShowNotification = new("show_notification");
+    public static readonly TextKey StartWithWindows = new("start_with_windows");
+    public static readonly TextKey StopIdentifying = new("stop_identifying");
+    public static readonly TextKey TurnOffDisplay = new("turn_off_display");
     public static readonly TextKey UnknownDevice = new("unknown_device");
-    public static readonly TextKey UnlockSettings = new("unlock_settings");
+    public static readonly TextKey UnlockPc = new("unlock_pc");
+    public static readonly TextKey UnlockPcNeedsSetup = new("unlock_pc_needs_setup");
+    public static readonly TextKey UnlockPcOnceDisplayOn = new("unlock_pc_once_display_on");
     public static readonly TextKey UnlockSupportInstallFailed = new("unlock_support_install_failed");
     public static readonly TextKey UnlockSupportNotIncluded = new("unlock_support_not_included");
     public static readonly TextKey UnlockSupportNotFound = new("unlock_support_not_found");
@@ -138,18 +147,15 @@ public static class Text
     public static readonly TextKey UpdateUpToDate = new("update_up_to_date");
     public static readonly TextKey Updates = new("updates");
     public static readonly TextKey UpdatesAvailable = new("updates_available");
-    public static readonly TextKey UseScreensaverToLock = new("use_screensaver_to_lock");
     public static readonly TextKey VisitHomepage = new("visit_homepage");
-    public static readonly TextKey WakeOnProximity = new("wake_on_proximity");
-    public static readonly TextKey WakeSettings = new("wake_settings");
-    public static readonly TextKey WakeWithoutUnlocking = new("wake_without_unlocking");
+    public static readonly TextKey WakeDisplay = new("wake_display");
     public static readonly TextKey OtherLockUnlock = new("other_lock_unlock");
     public static readonly TextKey OtherLockAwayAndBack = new("other_lock_away_and_back");
     public static readonly TextKey OtherLockScreenWake = new("other_lock_screen_wake");
-    public static readonly TextKey OtherLockAfterDelay = new("other_lock_after_delay");
+    public static readonly TextKey OtherLockNever = new("other_lock_never");
     public static readonly TextKey WhenAway = new("when_away");
-    public static readonly TextKey WhenAwayDisplayOff = new("when_away_display_off");
     public static readonly TextKey WhenAwayLock = new("when_away_lock");
+    public static readonly TextKey WhenBack = new("when_back");
     public static readonly TextKey WokeDisplay = new("woke_display");
     public static readonly TextKey WouldWakeDisplay = new("would_wake_display");
 }

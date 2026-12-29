@@ -6,11 +6,11 @@ How a release of BLE Unlock Win is numbered, built, checked and published, and w
 
 ---
 
-## Status (2026-12-23)
+## Status (2026-12-28)
 
 - **No release yet:** no tags, no GitHub releases. The repository is private.
-- **Automation is still a dry run:** without `--live` the app only reports "Would lock the PC" (to-do 1).
-- **Devices followed by name only lock by default:** the decision 16 setting, *Unlock Settings* → *Unlock with Devices Recognised by Name*, is off unless the user turns it on (PLAN.md §6 decision 16).
+- **Automation locks for real** since 2026-12-28; `--dry-run` only reports what it would do.
+- **Devices followed by name only lock by default:** the decision 16 setting, *When Back* → *Unlock with Devices Recognised by Name*, is off unless the user turns it on (PLAN.md §6 decision 16).
 - **The build works:** `dotnet publish` gives one `BLEUnlockWin.exe` (about 86 MB) with the .NET runtime and the sign-in plug-in inside (README "Release Build").
 - **Versions come from publishing:** `-p:Version=1.3.0`; a build not given one reports 0.0.0 (`BLEUnlock.Wpf.csproj`, `BuildInfo.Version`). The sign-in plug-in built into the exe gets the same version.
 - **A new exe updates the installed plug-in on request:** when the installed plug-in isn't the one the exe carries (compared by SHA-256), the menu offers **Update Unlock Support…**, which installs the carried one with one UAC prompt.
@@ -94,8 +94,8 @@ What changed for users, anything they must do (for example choose **Update Unloc
 
 In order of importance. Code changes are test-first, as everywhere in this project.
 
-1. **Locking for real.** Automation is still a dry run: `AppServices` uses `DryRunWorkstation` unless the app is started with `--live`, which lasts one run and is meant for a test machine. A release built today would only report "Would lock the PC". Check the lock threshold with a real device, then make `WindowsWorkstation` the default (PLAN.md "Suggested next tasks").
-2. **Replacing a plug-in the lock screen has loaded** isn't checked. Removing one that is in use already falls back to deleting it at the next restart; installing over one doesn't. Check in the VM whether installing over a loaded plug-in can fail (normally LogonUI isn't running while the user is signed in), and handle it the same way if it can.
+1. **Replacing a plug-in the lock screen has loaded** isn't checked. Removing one that is in use already falls back to deleting it at the next restart; installing over one doesn't. Check in the VM whether installing over a loaded plug-in can fail (normally LogonUI isn't running while the user is signed in), and handle it the same way if it can.
+2. **The port's own copyright line**, before going public: add `Copyright © 2026 <name>` under the two existing lines in `LICENSE`, which must stay as they are (the MIT License requires it). `AppInfo.License`, which the About window shows, needs the same line; a test compares the two. The name is still to be chosen (below).
 3. **Going public** (decision 11): make the repository public, set `AppServices.UpdateChecksEnabled` to `true`, and check that an older build finds the release.
 4. **Code signing** (decision 14), before announcing the app: likely Microsoft's Trusted Signing (Artifact Signing), signing the exe and the plug-in DLL inside it. Until then Smart App Control blocks the app.
 
@@ -108,3 +108,4 @@ In order of importance. Code changes are test-first, as everywhere in this proje
 | Where releases are built | By hand on the developer's PC (as now); or a GitHub Actions workflow on a Windows runner, started by pushing a tag | By hand for the first releases. A workflow once signing is set up: the signing service works from a workflow, and a build from a public workflow can be traced to its source. |
 | The first version number | `0.1.0` (not ready for everyone), or `1.0.0` | `0.1.0` until the unlock path has passed the VM test and signing is in place. |
 | Release notes | Written for each GitHub release only, or also kept in a `CHANGELOG.md` | GitHub releases only: the update dialog's Open Releases button goes there. |
+| The name in the port's copyright line | A real name, a nickname or GitHub user name, or "BLE Unlock Win contributors" | The same name as on the commits, chosen before going public. No email address. |

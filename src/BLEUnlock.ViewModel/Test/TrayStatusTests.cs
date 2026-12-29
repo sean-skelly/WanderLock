@@ -13,7 +13,7 @@ public sealed class TrayStatusTests : IDisposable
 
     public TrayStatusTests()
     {
-        _ble = new BleService(_source, () => TimeSpan.FromSeconds(1000));
+        _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000));
         _ble.StartWatching();
         _status = new TrayStatus(_ble, _monitor, TestStrings.English);
     }

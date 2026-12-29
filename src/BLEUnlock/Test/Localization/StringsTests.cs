@@ -8,7 +8,7 @@ namespace BLEUnlock.Test.Localization;
 /// <summary>
 /// The UI text lives in <c>Localization/Strings.resx</c> (English, with the macOS app's keys) and one
 /// <c>Strings.&lt;language&gt;.resx</c> per translation. Code asks for it with a typed key,
-/// <c>strings[Text.LockNow]</c> or <c>strings.Format(Text.UpdateAvailableMessage, version)</c>, from an injected
+/// <c>strings[Text.WhenAway]</c> or <c>strings.Format(Text.UpdateAvailableMessage, version)</c>, from an injected
 /// <see cref="IStrings"/> (<see cref="ResourceStrings"/>). These tests keep the files, <see cref="Text"/> and the
 /// code in step.
 /// </summary>
@@ -34,7 +34,7 @@ public sealed partial class StringsTests
     private static IEnumerable<string> TranslationFiles =>
         Directory.GetFiles(LocalizationFolder, "Strings.*.resx");
 
-    /// <summary>A use of a key in code: <c>Text.LockNow</c>.</summary>
+    /// <summary>A use of a key in code: <c>Text.WhenAway</c>.</summary>
     [GeneratedRegex(@"(?<![\w.])Text\.([A-Z]\w*)")]
     private static partial Regex TextReference();
 
@@ -63,7 +63,7 @@ public sealed partial class StringsTests
         return used;
     }
 
-    /// <summary>The C# name for a .resx key: lock_now → LockNow.</summary>
+    /// <summary>The C# name for a .resx key: when_away → WhenAway.</summary>
     private static string CSharpName(string key) =>
         string.Concat(key.Split('_').Select(part => char.ToUpperInvariant(part[0]) + part[1..]));
 
@@ -92,7 +92,7 @@ public sealed partial class StringsTests
     {
         var misnamed = TextKeys.Where(k => k.Key != CSharpName(k.Value.Name)).Select(k => $"{k.Key} (\"{k.Value.Name}\")").ToList();
 
-        Assert.True(misnamed.Count == 0, "Name each key after its .resx key, lock_now → LockNow: " + string.Join(", ", misnamed));
+        Assert.True(misnamed.Count == 0, "Name each key after its .resx key, when_away → WhenAway: " + string.Join(", ", misnamed));
     }
 
     [Fact]
@@ -159,7 +159,7 @@ public sealed partial class StringsTests
     {
         var german = ReadResx(Path.Combine(LocalizationFolder, "Strings.de.resx"));
 
-        Assert.Equal(german["lock_now"].Value, new ResourceStrings(CultureInfo.GetCultureInfo("de-DE"))[Text.LockNow]);
+        Assert.Equal(german["when_away"].Value, new ResourceStrings(CultureInfo.GetCultureInfo("de-DE"))[Text.WhenAway]);
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed partial class StringsTests
         // Every shipped language is complete; French has no Strings.fr.resx, so every string falls back.
         Assert.False(File.Exists(Path.Combine(LocalizationFolder, "Strings.fr.resx")), "choose a language without a translation");
 
-        Assert.Equal(English["lock_now"].Value, new ResourceStrings(CultureInfo.GetCultureInfo("fr"))[Text.LockNow]);
+        Assert.Equal(English["when_away"].Value, new ResourceStrings(CultureInfo.GetCultureInfo("fr"))[Text.WhenAway]);
     }
 
     [Fact]

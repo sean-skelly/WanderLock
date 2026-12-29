@@ -7,17 +7,19 @@ using Windows.Storage.Streams;
 namespace BLEUnlock.Windows;
 
 /// <summary>
-/// Reads the GATT Device Name (<c>0x2A00</c>) of a device advertising from a random address, over a brief LE
+/// Reads the GATT Device Name (<c>0x2A00</c>) of a device, over a brief LE
 /// connection that is dropped again (PLAN §2 Phase 10 name probe: 3–8 s, advertisements pause for a few seconds
 /// meanwhile). Uncached, so Windows' copy of an earlier read isn't returned.
 /// </summary>
 [ExcludeFromCodeCoverage(Justification = "Connects to real Bluetooth devices; NameFollower decides what to read, and is tested")]
-public sealed class WinRtDeviceNameReader : IDeviceNameReader
+public sealed class WinRtDeviceNameReader(ILog log) : IDeviceNameReader
 {
     /// <summary>A read that hasn't finished by then is given up (distant devices often never answer).</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    public async Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel, CancellationToken token)
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
+
+    public async Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(Timeout);
@@ -25,7 +27,8 @@ public sealed class WinRtDeviceNameReader : IDeviceNameReader
         GattDeviceServicesResult? services = null;
         try
         {
-            device = await BluetoothLEDevice.FromBluetoothAddressAsync(address, BluetoothAddressType.Random)
+            device = await BluetoothLEDevice.FromBluetoothAddressAsync(address,
+                type == BleAddressType.Public ? BluetoothAddressType.Public : BluetoothAddressType.Random)
                 .AsTask(timeout.Token);
             if (device is null)
                 return null;
@@ -48,7 +51,7 @@ public sealed class WinRtDeviceNameReader : IDeviceNameReader
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or UnauthorizedAccessException
             or InvalidOperationException or ArgumentException)
         {
-            System.Diagnostics.Debug.WriteLine($"[NameReader] {DeviceIdentity.FormatAddress(address)}: {ex.Message}");
+            _log.Detail($"Connecting to a nearby device failed: {ex.GetType().Name}: {ex.Message}");
             return null;
         }
         finally

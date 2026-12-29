@@ -22,11 +22,11 @@ public sealed class PairedDeviceStoreTests : IDisposable
         ISecretProtector? protector = null)
     {
         var source = new FakeAdvertisementSource();
-        var ble = new BleService(source);
+        var ble = new BleService(source, NoLog.Instance);
         var samples = new List<RssiSample>();
         ble.Listen(samples.Add, () => { });
         ble.StartWatching();
-        var settings = new SettingsService(SettingsPath, protector ?? new XorProtector());
+        var settings = new SettingsService(SettingsPath, protector ?? new XorProtector(), NoLog.Instance);
         _ = new SettingsBinding(settings, ble, TestEngine.Create(settings.Settings)); // registers saved paired devices now and added ones later
         return (settings, ble, source, samples);
     }

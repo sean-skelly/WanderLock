@@ -70,11 +70,28 @@ public interface IUnlockSupport
     bool NeedsUpdate { get; }
 }
 
-/// <summary>What became of an unlock request.</summary>
+/// <summary>
+/// What became of an unlock request. All but <see cref="Sent"/> and <see cref="PasswordRejected"/> say why the plug-in
+/// didn't take it.
+/// </summary>
 public enum UnlockRequestResult
 {
-    /// <summary>Not delivered: no plug-in listening, the session isn't locked, or the pipe wasn't trusted.</summary>
-    NotSent,
+    /// <summary>The connection failed in some other way.</summary>
+    Failed = 0,
+    /// <summary>No plug-in is listening: this session's lock screen hasn't loaded it.</summary>
+    NotListening,
+    /// <summary>Someone other than Windows owns the pipe, so the password was not sent.</summary>
+    NotTrusted,
+    /// <summary>Windows denied access to the pipe.</summary>
+    AccessDenied,
+    /// <summary>The plug-in didn't answer in time.</summary>
+    NoAnswer,
+    /// <summary>The plug-in says that the lock screen isn't asking for a sign-in.</summary>
+    NotLocked,
+    /// <summary>The plug-in refuses this user: the locked session is someone else's.</summary>
+    Refused,
+    /// <summary>The stored password is empty or too long to send.</summary>
+    UnusablePassword,
     /// <summary>The plug-in took it and asked the lock screen to sign in.</summary>
     Sent,
     /// <summary>The plug-in refuses: a sign-in with the stored password already failed during this lock.</summary>
@@ -94,13 +111,7 @@ public interface IWorkstation
     /// <returns>False if Windows refused: the session is not locked.</returns>
     bool Lock();
 
-    /// <summary>
-    /// Start the screensaver. Windows locks the session with it only if it is set to show the sign-in screen on resume.
-    /// </summary>
-    /// <returns>False if there is no screensaver to start.</returns>
-    bool StartScreensaver();
-
-    /// <summary>Turn the display off without locking.</summary>
+    /// <summary>Turn the display off. This alone doesn't lock the PC.</summary>
     void TurnOffDisplay();
 
     /// <summary>Turn the display back on.</summary>
@@ -117,68 +128,12 @@ public interface IWorkstation
 /// What locking the PC came to, as opposed to what the settings asked for. Lock news carries it, so nothing reacts to a
 /// lock that did not happen.
 /// </summary>
-public enum LockOutcome
+public enum AwayOutcome
 {
     /// <summary>Nothing happened: Windows refused the lock.</summary>
     None = 0,
     /// <summary>The session is locked.</summary>
     SessionLocked,
-    /// <summary>
-    /// The screensaver runs. Windows may lock the session with it, at once or some seconds later, or not at all;
-    /// <see cref="ISessionEvents"/> tells.
-    /// </summary>
-    ScreensaverStarted,
     /// <summary>Only the display was turned off.</summary>
     DisplayOff,
-}
-
-/// <summary>
-/// How the PC is locked, for automatic locks and Lock Screen Now alike (macOS <c>lockOrSaveScreen</c>).
-/// </summary>
-public static class LockScreen
-{
-    /// <summary>
-    /// Start the screensaver instead of locking, or lock and then, optionally, turn the screen off. Without a screensaver
-    /// to start it locks too: the PC must not stay open.
-    /// </summary>
-    /// <returns>What came of it; <see cref="LockOutcome.None"/> if it did not work.</returns>
-    public static LockOutcome LockAsConfigured(this IWorkstation workstation, Settings settings)
-    {
-        ArgumentNullException.ThrowIfNull(workstation);
-        ArgumentNullException.ThrowIfNull(settings);
-
-        if (settings.UseScreensaverToLock && workstation.StartScreensaver())
-            return LockOutcome.ScreensaverStarted;
-
-        if (!workstation.Lock())
-            return LockOutcome.None; // and leave the screen on: turned off, the PC would look locked
-        if (settings.TurnOffScreenOnLock)
-            workstation.TurnOffDisplay();
-        return LockOutcome.SessionLocked;
-    }
-}
-
-/// <summary>
-/// Lock Screen Now (the macOS AppDelegate's lockNow): locks with the current lock options, even during the dry
-/// run, then reports it to its one listener, the unlocker: with real unlock it waits for the device to go away
-/// before unlocking again, and it tells the parts that react (media is paused).
-/// </summary>
-/// <param name="workstation">The real workstation: the user asked for this lock.</param>
-/// <param name="settings">The current settings, read at each lock.</param>
-public sealed class ManualLock(IWorkstation workstation, Func<Settings> settings)
-{
-    private readonly IWorkstation _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
-    private readonly Func<Settings> _settings = settings ?? throw new ArgumentNullException(nameof(settings));
-    private readonly SingleListener<Action<LockOutcome>> _listener = new();
-
-    /// <summary>Report each <see cref="LockNow"/> that worked, and what it came to, until the returned handle is disposed.</summary>
-    /// <exception cref="InvalidOperationException">Someone already listens.</exception>
-    public IDisposable Listen(Action<LockOutcome> locked) => _listener.Listen(locked);
-
-    public void LockNow()
-    {
-        var outcome = _workstation.LockAsConfigured(_settings());
-        if (outcome != LockOutcome.None)
-            _listener.Current?.Invoke(outcome);
-    }
 }

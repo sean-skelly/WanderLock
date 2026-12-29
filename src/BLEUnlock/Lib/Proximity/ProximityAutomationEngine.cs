@@ -1,27 +1,44 @@
 namespace BLEUnlock.Proximity;
 
 /// <summary>
-/// An automatic lock (or screensaver, or screen blank) that the engine performed.
+/// An automatic lock (or only the display turned off) that the engine performed.
 /// </summary>
-/// <param name="Reason">Why; never <see cref="ProximityLockReason.None"/>.</param>
-/// <param name="Outcome">What came of it (in a dry run: would have); never <see cref="LockOutcome.None"/>.</param>
-public sealed record AutomaticLock(ProximityLockReason Reason, LockOutcome Outcome, Guid? Device, int? Rssi,
+/// <param name="Reason">Why; never <see cref="AwayReason.None"/>.</param>
+/// <param name="Outcome">What came of it (in a dry run: would have); never <see cref="AwayOutcome.None"/>.</param>
+public sealed record AwayAction(AwayReason Reason, AwayOutcome Outcome, Guid? Device, int? Rssi,
     bool IsSimulated = false)
 {
-    public ProximityLockReason Reason { get; } = Reason != ProximityLockReason.None
+    public AwayReason Reason { get; } = Reason != AwayReason.None
         ? Reason
         : throw new ArgumentOutOfRangeException(nameof(Reason), "A lock needs a reason");
 
-    public LockOutcome Outcome { get; } = Outcome != LockOutcome.None
+    public AwayOutcome Outcome { get; } = Outcome != AwayOutcome.None
         ? Outcome
         : throw new ArgumentOutOfRangeException(nameof(Outcome), "Nothing was locked");
 }
 
+/// <summary>Why a lock that is due hasn't happened yet.</summary>
+public enum LockDelay
+{
+    /// <summary>It hasn't been held up.</summary>
+    None,
+    /// <summary>Prevent Locking While PC Is in Use: the keyboard or mouse was used too recently.</summary>
+    PcInUse,
+    /// <summary>Windows refused the lock; each tick tries again.</summary>
+    Refused,
+}
+
+/// <summary>A lock that is due but held up.</summary>
+/// <param name="Cause">What holds it up; never <see cref="LockDelay.None"/>.</param>
+/// <param name="Reason">Why it is due.</param>
+/// <param name="Outcome">What would come of it: a lock, or only the display turned off.</param>
+/// <param name="Device">The device that went away, with its RSSI then.</param>
+public sealed record DelayedAwayAction(LockDelay Cause, AwayReason Reason, AwayOutcome Outcome, Guid? Device, int? Rssi);
+
 /// <summary>
-/// Acts on <see cref="ProximityMonitor"/> presence changes: locks the PC (or blanks the screen) when the
-/// user walks away, and undoes a screen blank when they return. Ported from the macOS AppDelegate
-/// (updatePresence, startAutomaticLockChecks, evaluateAutomaticLock), with the Windows unlock strategy
-/// from PLAN §4 Risk 1.
+/// Acts on <see cref="ProximityMonitor"/> presence changes: locks the PC, turns the display off, or both when the
+/// user walks away, and on their return wakes the display of a PC it did not lock. Ported from the macOS AppDelegate
+/// (updatePresence, startAutomaticLockChecks, evaluateAutomaticLock).
 /// </summary>
 /// <remarks>
 /// The owner calls <see cref="Tick"/> about once a second. Each tick fires the monitor's deadlines and,
@@ -46,18 +63,15 @@ public sealed class ProximityAutomationEngine : IDisposable
     private readonly IWorkstation _workstation;
     private readonly IAutomationReaction _reactions;
     private readonly IDisposable _monitorListening;
-    private readonly SingleListener<(Action<PresenceUpdate> PresenceUpdated, Action<AutomaticLock> AutomaticallyLocked)> _next = new();
-    private UnlockStrategy _strategy;
-    private bool _preventLockWhileActive;
-    private bool _lockEnabled;
-    private bool _unlockEnabled;
+    private readonly SingleListener<(Action<PresenceUpdate> PresenceUpdated, Action<AwayAction> AutomaticallyLocked)> _next = new();
+    private Settings _settings;
     private bool _lockChecksActive;
+    private LockDelay _reportedDelay; // of the pending lock, so that it is reported once and not on every tick
     private Guid? _pendingLockDevice;
     private int? _pendingLockRssi;
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
     private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
-    private LockOutcome _lastOutcome; // of the lock the user hasn't returned from yet; None without one
-    private Settings _lockOptions = new();
+    private AwayOutcome _lastOutcome; // of the lock the user hasn't returned from yet; None without one
     private bool _disposed;
 
     /// <param name="reactions">Told about each lock and return, after the unlocker.</param>
@@ -69,22 +83,21 @@ public sealed class ProximityAutomationEngine : IDisposable
         _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
         ArgumentNullException.ThrowIfNull(settings);
         _reactions = reactions ?? throw new ArgumentNullException(nameof(reactions));
-        ApplySettings(settings);
+        _settings = settings.ValidCopy();
         _monitorListening = _monitor.Listen(OnPresenceUpdated);
     }
 
     /// <summary>
     /// Pass each presence update on to the next step of the decision path (the unlocker) once the engine has acted on
-    /// it, and each lock or screen blank as it happens, until the returned handle is disposed.
+    /// it, and each lock (or display turned off) as it happens, until the returned handle is disposed.
     /// </summary>
     /// <exception cref="InvalidOperationException">Someone already listens.</exception>
-    public IDisposable Listen(Action<PresenceUpdate> presenceUpdated, Action<AutomaticLock> automaticallyLocked)
+    public IDisposable Listen(Action<PresenceUpdate> presenceUpdated, Action<AwayAction> automaticallyLocked)
     {
         ArgumentNullException.ThrowIfNull(presenceUpdated);
         ArgumentNullException.ThrowIfNull(automaticallyLocked);
         return _next.Listen((presenceUpdated, automaticallyLocked));
     }
-
 
     /// <summary>
     /// Apply new settings to the engine and its monitor. Turning locking on while the lock rule already holds starts
@@ -93,10 +106,12 @@ public sealed class ProximityAutomationEngine : IDisposable
     public void Configure(Settings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        var wasEnabled = _lockEnabled;
+        var before = _settings;
         _monitor.Configure(settings);
-        ApplySettings(settings);
-        if (_lockEnabled && !wasEnabled)
+        _settings = settings.ValidCopy();
+        if (!_settings.ActsWhenAway)
+            CancelLockChecks();
+        else if (!before.ActsWhenAway || (_settings.LockWhenAway && !before.LockWhenAway))
             _lockResumesAt = _monitor.Now + LockResumeDelay;
     }
 
@@ -116,7 +131,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         if (_lockResumesAt is not { } at || _monitor.Now < at)
             return;
         _lockResumesAt = null;
-        if (!_monitor.ShouldLock || _lockChecksActive)
+        if (!_monitor.IsAway || _lockChecksActive)
             return;
         (_pendingLockDevice, _pendingLockRssi) = _lastAway;
         _lockChecksActive = true;
@@ -142,18 +157,6 @@ public sealed class ProximityAutomationEngine : IDisposable
         _monitorListening.Dispose();
     }
 
-    private void ApplySettings(Settings settings)
-    {
-        settings.Validate();
-        _strategy = settings.UnlockStrategy;
-        _preventLockWhileActive = settings.PreventLockWhileActive;
-        _lockEnabled = settings.LockEnabled;
-        _unlockEnabled = settings.UnlockEnabled;
-        _lockOptions = settings.Clone(); // a snapshot: later edits to the caller's object don't leak in
-        if (!_lockEnabled)
-            CancelLockChecks();
-    }
-
     private void OnPresenceUpdated(PresenceUpdate update)
     {
         ActOn(update);
@@ -163,12 +166,12 @@ public sealed class ProximityAutomationEngine : IDisposable
     private void ActOn(PresenceUpdate update)
     {
         // Lock takes precedence when both rules hold (needed for "any away" with several devices).
-        if (update.ShouldLock)
+        if (update.IsAway)
         {
             // A device seen close again while the rule still holds isn't the one that left.
             if (!update.FreshCloseEvidenceOnly)
                 _lastAway = (update.Device, update.Rssi);
-            if (!_lockEnabled)
+            if (!_settings.ActsWhenAway)
                 return;
             (_pendingLockDevice, _pendingLockRssi) = _lastAway;
             if (!_lockChecksActive)
@@ -177,7 +180,7 @@ public sealed class ProximityAutomationEngine : IDisposable
                 EvaluateAutomaticLock();
             }
         }
-        else if (update.ShouldUnlock)
+        else if (update.IsBack)
         {
             CancelLockChecks();
             if (_monitor.HasStableUnlockEvidence())
@@ -191,62 +194,81 @@ public sealed class ProximityAutomationEngine : IDisposable
 
     private void EvaluateAutomaticLock()
     {
-        if (!_monitor.ShouldLock || _workstation.IsLocked)
+        if (!_monitor.IsAway || _workstation.IsLocked)
         {
             CancelLockChecks();
             return;
         }
 
-        var reason = _monitor.AutomaticLockReason(_idle.GetIdleTime(), _preventLockWhileActive);
-        if (reason != ProximityLockReason.None)
-        {
+        var idle = _idle.GetIdleTime();
+        var reason = _monitor.AutomaticLockReason(idle, _settings.PreventLockWhileInUse);
+        if (reason != AwayReason.None)
             Act(reason);
-            return;
-        }
-
-        // Keep checking while an away delay is still running, or while activity protection is only
-        // deferring an already-confirmed lock. Otherwise stop: nothing will change until the next update.
-        var hasPotentialReason = _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false) != ProximityLockReason.None;
-        if (!hasPotentialReason && !_monitor.HasFreshWeakEvidence())
-            CancelLockChecks();
+        else if (_monitor.AutomaticLockReason(idle, protectWhileActive: false) is var held and not AwayReason.None)
+            ReportDelay(LockDelay.PcInUse, held);
+        // Otherwise keep checking while the lock rule holds. A device that counts as away stays so until it is close
+        // again, so if its signal only gets a little better while the PC is in use, no update would start the checks again.
     }
 
     /// <summary>
     /// Lock, and report it if it worked. If not, the lock checks go on, so the next tick tries again.
     /// </summary>
-    private void Act(ProximityLockReason reason)
+    private void Act(AwayReason reason)
     {
-        var outcome = LockOutcome.DisplayOff;
-        if (_strategy.LocksSession())
-            outcome = _workstation.LockAsConfigured(_lockOptions);
-        else
-            _workstation.TurnOffDisplay();
-        if (outcome == LockOutcome.None)
+        var outcome = LockOrTurnOffDisplay();
+        if (outcome == AwayOutcome.None)
+        {
+            ReportDelay(LockDelay.Refused, reason);
             return;
+        }
 
-        var locked = new AutomaticLock(reason, outcome, _pendingLockDevice, _pendingLockRssi, _workstation.IsSimulated);
+        var locked = new AwayAction(reason, outcome, _pendingLockDevice, _pendingLockRssi, _workstation.IsSimulated);
         CancelLockChecks();
         _lastOutcome = outcome;
         _next.Current.AutomaticallyLocked?.Invoke(locked);
         _reactions.AutomaticallyLocked(locked);
     }
 
+    private void ReportDelay(LockDelay cause, AwayReason reason)
+    {
+        if (_reportedDelay == cause)
+            return;
+        _reportedDelay = cause;
+        _reactions.LockDelayed(new DelayedAwayAction(cause, reason, IntendedOutcome, _pendingLockDevice, _pendingLockRssi));
+    }
+
+    /// <summary>Do what is ticked under When Away, the lock first.</summary>
+    /// <returns>What came of it; <see cref="AwayOutcome.None"/> if Windows refused the lock.</returns>
+    private AwayOutcome LockOrTurnOffDisplay()
+    {
+        if (_settings.LockWhenAway && !_workstation.Lock())
+            return AwayOutcome.None; // and leave the display on: turned off, the PC would look locked
+        if (_settings.TurnOffDisplayWhenAway)
+            _workstation.TurnOffDisplay();
+        return IntendedOutcome;
+    }
+
+    /// <summary>What walking away comes to with these settings, unless Windows refuses.</summary>
+    private AwayOutcome IntendedOutcome => _settings.LockWhenAway ? AwayOutcome.SessionLocked : AwayOutcome.DisplayOff;
+
     private void OnUserReturned(PresenceUpdate update)
     {
-        if (_lastOutcome == LockOutcome.None)
+        if (_lastOutcome == AwayOutcome.None)
             return;
 
-        var onlyDisplayOff = _lastOutcome == LockOutcome.DisplayOff;
-        _lastOutcome = LockOutcome.None;
-        if (onlyDisplayOff && _unlockEnabled)
+        var onlyDisplayOff = _lastOutcome == AwayOutcome.DisplayOff;
+        _lastOutcome = AwayOutcome.None;
+        var wakes = onlyDisplayOff && _settings.WakeDisplayWhenBack;
+        if (wakes)
             _workstation.WakeDisplay();
-        _reactions.UserReturned(update);
+        _reactions.UserReturned(update, wakes);
     }
 
     private void CancelLockChecks()
     {
         _lockResumesAt = null;
         _lockChecksActive = false;
+        _reportedDelay = LockDelay.None;
         _pendingLockDevice = null;
         _pendingLockRssi = null;
     }

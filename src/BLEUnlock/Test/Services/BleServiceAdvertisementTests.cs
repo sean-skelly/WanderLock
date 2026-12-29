@@ -16,7 +16,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
 
     public BleServiceAdvertisementTests()
     {
-        _ble = new BleService(_source, () => _now);
+        _ble = new BleService(_source, NoLog.Instance, () => _now);
         _ble.Listen(_samples.Add, () => { });
         _ble.BluetoothAvailabilityChanged += (_, _) => _availabilityChanges++;
     }
@@ -38,14 +38,15 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     public void IsSimulated_IsWhatTheSourceSays()
     {
         Assert.False(_ble.IsSimulated);
-        using var simulated = new BleService(new SimulatedAdvertisementSource());
+        using var simulated = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
         Assert.True(simulated.IsSimulated);
     }
 
     [Fact]
     public void ASourceIsRequired_NeverSimulatedUnasked()
     {
-        Assert.Throws<ArgumentNullException>(() => new BleService(null!));
+        Assert.Throws<ArgumentNullException>(() => new BleService(null!, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new BleService(_source, null!));
     }
 
     [Fact]
@@ -195,7 +196,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     [Fact]
     public void SimulatedService_IsAlwaysAvailable()
     {
-        var simulated = new BleService(new SimulatedAdvertisementSource());
+        var simulated = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
 
         simulated.StartWatching();
         simulated.Tick();

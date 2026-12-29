@@ -16,7 +16,7 @@ public sealed class BleServiceIdentityTests : IDisposable
 
     public BleServiceIdentityTests()
     {
-        _ble = new BleService(_source, () => _now);
+        _ble = new BleService(_source, NoLog.Instance, () => _now);
         _ble.Listen(_samples.Add, () => { });
         _ble.StartWatching();
     }

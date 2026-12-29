@@ -7,9 +7,10 @@ namespace BLEUnlock.ViewModel.Test;
 public class AboutViewModelTests
 {
     private readonly Mock<IUrlOpener> _opener = new();
+    private readonly Mock<ILogFolder> _logs = new();
 
     private AboutViewModel Create(IStrings? strings = null) =>
-        new(strings ?? TestStrings.English, _opener.Object, "1.2.3");
+        new(strings ?? TestStrings.English, _opener.Object, _logs.Object, "1.2.3");
 
     [Fact]
     public void ShowsTheNameAndVersion()
@@ -48,6 +49,18 @@ public class AboutViewModelTests
     }
 
     [Fact]
+    public void OpenLogs_OpensTheirFolder()
+    {
+        var about = Create();
+
+        about.OpenLogsCommand.Execute(null);
+
+        Assert.Equal("Open Logs", about.LogsText);
+        _logs.Verify(l => l.Open(), Times.Once);
+        _opener.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public void License_IsTheRepositorysLicenseFile()
     {
         var file = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, "LICENSE"));
@@ -78,9 +91,10 @@ public class AboutViewModelTests
     [Fact]
     public void Constructor_RequiresItsDependencies()
     {
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(null!, _opener.Object, "1.0.0"));
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, null!, "1.0.0"));
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, null!));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(null!, _opener.Object, _logs.Object, "1.0.0"));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, null!, _logs.Object, "1.0.0"));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, null!, "1.0.0"));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, _logs.Object, null!));
     }
 
     private static string Normalize(string text) => text.TrimStart('﻿').ReplaceLineEndings("\n").Trim();

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Windows.Media.Control;
 using PlaybackStatus = Windows.Media.Control.GlobalSystemMediaTransportControlsSessionPlaybackStatus;
@@ -24,12 +23,14 @@ public interface IMediaSession
 /// flyout (Spotify, browsers, Media Player, …), identified by its app ID.
 /// </summary>
 /// <param name="sessions">The current sessions; those in the Windows media flyout by default.</param>
-public sealed class SmtcMediaSessions(Func<Task<IReadOnlyList<IMediaSession>>> sessions) : IMediaSessions
+/// <param name="log">Told about a session that doesn't pause.</param>
+public sealed class SmtcMediaSessions(Func<Task<IReadOnlyList<IMediaSession>>> sessions, ILog log) : IMediaSessions
 {
     private readonly Func<Task<IReadOnlyList<IMediaSession>>> _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
 
-    public SmtcMediaSessions()
-        : this(SmtcSession.CurrentAsync)
+    public SmtcMediaSessions(ILog log)
+        : this(SmtcSession.CurrentAsync, log)
     {
     }
 
@@ -43,7 +44,7 @@ public sealed class SmtcMediaSessions(Func<Task<IReadOnlyList<IMediaSession>>> s
             if (await session.TryPauseAsync())
                 paused.Add(session.AppId);
             else
-                Debug.WriteLine($"[Media] Could not pause {session.AppId}");
+                _log.Info($"A playing app didn't pause");
         }
         return paused;
     }

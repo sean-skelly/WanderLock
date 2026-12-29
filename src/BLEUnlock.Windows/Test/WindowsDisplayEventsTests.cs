@@ -9,7 +9,8 @@ public class WindowsDisplayEventsTests
     [Fact]
     public void StartsOn_AndFollowsTheState_ReportingOnlyWhenItComesOn()
     {
-        using var display = new WindowsDisplayEvents(listen: false);
+        var log = new Mock<ILog>();
+        using var display = new WindowsDisplayEvents(log.Object, listen: false);
         var cameOn = 0;
         using var listening = display.Listen(() => cameOn++);
         Assert.True(display.IsDisplayOn);
@@ -24,5 +25,6 @@ public class WindowsDisplayEventsTests
 
         Assert.True(display.IsDisplayOn);
         Assert.Equal(1, cameOn);
+        Assert.Equal(["Windows reports the display off", "Windows reports the display on"], log.Invocations.Select(i => (string)i.Arguments[1]!));
     }
 }

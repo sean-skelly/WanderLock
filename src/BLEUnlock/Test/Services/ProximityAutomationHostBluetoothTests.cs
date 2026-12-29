@@ -10,23 +10,25 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeAdvertisementSource _source = new();
     private readonly Mock<ISystemPowerEvents> _power = new();
+    private readonly Mock<ILog> _log = new();
     private readonly BleService _ble;
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationHost _host;
-    private readonly DryRunWorkstation _workstation = new(() => true);
+    private readonly RecordingWorkstation _workstation = new();
+    private readonly Mock<ILog> _signals = new();
     private Action _suspending = () => { };
     private Action _resumed = () => { };
 
     public ProximityAutomationHostBluetoothTests()
     {
-        _ble = new BleService(_source, () => _now);
+        _ble = new BleService(_source, NoLog.Instance, () => _now);
         var settings = new Settings();
         _monitor = new ProximityMonitor(() => _now, settings);
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         _power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))
             .Callback((Action s, Action r) => (_suspending, _resumed) = (s, r))
             .Returns(Mock.Of<IDisposable>());
-        _host = new ProximityAutomationHost(_ble, _monitor, engine, _power.Object);
+        _host = new ProximityAutomationHost(_ble, _monitor, engine, new SignalLog(_signals.Object, _monitor, new DeviceNumbers()), _power.Object, _log.Object);
     }
 
     public void Dispose()
@@ -36,6 +38,33 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     private static readonly Guid Phone = BleService.CreateDeviceGuid("00:11:22:33:44:55");
+
+    [Fact]
+    public void TheReadings_ReachTheSignalLog()
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        _host.Start();
+
+        Advertise(-50, seconds: 11);
+
+        _signals.Verify(l => l.Write(LogDetail.Detailed, "Signal: device 1 -50 dBm (present), 11 readings of -50, longest gap 1 s"), Times.Once);
+    }
+
+    [Fact]
+    public void TimeAsleep_IsNotAGapInTheSignal()
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        _host.Start();
+        Advertise(-50, seconds: 5);
+
+        _suspending(); // no tick until it wakes up
+        _now += TimeSpan.FromHours(8);
+        _resumed();
+        Advertise(-50, seconds: 11);
+
+        _signals.Verify(l => l.Write(LogDetail.Detailed, "Signal: device 1 -50 dBm (present), 11 readings of -50, longest gap 1 s"), Times.Once);
+        _signals.Verify(l => l.Write(LogDetail.Detailed, It.IsAny<string>()), Times.Once);
+    }
 
     /// <summary>One advertisement and one host tick per second.</summary>
     private void Advertise(int rssi, int seconds)
@@ -72,9 +101,9 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         _host.Start();
 
         Advertise(-55, 3);
-        Advertise(-90, 10); // the median turns weak on the 3rd far reading, then Delay to Lock (5 s)
+        Advertise(-90, 10); // the median turns weak on the 3rd far reading, then Away After (5 s)
 
-        Assert.Equal(["Lock workstation"], _workstation.Actions);
+        Assert.Equal(["lock"], _workstation.Actions);
     }
 
     [Fact]
@@ -112,6 +141,23 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         _host.Start();
 
         Assert.True(_monitor.IsSuspended);
+    }
+
+    [Fact]
+    public void SleepAndBluetoothProblems_AreLogged()
+    {
+        _host.Start();
+
+        _suspending();
+        _resumed();
+        _source.Fail("RadioNotAvailable");
+        Wait(60); // retried, and works again
+
+        var lines = _log.Invocations.Select(i => (string)i.Arguments[1]!).ToList();
+        Assert.Equal(["The PC goes to sleep", "The PC woke up"], lines.Take(2));
+        Assert.StartsWith("Bluetooth doesn't work: ", lines[2]);
+        Assert.Contains("RadioNotAvailable", lines[2]);
+        Assert.Equal(["Bluetooth works again"], lines.Skip(3));
     }
 
     [Fact]

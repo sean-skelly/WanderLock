@@ -57,7 +57,7 @@ public class SuspendResumeTests
 
         Assert.True(_monitor.IsSuspended);
         Assert.False(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
+        Assert.False(_monitor.IsAway);
         Assert.Null(_monitor.BestRssi);
         Assert.False(_monitor.HasStableUnlockEvidence());
         Assert.Empty(_updates);
@@ -85,7 +85,7 @@ public class SuspendResumeTests
 
         Assert.False(_monitor.IsSuspended);
         Assert.Empty(_updates);
-        Assert.Equal(ProximityLockReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
     }
 
     [Fact]
@@ -115,9 +115,9 @@ public class SuspendResumeTests
 
     private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
-    private void MonitorPhoneAndWatch(LockDeviceLogic lockLogic, UnlockDeviceLogic unlockLogic = UnlockDeviceLogic.AnyClose)
+    private void MonitorPhoneAndWatch(AwayDeviceRule lockLogic, BackDeviceRule unlockLogic = BackDeviceRule.AnyClose)
     {
-        _engine.Configure(new Settings { LockDeviceLogic = lockLogic, UnlockDeviceLogic = unlockLogic });
+        _engine.Configure(new Settings { AwayDeviceRule = lockLogic, BackDeviceRule = unlockLogic });
         _monitor.SetMonitoredDevices([Phone, Watch]);
     }
 
@@ -135,7 +135,7 @@ public class SuspendResumeTests
     [Fact]
     public void HasUnseenDevices_FromTheSuspend_UntilEveryDeviceIsSeenClose()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        MonitorPhoneAndWatch(AwayDeviceRule.AllAway);
         Assert.False(_monitor.HasUnseenDevices); // newly monitored devices start present
 
         _monitor.Suspend();
@@ -152,7 +152,7 @@ public class SuspendResumeTests
     [Fact]
     public void AfterResume_ADeviceNotSeenYet_IsNotAway()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AnyAway);
+        MonitorPhoneAndWatch(AwayDeviceRule.AnyAway);
         _monitor.Suspend();
         _monitor.Resume();
         _updates.Clear();
@@ -160,73 +160,73 @@ public class SuspendResumeTests
         Samples(-55, 3); // the phone is back; the watch hasn't been heard yet
 
         Assert.True(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
-        Assert.DoesNotContain(_updates, u => u.ShouldLock);
+        Assert.False(_monitor.IsAway);
+        Assert.DoesNotContain(_updates, u => u.IsAway);
     }
 
     [Fact]
     public void AfterResume_ADeviceNotSeenYet_IsNotClose()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AllAway, UnlockDeviceLogic.AllClose);
+        MonitorPhoneAndWatch(AwayDeviceRule.AllAway, BackDeviceRule.AllClose);
         _monitor.Suspend();
         _monitor.Resume();
 
         Samples(-55, 3);
 
         Assert.False(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
+        Assert.False(_monitor.IsAway);
     }
 
     [Fact]
     public void AfterResume_AllAway_NeedsEveryDeviceSeenAndAway()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        MonitorPhoneAndWatch(AwayDeviceRule.AllAway);
         _monitor.Suspend();
         _monitor.Resume();
 
         Samples(-55, 3);
         Samples(-90, 10); // the phone leaves; the watch was never heard
 
-        Assert.False(_monitor.ShouldLock);
+        Assert.False(_monitor.IsAway);
     }
 
     [Fact]
     public void AfterResume_ADeviceSeenCloseThenLeaving_IsAway()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AnyAway);
+        MonitorPhoneAndWatch(AwayDeviceRule.AnyAway);
         _monitor.Suspend();
         _monitor.Resume();
         BothSamples(-55, -55, 3);
 
         BothSamples(-55, -90, 10);
 
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
     }
 
     [Fact]
     public void ADeviceAddedWhileSuspended_IsNotAway()
     {
-        _engine.Configure(new Settings { LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _engine.Configure(new Settings { AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.Suspend();
         _monitor.SetMonitoredDevices([Phone, Watch]);
         _monitor.Resume();
 
         Samples(-55, 3);
 
-        Assert.False(_monitor.ShouldLock);
+        Assert.False(_monitor.IsAway);
     }
 
     [Fact]
     public void RemovingADeviceWhileSuspended_DoesNotReportTheOthersAway()
     {
-        MonitorPhoneAndWatch(LockDeviceLogic.AllAway);
+        MonitorPhoneAndWatch(AwayDeviceRule.AllAway);
         _monitor.Suspend();
         _updates.Clear();
 
         _monitor.SetMonitoredDevices([Phone]);
 
-        Assert.False(_monitor.ShouldLock);
-        Assert.DoesNotContain(_updates, u => u.ShouldLock);
+        Assert.False(_monitor.IsAway);
+        Assert.DoesNotContain(_updates, u => u.IsAway);
     }
 
     // ----- Engine -----
@@ -238,7 +238,7 @@ public class SuspendResumeTests
         var idleTime = TimeSpan.Zero;
         var idle = new Mock<IIdleTimeSource>();
         idle.Setup(i => i.GetIdleTime()).Returns(() => idleTime);
-        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileActive = true },
+        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileInUse = true },
             AutomationReactions.None);
         for (var i = 0; i < 6; i++)
         {
@@ -293,7 +293,7 @@ public class SuspendResumeTests
         power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))
             .Callback((Action s, Action r) => (suspending, resumed) = (s, r))
             .Returns(Mock.Of<IDisposable>());
-        using var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource()), _monitor, _engine, power.Object);
+        using var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource(), NoLog.Instance), _monitor, _engine, TestSignalLog.For(_monitor), power.Object, NoLog.Instance);
         host.Start();
 
         suspending();
@@ -309,7 +309,7 @@ public class SuspendResumeTests
         var power = new Mock<ISystemPowerEvents>();
         var listening = new Mock<IDisposable>();
         power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>())).Returns(listening.Object);
-        var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource()), _monitor, _engine, power.Object);
+        var host = new ProximityAutomationHost(new BleService(new SimulatedAdvertisementSource(), NoLog.Instance), _monitor, _engine, TestSignalLog.For(_monitor), power.Object, NoLog.Instance);
         host.Start();
 
         host.Dispose();

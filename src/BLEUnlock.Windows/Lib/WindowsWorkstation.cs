@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.Win32;
@@ -7,18 +6,26 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// Locks the workstation and controls the display through Win32, and tracks whether the session is
-/// locked from <see cref="SystemEvents.SessionSwitch"/>.
+/// locked: as it is at the start, then from <see cref="SystemEvents.SessionSwitch"/>.
 /// </summary>
 public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
 {
-    private const string UserDesktopKey = @"Control Panel\Desktop";
-    private const string PolicyDesktopKey = @"Software\Policies\Microsoft\Windows\Control Panel\Desktop";
-
+    private readonly ILog _log;
     private volatile bool _isLocked;
     private bool _disposed;
 
-    public WindowsWorkstation()
+    /// <summary>For the session the app runs in, which may be locked already.</summary>
+    [ExcludeFromCodeCoverage(Justification = "Asks Windows; SaysLocked and the other constructor are tested")]
+    public WindowsWorkstation(ILog log) : this(IsSessionLocked(log), log)
     {
+    }
+
+    /// <param name="isLocked">Whether the session is locked now.</param>
+    /// <param name="log">Told when Windows refuses something.</param>
+    public WindowsWorkstation(bool isLocked, ILog log)
+    {
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+        _isLocked = isLocked;
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
@@ -34,16 +41,8 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
             _isLocked = true;
             return true;
         }
-        Debug.WriteLine($"[Workstation] LockWorkStation failed ({Marshal.GetLastPInvokeError()})");
+        _log.Info($"LockWorkStation failed, Windows error {Marshal.GetLastPInvokeError()}");
         return false;
-    }
-
-    [ExcludeFromCodeCoverage(Justification = "Posts a Win32 message that starts the screensaver")]
-    public bool StartScreensaver()
-    {
-        // The default window procedure starts the configured screensaver, and silently does nothing if none is set.
-        return IsScreensaverSet()
-            && PostMessageW(GetDesktopWindow(), WM_SYSCOMMAND, SC_SCREENSAVE, 0);
     }
 
     [ExcludeFromCodeCoverage(Justification = "Broadcasts the Win32 message that turns the display off")]
@@ -66,23 +65,29 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
             new() { type = INPUT_MOUSE, mi = new MOUSEINPUT { dx = -1, dwFlags = MOUSEEVENTF_MOVE } },
         ];
         if (SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>()) != inputs.Length)
-            Debug.WriteLine($"[Workstation] SendInput failed ({Marshal.GetLastPInvokeError()})");
+            _log.Info($"Waking the display failed, Windows error {Marshal.GetLastPInvokeError()}");
     }
 
-    /// <summary>Whether a screensaver is set in Windows, by the user or by a policy: without one there is none to start.</summary>
-    public static bool IsScreensaverSet() => HasScreensaver(PolicyDesktopKey, UserDesktopKey);
+    /// <summary>Whether the session flags Windows gives for a session (<c>WTSINFOEX</c>) mean that it is locked.</summary>
+    public static bool SaysLocked(int sessionFlags) => sessionFlags == WTS_SESSIONSTATE_LOCK;
 
-    /// <summary>
-    /// Whether one of these keys under HKCU names a screensaver. With none chosen, as on a new Windows 11, the value is
-    /// missing.
-    /// </summary>
-    /// <param name="keyPaths">The keys to look in (tests use their own).</param>
-    public static bool HasScreensaver(params IEnumerable<string> keyPaths) =>
-        keyPaths.Any(path =>
+    [ExcludeFromCodeCoverage(Justification = "Asks Windows about the session the tests run in")]
+    private static bool IsSessionLocked(ILog log)
+    {
+        if (!WTSQuerySessionInformationW(0, WTS_CURRENT_SESSION, WTSSessionInfoEx, out var buffer, out _))
         {
-            using var key = Registry.CurrentUser.OpenSubKey(path);
-            return key?.GetValue("SCRNSAVE.EXE") is string { Length: > 0 };
-        });
+            log.Info($"Whether the PC is locked is unknown, Windows error {Marshal.GetLastPInvokeError()}");
+            return false;
+        }
+        try
+        {
+            return SaysLocked(Marshal.PtrToStructure<WTSINFOEX>(buffer).SessionFlags);
+        }
+        finally
+        {
+            WTSFreeMemory(buffer);
+        }
+    }
 
     /// <summary>
     /// Update the locked state from a session-switch notification.
@@ -117,11 +122,23 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
     private static readonly nint HWND_BROADCAST = 0xFFFF;
     private const uint WM_SYSCOMMAND = 0x0112;
     private const nint SC_MONITORPOWER = 0xF170;
-    private const nint SC_SCREENSAVE = 0xF140;
     private const nint MONITOR_OFF = 2;
     private const uint ES_DISPLAY_REQUIRED = 0x00000002;
     private const uint INPUT_MOUSE = 0;
     private const uint MOUSEEVENTF_MOVE = 0x0001;
+    private const int WTS_CURRENT_SESSION = -1;
+    private const int WTSSessionInfoEx = 25;
+    private const int WTS_SESSIONSTATE_LOCK = 0;
+
+    /// <summary>The start of WTSINFOEX; its union is aligned to 8 bytes.</summary>
+    [StructLayout(LayoutKind.Explicit)]
+    private struct WTSINFOEX
+    {
+        [FieldOffset(0)] public uint Level;
+        [FieldOffset(8)] public uint SessionId;
+        [FieldOffset(12)] public int SessionState;
+        [FieldOffset(16)] public int SessionFlags;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MOUSEINPUT
@@ -153,9 +170,13 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
     [LibraryImport("user32.dll", SetLastError = true)]
     private static partial uint SendInput(uint count, [In] INPUT[] inputs, int size);
 
-    [LibraryImport("user32.dll")]
-    private static partial nint GetDesktopWindow();
-
     [LibraryImport("kernel32.dll")]
     private static partial uint SetThreadExecutionState(uint flags);
+
+    [LibraryImport("wtsapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool WTSQuerySessionInformationW(nint server, int session, int infoClass, out nint buffer, out int bytes);
+
+    [LibraryImport("wtsapi32.dll")]
+    private static partial void WTSFreeMemory(nint memory);
 }

@@ -56,16 +56,14 @@ public class SetPasswordViewModelTests
     }
 
     [Theory]
-    // unlock enabled, wake without unlocking, plug-in installed, password stored -> ask
-    [InlineData(true, false, true, false, true)]
-    [InlineData(true, false, true, true, false)]  // already stored
-    [InlineData(false, false, true, false, false)] // unlocking disabled
-    [InlineData(true, true, true, false, false)]  // wake without unlocking never types the password
-    [InlineData(true, false, false, false, false)] // no sign-in plug-in yet: nothing could use it
-    public void ShouldAskAtLaunch_AsOnTheMac(bool unlockEnabled, bool wakeWithoutUnlocking, bool unlockAvailable,
-        bool hasPassword, bool expected)
+    // unlock enabled, plug-in installed, password stored -> ask
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]  // already stored
+    [InlineData(false, true, false, false)] // unlocking disabled
+    [InlineData(true, false, false, false)] // no sign-in plug-in yet: nothing could use it
+    public void ShouldAskAtLaunch_AsOnTheMac(bool unlockEnabled, bool unlockAvailable, bool hasPassword, bool expected)
     {
-        var settings = new Settings { UnlockEnabled = unlockEnabled, WakeWithoutUnlocking = wakeWithoutUnlocking };
+        var settings = new Settings { UnlockWhenBack = unlockEnabled };
         _store.SetupGet(s => s.HasPassword).Returns(hasPassword);
 
         Assert.Equal(expected, SetPasswordViewModel.ShouldAskAtLaunch(settings, _store.Object, unlockAvailable));

@@ -7,14 +7,14 @@ namespace BLEUnlock.ViewModel.Test;
 public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 {
     private readonly string _path = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"), "settings.json");
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly SettingsService _settings;
     private readonly DeviceViewModel _vm;
 
     public DeviceViewModelSetMonitoringTests()
     {
-        _settings = new SettingsService(_path, new XorProtector());
-        _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>());
+        _settings = new SettingsService(_path, new XorProtector(), NoLog.Instance);
+        _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
     }
 
     public void Dispose()
@@ -27,10 +27,11 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
     public void Constructor_RejectsNullArguments()
     {
         var toasts = Mock.Of<IToastNotifier>();
-        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(null!, TestStrings.English, _settings, toasts));
-        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, null!, _settings, toasts));
-        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, null!, toasts));
-        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, _settings, null!));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(null!, TestStrings.English, _settings, toasts, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, null!, _settings, toasts, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, null!, toasts, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, _settings, null!, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new DeviceViewModel(_ble, TestStrings.English, _settings, toasts, null!));
     }
 
     [Fact]
@@ -40,13 +41,13 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         _vm.SetMonitoring(phone, true, out _);
 
-        Assert.Contains(phone, _settings.Settings.MonitoringUuids);
+        Assert.Contains(phone, _settings.Settings.MonitoredDevices);
         Assert.Contains(phone.ToString(), File.ReadAllText(_path));
         Assert.StartsWith("Monitoring ", _vm.StatusText);
 
         _vm.SetMonitoring(phone, false, out _);
 
-        Assert.DoesNotContain(phone, _settings.Settings.MonitoringUuids);
+        Assert.DoesNotContain(phone, _settings.Settings.MonitoredDevices);
         Assert.Equal(string.Empty, _vm.StatusText);
     }
 
@@ -61,7 +62,7 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
         _vm.SetMonitoring(id, true, out _);
 
         Assert.Equal(1, changes);
-        Assert.DoesNotContain(id, before.MonitoringUuids); // a held reference never changes under its holder
+        Assert.DoesNotContain(id, before.MonitoredDevices); // a held reference never changes under its holder
 
         _vm.SetMonitoring(id, false, out _);
 
@@ -90,7 +91,7 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         Assert.False(_vm.SetMonitoring(id, false, out error));
         Assert.NotEqual("", error);
-        Assert.DoesNotContain(id, _settings.Settings.MonitoringUuids); // still applied for this session
+        Assert.DoesNotContain(id, _settings.Settings.MonitoredDevices); // still applied for this session
 
         Assert.False(_vm.SetMonitoring(id, true, out error));
         Assert.EndsWith(error, _vm.StatusText.TrimEnd(')'));
@@ -103,6 +104,6 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
 
         _vm.SetMonitoring(id, true, out _);
 
-        Assert.Contains(id, _settings.Settings.MonitoringUuids);
+        Assert.Contains(id, _settings.Settings.MonitoredDevices);
     }
 }

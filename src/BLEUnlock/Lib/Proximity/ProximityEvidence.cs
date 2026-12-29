@@ -4,9 +4,9 @@ namespace BLEUnlock.Proximity;
 /// Why to lock automatically: the device was measured to be far away, or its signal was lost.
 /// The names match the macOS app's script event names (<c>away</c>, <c>lost</c>).
 /// </summary>
-public enum ProximityLockReason
+public enum AwayReason
 {
-    /// <summary>No reason: stay unlocked. Never the reason of an <see cref="AutomaticLock"/>.</summary>
+    /// <summary>No reason: stay unlocked. Never the reason of an <see cref="AwayAction"/>.</summary>
     None,
     Away,
     Lost,
@@ -23,7 +23,10 @@ public enum ProximityLockReason
 /// <param name="startedAt">When monitoring started. Lets a device that is never seen still time out as lost.</param>
 public sealed class ProximityEvidence(TimeSpan? startedAt = null)
 {
-    /// <summary>A gap longer than this between valid samples discards earlier evidence.</summary>
+    /// <summary>
+    /// A gap longer than this between valid samples discards the evidence of being close. Weak evidence outlasts it, so
+    /// that a distant device, of which only an odd advertisement gets through, still counts as away (unlike macOS).
+    /// </summary>
     public static readonly TimeSpan MaximumSampleGap = TimeSpan.FromSeconds(5);
 
     /// <summary>How long the filtered RSSI must stay at or above the unlock threshold to count as stably close.</summary>
@@ -61,7 +64,7 @@ public sealed class ProximityEvidence(TimeSpan? startedAt = null)
             return false;
 
         if (LastSampleAt is { } last && now - last > MaximumSampleGap)
-            Reset();
+            DiscardAfterGap();
 
         _samples.Add(rssi);
         if (_samples.Count > WindowSize)
@@ -102,23 +105,25 @@ public sealed class ProximityEvidence(TimeSpan? startedAt = null)
         && now - since >= StableCloseDuration;
 
     /// <summary>
-    /// True when fresh samples have kept the filtered RSSI below the lock threshold for at least <paramref name="delay"/>.
+    /// True when the filtered RSSI has been below the lock threshold for at least <paramref name="delay"/>, with every
+    /// sample in that time weak. Gaps between weak samples count, but silence after the last one only while it is fresh:
+    /// a weak sample followed by silence doesn't prove continued distance.
     /// </summary>
     public bool IsWeak(TimeSpan now, TimeSpan delay) =>
-        _weakSince is { } since && IsFresh(now) && now - since >= delay;
+        _weakSince is { } since && LastSampleAt is { } last && (IsFresh(now) ? now : last) - since >= delay;
 
     /// <summary>
-    /// <see cref="ProximityLockReason.Away"/> if measured weak for <paramref name="awayDelay"/>;
-    /// <see cref="ProximityLockReason.Lost"/> if no valid sample for <paramref name="signalTimeout"/>; otherwise
-    /// <see cref="ProximityLockReason.None"/>.
+    /// <see cref="AwayReason.Away"/> if measured weak for <paramref name="awayDelay"/>;
+    /// <see cref="AwayReason.Lost"/> if no valid sample for <paramref name="signalTimeout"/>; otherwise
+    /// <see cref="AwayReason.None"/>.
     /// </summary>
-    public ProximityLockReason LockReason(TimeSpan now, TimeSpan awayDelay, TimeSpan signalTimeout)
+    public AwayReason LockReason(TimeSpan now, TimeSpan awayDelay, TimeSpan signalTimeout)
     {
         if (IsWeak(now, awayDelay))
-            return ProximityLockReason.Away;
+            return AwayReason.Away;
         if ((LastSampleAt ?? _startedAt) is { } last && now - last >= signalTimeout)
-            return ProximityLockReason.Lost;
-        return ProximityLockReason.None;
+            return AwayReason.Lost;
+        return AwayReason.None;
     }
 
     /// <summary>
@@ -134,9 +139,12 @@ public sealed class ProximityEvidence(TimeSpan? startedAt = null)
         FilteredRssi = null;
     }
 
-    private void Reset()
+    /// <summary>Start the median and the close evidence again. If the next sample is weak too, it was weak all along.</summary>
+    private void DiscardAfterGap()
     {
+        var weakSince = _weakSince;
         ExpireSignal();
+        _weakSince = weakSince;
         LastSampleAt = null;
         _startedAt = null;
     }

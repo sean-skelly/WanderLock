@@ -14,16 +14,14 @@ public class SessionLockTests
     [Theory]
     [InlineData(LockKind.Automatic, true)]
     [InlineData(LockKind.Simulated, true)]
-    [InlineData(LockKind.Manual, false)]
     [InlineData(LockKind.Other, false)]
     [InlineData((LockKind)99, false)] // a kind added later fails closed
     public void OnlyTheAppsAutomaticLocks_MayBeUndoneAtOnce(LockKind kind, bool mayUndo)
     {
-        Assert.Equal(mayUndo, new SessionLock(kind, LockedAt).MayBeUndone(OtherLockUnlock.AwayAndBack, LockedAt));
+        Assert.Equal(mayUndo, new SessionLock(kind, LockedAt).MayBeUndone(OtherLockUnlock.AwayAndBack));
     }
 
     [Theory]
-    [InlineData(LockKind.Manual, true)]
     [InlineData(LockKind.Other, true)]
     [InlineData((LockKind)99, false)]
     public void GoingAway_LetsTheReturnUndoIt(LockKind kind, bool mayUndo)
@@ -32,34 +30,32 @@ public class SessionLockTests
 
         sessionLock.DeviceWentAway();
 
-        Assert.Equal(mayUndo, sessionLock.MayBeUndone(OtherLockUnlock.AwayAndBack, LockedAt));
+        Assert.Equal(mayUndo, sessionLock.MayBeUndone(OtherLockUnlock.AwayAndBack));
     }
 
     [Theory]
-    [InlineData(OtherLockUnlock.AwayAndBack, false, false)]
-    [InlineData(OtherLockUnlock.ScreenWake, true, false)]
-    [InlineData(OtherLockUnlock.AfterDelay, false, true)]
-    [InlineData((OtherLockUnlock)99, false, false)] // a hand-edited settings file fails closed
-    public void AnotherLock_FollowsTheSetting(OtherLockUnlock choice, bool afterScreenWake, bool afterDelay)
+    [InlineData(OtherLockUnlock.AwayAndBack, true, false)]
+    [InlineData(OtherLockUnlock.ScreenWake, true, true)]
+    [InlineData(OtherLockUnlock.Never, false, false)]
+    [InlineData((OtherLockUnlock)99, false, false)] // fails closed
+    public void AnotherLock_FollowsTheSetting(OtherLockUnlock choice, bool afterAwayAndBack, bool afterScreenWake)
     {
+        var returnedTo = new SessionLock(LockKind.Other, LockedAt);
+        returnedTo.DeviceWentAway();
         var woken = new SessionLock(LockKind.Other, LockedAt);
         woken.UserWokeTheScreen();
-        var waited = new SessionLock(LockKind.Other, LockedAt);
 
-        Assert.Equal(afterScreenWake, woken.MayBeUndone(choice, LockedAt));
-        Assert.False(waited.MayBeUndone(choice, LockedAt + ProximityUnlocker.OtherLockGrace - TimeSpan.FromSeconds(1)));
-        Assert.Equal(afterDelay, waited.MayBeUndone(choice, LockedAt + ProximityUnlocker.OtherLockGrace));
+        Assert.Equal(afterAwayAndBack, returnedTo.MayBeUndone(choice));
+        Assert.Equal(afterScreenWake, woken.MayBeUndone(choice));
+        Assert.False(new SessionLock(LockKind.Other, LockedAt).MayBeUndone(choice));
     }
 
     [Theory]
-    [InlineData(OtherLockUnlock.ScreenWake)]
-    [InlineData(OtherLockUnlock.AfterDelay)]
-    public void LockScreenNow_IgnoresThatSetting(OtherLockUnlock choice)
+    [InlineData(LockKind.Automatic)]
+    [InlineData(LockKind.Simulated)]
+    public void TheAppsOwnLocks_IgnoreThatSetting(LockKind kind)
     {
-        var sessionLock = new SessionLock(LockKind.Manual, LockedAt);
-        sessionLock.UserWokeTheScreen();
-
-        Assert.False(sessionLock.MayBeUndone(choice, After(3600)));
+        Assert.True(new SessionLock(kind, LockedAt).MayBeUndone(OtherLockUnlock.Never));
     }
 
     [Fact]

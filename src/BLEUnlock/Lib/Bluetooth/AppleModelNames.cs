@@ -3,7 +3,7 @@ namespace BLEUnlock.Bluetooth;
 /// <summary>
 /// Marketing names for Apple model identifiers ("iPhone14,5" → "iPhone 13"), as read from a device's Device
 /// Information service (PLAN §3 I3). Ported from the macOS app's <c>appleDeviceNames.swift</c> (MIT, © Takeshi
-/// Sone), which ends in 2021, with the iPhones since added. Apple adds identifiers every year: an unknown one
+/// Sone), which ends in 2021, with the iPhones since added, and the Macs (<see cref="MacModelNames"/>). Apple adds identifiers every year: an unknown one
 /// gives its family ("iPhone"), and a non-Apple model number is shown as it is.
 /// </summary>
 public static class AppleModelNames
@@ -206,13 +206,31 @@ public static class AppleModelNames
     ];
 
     /// <summary>
+    /// A device's name with its model: "MyPhone (iPhone 15)". A default name says no more than the model does, so that
+    /// is "Mac mini (M4 Pro, 2024)" alone, or "Mac (Mac99,1)" for a model that isn't known.
+    /// </summary>
+    public static string NameWithModel(string name, string model)
+    {
+        var description = Describe(model);
+        if (description == "")
+            return name;
+        if (name != description && !DeviceNaming.IsDefaultName(name))
+            return $"{name} ({description})";
+        return MarketingName(model) ?? $"{name} ({model.Trim()})";
+    }
+
+    /// <summary>The name in the tables, or null for a model they don't have.</summary>
+    private static string? MarketingName(string model) =>
+        Names.GetValueOrDefault(model.Trim()) ?? MacModelNames.Names.GetValueOrDefault(model.Trim());
+
+    /// <summary>
     /// What to show for a model number: the marketing name, else the family of an Apple identifier (a family name
     /// followed by "major,minor"), else the model number itself; empty if there is none.
     /// </summary>
     public static string Describe(string model)
     {
         model = model.Trim();
-        if (Names.TryGetValue(model, out var name))
+        if (MarketingName(model) is { } name)
             return name;
         // An Apple identifier: letters, then "major,minor" ("iPhone19,3", "MacBookPro18,1").
         var letters = new string([.. model.TakeWhile(char.IsAsciiLetter)]);

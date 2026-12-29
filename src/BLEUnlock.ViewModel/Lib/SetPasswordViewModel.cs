@@ -41,14 +41,13 @@ public sealed class SetPasswordViewModel(IPasswordStore store, IStrings strings)
     }
 
     /// <summary>
-    /// The macOS launch check: ask for the password when unlocking is on, would type it (not Wake without
-    /// Unlocking) and none is stored. Here also only once the sign-in plug-in is installed, since nothing
-    /// else could use it.
+    /// The macOS launch check: ask for the password when unlocking is on and none is stored. Here also only
+    /// once the sign-in plug-in is installed, since nothing else could use it.
     /// </summary>
     public static bool ShouldAskAtLaunch(Settings settings, IPasswordStore store, bool unlockAvailable)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(store);
-        return unlockAvailable && settings.UnlockEnabled && !settings.WakeWithoutUnlocking && !store.HasPassword;
+        return unlockAvailable && settings.UnlockWhenBack && !store.HasPassword;
     }
 }

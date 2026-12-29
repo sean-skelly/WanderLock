@@ -62,7 +62,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
     /// rare; the first one is kept.
     /// </summary>
     public static BleAdvertisement ToAdvertisement(ulong address, string localName, short rssi, IEnumerable<Guid> services,
-        IEnumerable<(ushort CompanyId, byte[] Data)> manufacturerSections, BluetoothAddressType addressType)
+        IEnumerable<(ushort CompanyId, byte[] Data)> manufacturerSections, BluetoothAddressType addressType, bool isConnectable)
     {
         var manufacturerData = new Dictionary<ushort, byte[]>();
         foreach (var (companyId, data) in manufacturerSections)
@@ -75,7 +75,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
             _                           => BleAddressType.Unspecified,
         };
 #pragma warning restore IDE0055
-        return new BleAdvertisement(address, localName, rssi, [.. services], manufacturerData, type);
+        return new BleAdvertisement(address, localName, rssi, [.. services], manufacturerData, type, isConnectable);
     }
 
     /// <summary>The failure a watcher's stop reports: empty for <see cref="BluetoothError.Success"/>, which means
@@ -88,7 +88,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         var advertisement = ToAdvertisement(args.BluetoothAddress, args.Advertisement.LocalName,
             args.RawSignalStrengthInDBm, args.Advertisement.ServiceUuids,
             args.Advertisement.ManufacturerData.Select(section => (section.CompanyId, section.Data.ToArray())),
-            args.BluetoothAddressType);
+            args.BluetoothAddressType, args.IsConnectable);
         Report(() => _listener.Current.Received?.Invoke(advertisement));
     }
 

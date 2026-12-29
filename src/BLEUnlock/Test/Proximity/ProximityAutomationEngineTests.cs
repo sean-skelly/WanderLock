@@ -14,15 +14,15 @@ public class ProximityAutomationEngineTests
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
     private readonly Mock<IAutomationReaction> _reactions = new();
-    private readonly List<AutomaticLock> _locks = [];
+    private readonly List<AwayAction> _locks = [];
     private readonly List<PresenceUpdate> _returns = [];
 
     public ProximityAutomationEngineTests()
     {
-        var settings = new Settings { DelayToLock = 10_000, SignalTimeout = 60_000 };
+        var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000 };
         _monitor = new ProximityMonitor(() => _now, settings);
-        _reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AutomaticLock>())).Callback((AutomaticLock locked) => _locks.Add(locked));
-        _reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>())).Callback((PresenceUpdate u) => _returns.Add(u));
+        _reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AwayAction>())).Callback((AwayAction locked) => _locks.Add(locked));
+        _reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>(), It.IsAny<bool>())).Callback((PresenceUpdate u, bool _) => _returns.Add(u));
         _engine = new ProximityAutomationEngine(_monitor, _idle, _workstation, settings, _reactions.Object);
         _monitor.SetMonitoredDevices([Phone]);
     }
@@ -35,13 +35,11 @@ public class ProximityAutomationEngineTests
 
     private sealed class FakeWorkstation : IWorkstation
     {
-        public int LockCount, ScreensaverCount, DisplayOffCount, DisplayOnCount;
+        public int LockCount, DisplayOffCount, DisplayOnCount;
         public bool LockWorks { get; set; } = true;
-        public bool HasScreensaver { get; set; } = true;
         public bool IsSimulated { get; set; }
         public bool IsLocked { get; set; }
         public bool Lock() { LockCount++; IsLocked = LockWorks; return LockWorks; }
-        public bool StartScreensaver() { ScreensaverCount++; return HasScreensaver; }
         public void TurnOffDisplay() => DisplayOffCount++;
         public void WakeDisplay() => DisplayOnCount++;
     }
@@ -72,10 +70,10 @@ public class ProximityAutomationEngineTests
 
         Assert.Equal(1, _workstation.LockCount);
         var lockEvent = Assert.Single(_locks);
-        Assert.Equal(ProximityLockReason.Away, lockEvent.Reason);
+        Assert.Equal(AwayReason.Away, lockEvent.Reason);
         Assert.Equal(Phone, lockEvent.Device);
         Assert.Equal(-90, lockEvent.Rssi);
-        Assert.Equal(LockOutcome.SessionLocked, lockEvent.Outcome);
+        Assert.Equal(AwayOutcome.SessionLocked, lockEvent.Outcome);
         Assert.False(lockEvent.IsSimulated);
 
         Samples(-90, 11, 20);
@@ -101,13 +99,13 @@ public class ProximityAutomationEngineTests
         TickAt(60);
 
         Assert.Equal(1, _workstation.LockCount);
-        Assert.Equal(ProximityLockReason.Lost, Assert.Single(_locks).Reason);
+        Assert.Equal(AwayReason.Lost, Assert.Single(_locks).Reason);
     }
 
     [Fact]
     public void LockOnSignalLossOff_SignalLossDoesNotLock()
     {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockOnSignalLoss = false });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockOnSignalLoss = false });
 
         TickAt(60);
         TickAt(61);
@@ -129,9 +127,9 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
-    public void PreventLockWhileActive_WaitsForIdle_ThenLocks()
+    public void PreventLockWhileInUse_WaitsForIdle_ThenLocks()
     {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
         _idle.Idle = TimeSpan.FromSeconds(1);
 
         Samples(-90, 0, 10);
@@ -142,6 +140,116 @@ public class ProximityAutomationEngineTests
         Samples(-90, 11, 14);
         _idle.Idle = TimeSpan.FromSeconds(10);
         TickAt(15);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void ALockHeldBackByUse_IsReportedOnce_UntilTheDeviceIsBack()
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _idle.Idle = TimeSpan.FromSeconds(1);
+
+        for (var t = 0; t <= 20; t++)
+        {
+            Samples(-90, t, t);
+            TickAt(t);
+        }
+        _reactions.Verify(r => r.LockDelayed(new DelayedAwayAction(LockDelay.PcInUse, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -90)), Times.Once);
+
+        for (var t = 21; t <= 50; t++)
+        {
+            Samples(t < 30 ? -50 : -90, t, t);
+            TickAt(t);
+        }
+        _reactions.Verify(r => r.LockDelayed(It.IsAny<DelayedAwayAction>()), Times.Exactly(2));
+        Assert.Empty(_locks);
+    }
+
+    [Theory]
+    [InlineData(true, AwayOutcome.SessionLocked)]
+    [InlineData(false, AwayOutcome.DisplayOff)]
+    public void ALostSignalWhileInUse_IsReportedWithItsReason_AndWhatIsHeldBack(bool lockEnabled, AwayOutcome held)
+    {
+        _engine.Configure(new Settings
+        {
+            AwayAfter = 10_000,
+            SignalTimeout = 60_000,
+            PreventLockWhileInUse = true,
+            LockWhenAway = lockEnabled,
+            TurnOffDisplayWhenAway = true,
+        });
+        _idle.Idle = TimeSpan.FromSeconds(1);
+
+        Samples(-50, 0, 5);
+        for (var t = 6; t <= 70; t++)
+            TickAt(t);
+
+        _reactions.Verify(r => r.LockDelayed(It.Is<DelayedAwayAction>(d => d.Reason == AwayReason.Lost && d.Outcome == held)), Times.Once);
+    }
+
+    [Fact]
+    public void ALockThatWindowsRefuses_IsReportedOnce()
+    {
+        _workstation.LockWorks = false;
+
+        for (var t = 0; t <= 20; t++)
+        {
+            Samples(-90, t, t);
+            TickAt(t);
+        }
+
+        Assert.True(_workstation.LockCount > 1);
+        _reactions.Verify(r => r.LockDelayed(new DelayedAwayAction(LockDelay.Refused, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -90)), Times.Once);
+    }
+
+    [Fact]
+    public void ALockThatWorksAtOnce_WasNotDelayed()
+    {
+        Samples(-90, 0, 10);
+
+        Assert.Single(_locks);
+        _reactions.Verify(r => r.LockDelayed(It.IsAny<DelayedAwayAction>()), Times.Never);
+    }
+
+    [Fact]
+    public void ALockWaitingForIdle_SurvivesAGapInTheSignal()
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _idle.Idle = TimeSpan.FromSeconds(1);
+        Samples(-90, 0, 10);
+        for (var t = 11; t <= 20; t++)
+            TickAt(t); // no samples, still typing
+        Assert.Equal(0, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(10);
+        TickAt(21);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void ALockWaitingForIdle_SurvivesASignalThatIsNeitherWeakNorClose()
+    {
+        // At the desk with a poor signal: weak long enough to count as away while typing, then a little better but
+        // not close, then the user leaves. The device never counted as back, so its presence doesn't change again.
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _idle.Idle = TimeSpan.FromSeconds(1);
+        Samples(-90, 0, 10);
+        for (var t = 11; t <= 20; t++)
+        {
+            Samples(-75, t, t);
+            TickAt(t);
+        }
+
+        _idle.Idle = TimeSpan.FromHours(1);
+        TickAt(21);
+        Assert.Equal(0, _workstation.LockCount); // not weak now
+        for (var t = 22; t <= 36; t++)
+        {
+            Samples(-90, t, t);
+            TickAt(t);
+        }
 
         Assert.Equal(1, _workstation.LockCount);
     }
@@ -171,14 +279,14 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void TurningLockingOff_CancelsALockThatIsWaitingForIdle()
     {
-        var settings = new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true };
+        var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true };
         _engine.Configure(settings);
         _idle.Idle = TimeSpan.FromSeconds(1);
         Samples(-90, 0, 10);
         TickAt(10.5);
         Assert.Equal(0, _workstation.LockCount); // waiting for the user to stop typing
 
-        settings.LockEnabled = false;
+        settings.LockWhenAway = false;
         _engine.Configure(settings);
         _idle.Idle = TimeSpan.FromHours(1);
         TickAt(11);
@@ -190,7 +298,7 @@ public class ProximityAutomationEngineTests
     // ----- Turning locking back on while the device is already away -----
 
     private static Settings LockingOn(bool enabled = true) =>
-        new() { DelayToLock = 10_000, SignalTimeout = 60_000, LockEnabled = enabled };
+        new() { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = enabled };
 
     [Fact]
     public void TurningLockingOn_WhileTheDeviceIsAway_LocksAfterOneSecond()
@@ -206,7 +314,7 @@ public class ProximityAutomationEngineTests
         Samples(-90, 13, 13);
         TickAt(13);
         var locked = Assert.Single(_locks);
-        Assert.Equal(ProximityLockReason.Away, locked.Reason);
+        Assert.Equal(AwayReason.Away, locked.Reason);
         Assert.Equal(Phone, locked.Device);
         Assert.Equal(-90, locked.Rssi);
     }
@@ -222,7 +330,7 @@ public class ProximityAutomationEngineTests
         _engine.Configure(LockingOn());
         TickAt(62);
 
-        Assert.Equal(ProximityLockReason.Lost, Assert.Single(_locks).Reason);
+        Assert.Equal(AwayReason.Lost, Assert.Single(_locks).Reason);
     }
 
     [Fact]
@@ -260,7 +368,7 @@ public class ProximityAutomationEngineTests
         Samples(-90, 0, 12);
         _idle.Idle = TimeSpan.FromSeconds(1); // still at the keyboard
 
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
         Samples(-90, 13, 14);
         TickAt(14);
         Assert.Equal(0, _workstation.LockCount);
@@ -279,7 +387,7 @@ public class ProximityAutomationEngineTests
     private Guid PhoneLeaves_ThenTheWatchDropsOutAndIsBack(Settings settings)
     {
         var watch = Guid.NewGuid();
-        settings.LockDeviceLogic = LockDeviceLogic.AnyAway;
+        settings.AwayDeviceRule = AwayDeviceRule.AnyAway;
         _engine.Configure(settings);
         _monitor.SetMonitoredDevices([Phone, watch]);
         for (var t = 0; t <= 22; t++)
@@ -298,7 +406,7 @@ public class ProximityAutomationEngineTests
     {
         _idle.Idle = TimeSpan.FromSeconds(1); // the lock waits while the user types
         PhoneLeaves_ThenTheWatchDropsOutAndIsBack(
-            new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, PreventLockWhileActive = true });
+            new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
         Assert.Equal(0, _workstation.LockCount);
 
         _idle.Idle = TimeSpan.FromSeconds(30);
@@ -313,9 +421,9 @@ public class ProximityAutomationEngineTests
     public void TurningLockingOn_NamesTheDeviceThatLeft_NotOneSeenCloseSince()
     {
         PhoneLeaves_ThenTheWatchDropsOutAndIsBack(
-            new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockEnabled = false });
+            new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false });
 
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.OnSample(Phone, -90);
         TickAt(23);
 
@@ -327,7 +435,7 @@ public class ProximityAutomationEngineTests
     {
         // Both rules hold (one device away, one close): the lock takes precedence, as on macOS.
         var watch = Guid.NewGuid();
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.SetMonitoredDevices([Phone, watch]);
 
         for (var t = 0; t <= 12; t++)
@@ -361,7 +469,7 @@ public class ProximityAutomationEngineTests
 
         Assert.Equal(4, _workstation.LockCount);
         var locked = Assert.Single(_locks);
-        Assert.Equal((ProximityLockReason.Away, Phone, -90), (locked.Reason, locked.Device, locked.Rssi)); // as the first try
+        Assert.Equal((AwayReason.Away, Phone, -90), (locked.Reason, locked.Device, locked.Rssi)); // as the first try
     }
 
     [Fact]
@@ -379,55 +487,30 @@ public class ProximityAutomationEngineTests
         Assert.Empty(_returns); // nothing was locked, so there is nothing to return to
     }
 
-    [Fact]
-    public void AStartedScreensaver_IsReportedAsThat_Once()
-    {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UseScreensaverToLock = true });
-
-        Samples(-90, 0, 20);
-        TickAt(21);
-
-        Assert.Equal(1, _workstation.ScreensaverCount);
-        Assert.Equal(LockOutcome.ScreensaverStarted, Assert.Single(_locks).Outcome);
-        Samples(-55, 22, 26);
-        Assert.Single(_returns);
-    }
+    // ----- Only turning the display off -----
 
     [Fact]
-    public void WithoutAScreensaverToStart_ALockIsReported()
+    public void TheReturn_UndoesWhatWasDoneAtTheLock_EvenIfTheChoicesChangedSince()
     {
-        _workstation.HasScreensaver = false;
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UseScreensaverToLock = true });
-
-        Samples(-90, 0, 20);
-
-        Assert.Equal(LockOutcome.SessionLocked, Assert.Single(_locks).Outcome);
-    }
-
-    // ----- Unlock strategy -----
-
-    [Fact]
-    public void TheReturn_UndoesWhatWasDoneAtTheLock_EvenIfTheStrategyChangedSince()
-    {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = true });
         Samples(-90, 0, 10); // display off
 
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.LockWorkstation });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, WakeDisplayWhenBack = true });
         Samples(-55, 11, 14);
 
         Assert.Equal(1, _workstation.DisplayOnCount);
     }
 
     [Fact]
-    public void BlankScreenStrategy_TurnsDisplayOffInsteadOfLocking_AndWakesItOnReturn()
+    public void OnlyTheDisplay_TurnsDisplayOffInsteadOfLocking_AndWakesItOnReturn()
     {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = true });
 
         Samples(-90, 0, 10);
 
         Assert.Equal(0, _workstation.LockCount);
         Assert.Equal(1, _workstation.DisplayOffCount);
-        Assert.Equal(LockOutcome.DisplayOff, Assert.Single(_locks).Outcome);
+        Assert.Equal(AwayOutcome.DisplayOff, Assert.Single(_locks).Outcome);
 
         Samples(-55, 11, 14);
 
@@ -436,10 +519,10 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
-    public void BlankScreenStrategy_ADeviceFollowedByNameThatOnlyLocks_StillWakesTheDisplayOnReturn()
+    public void OnlyTheDisplay_ADeviceFollowedByNameThatOnlyLocks_StillWakesTheDisplayOnReturn()
     {
         // Decision 16 keeps such a device from unlocking; turning back on a display the app turned off unlocks nothing.
-        var settings = new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen };
+        var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = true };
         settings.Follow("MyPhone", 0x004C);
         var phone = settings.FollowedDevices[0].Id;
         _engine.Configure(settings);
@@ -456,9 +539,9 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
-    public void BlankScreenStrategy_DoesNotWakeDisplayItNeverTurnedOff()
+    public void OnlyTheDisplay_DoesNotWakeDisplayItNeverTurnedOff()
     {
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockStrategy = UnlockStrategy.BlankScreen });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = true });
 
         Samples(-55, 0, 2);
 
@@ -476,7 +559,7 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
-    public void LockStrategy_ReturnRaisesEvent_WithoutWakingDisplay()
+    public void Locked_ReturnRaisesEvent_WithoutWakingDisplay()
     {
         Samples(-90, 0, 10);
 
@@ -492,7 +575,7 @@ public class ProximityAutomationEngineTests
     {
         // Removing an away device leaves only a device that is present on the benefit of the doubt.
         var watch = Guid.NewGuid();
-        _engine.Configure(new Settings { DelayToLock = 10_000, SignalTimeout = 60_000, UnlockDeviceLogic = UnlockDeviceLogic.AllClose, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, BackDeviceRule = BackDeviceRule.AllClose, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.SetMonitoredDevices([Phone, watch]);
         Samples(-90, 0, 10);
         Assert.Equal(1, _workstation.LockCount);
@@ -528,8 +611,8 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void PresenceUpdates_ArePassedOn_AfterTheEngineHasActedOnThem()
     {
-        var updates = new List<(bool ShouldLock, int LocksSoFar)>();
-        using var listening = _engine.Listen(u => updates.Add((u.ShouldLock, _workstation.LockCount)), _ => { });
+        var updates = new List<(bool IsAway, int LocksSoFar)>();
+        using var listening = _engine.Listen(u => updates.Add((u.IsAway, _workstation.LockCount)), _ => { });
 
         Samples(-55, 0, 3);
         Samples(-90, 4, 20);
@@ -542,7 +625,7 @@ public class ProximityAutomationEngineTests
     public void ALock_ReachesTheNextStep_BeforeTheUpdateThatCausedIt()
     {
         var steps = new List<string>();
-        using var listening = _engine.Listen(u => steps.Add(u.ShouldLock ? "away" : "close"), _ => steps.Add("locked"));
+        using var listening = _engine.Listen(u => steps.Add(u.IsAway ? "away" : "close"), _ => steps.Add("locked"));
 
         Samples(-90, 0, 10);
 
@@ -554,7 +637,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void ALock_ReachesTheNextStep_WithItsDetails()
     {
-        var locks = new List<AutomaticLock>();
+        var locks = new List<AwayAction>();
         using var listening = _engine.Listen(_ => { }, locks.Add);
 
         Samples(-90, 0, 10);
@@ -566,7 +649,7 @@ public class ProximityAutomationEngineTests
     public void ALock_ReachesTheReactions_AfterTheDecisionPath()
     {
         var steps = new List<string>();
-        _reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AutomaticLock>())).Callback(() => steps.Add("reactions"));
+        _reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AwayAction>())).Callback(() => steps.Add("reactions"));
         using var listening = _engine.Listen(_ => { }, _ => steps.Add("unlocker"));
 
         Samples(-90, 0, 10);
@@ -577,7 +660,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void WithoutReactions_LockingStillWorks()
     {
-        var settings = new Settings { DelayToLock = 10_000 };
+        var settings = new Settings { AwayAfter = 10_000 };
         var monitor = new ProximityMonitor(() => _now, settings);
         using var engine = new ProximityAutomationEngine(monitor, _idle, _workstation, settings, AutomationReactions.None);
         monitor.SetMonitoredDevices([Phone]);
@@ -602,7 +685,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void Configure_RejectsInvalidSettings()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => _engine.Configure(new Settings { DelayToLock = -1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _engine.Configure(new Settings { AwayAfter = -1 }));
     }
 
     [Fact]
@@ -621,9 +704,9 @@ public class ProximityAutomationEngineTests
     {
         // The script, the notification and the menu tell "away" from "lost": a lock with neither would be reported as lost.
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AutomaticLock(ProximityLockReason.None, LockOutcome.SessionLocked, Device: null, Rssi: null));
+            new AwayAction(AwayReason.None, AwayOutcome.SessionLocked, Device: null, Rssi: null));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new AutomaticLock(ProximityLockReason.Away, LockOutcome.None, Device: null, Rssi: null));
-        Assert.Equal(ProximityLockReason.None, default);
+            new AwayAction(AwayReason.Away, AwayOutcome.None, Device: null, Rssi: null));
+        Assert.Equal(AwayReason.None, default);
     }
 }

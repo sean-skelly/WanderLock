@@ -26,7 +26,7 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
 
     /// <summary>
     /// The devices to monitor; replaces any set before. The settings own the set: change it there
-    /// (<c>Settings.MonitoringUuids</c>), and <see cref="SettingsBinding"/> hands it over.
+    /// (<c>Settings.MonitoredDevices</c>), and <see cref="SettingsBinding"/> hands it over.
     /// </summary>
     void SetMonitoredDevices(IEnumerable<Guid> devices);
 
@@ -39,6 +39,9 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     /// <summary>The devices followed by the name they give; replaces any set before.</summary>
     void SetFollowedDevices(IEnumerable<FollowedIdentity> devices);
 
-    /// <summary>Read the name a listed device gives over a brief connection; null if it can't be read.</summary>
-    Task<IdentifiedName?> ReadDeviceNameAsync(Guid id);
+    /// <summary>
+    /// Read the name a listed device gives over a brief connection; null if it can't be read. It is then listed under
+    /// that name, until it changes its address or isn't heard for a while.
+    /// </summary>
+    Task<IdentifiedName?> ReadDeviceNameAsync(Guid id, CancellationToken token = default);
 }

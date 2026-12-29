@@ -73,7 +73,7 @@ public sealed class TrayStatus(IBleService ble, ProximityMonitor monitor, IStrin
     public TrayIconState IconState =>
         !_ble.IsBluetoothAvailable || _monitor.IsSuspended ? TrayIconState.Paused
         : _ble.GetMonitoredUuids().Count == 0 ? TrayIconState.Idle
-        : _monitor.ShouldLock ? TrayIconState.Away
+        : _monitor.IsAway ? TrayIconState.Away
         : NotSeenSinceWake ? TrayIconState.Paused
         : TrayIconState.Present;
 
@@ -83,7 +83,7 @@ public sealed class TrayStatus(IBleService ble, ProximityMonitor monitor, IStrin
     private string PresenceSuffix() =>
         _monitor.MonitoredDevices.Count == 0 ? ""
         : _monitor.IsSuspended ? " · " + _strings[Text.PresencePaused]
-        : _monitor.ShouldLock ? " · " + _strings[Text.PresenceAway]
+        : _monitor.IsAway ? " · " + _strings[Text.PresenceAway]
         : _monitor.Presence ? " · " + _strings[Text.PresencePresent]
         : NotSeenSinceWake ? " · " + _strings[Text.PresenceNotSeenSinceWake]
         : " · " + _strings[Text.PresenceNotAll];

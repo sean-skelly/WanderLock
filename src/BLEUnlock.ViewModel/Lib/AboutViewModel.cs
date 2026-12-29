@@ -4,7 +4,8 @@ namespace BLEUnlock.ViewModel;
 
 /// <summary>
 /// The About window (macOS <c>AboutBox</c>): name and version, credits for the macOS app and its fork with
-/// links, the MIT licence notice they ask to keep, and the macOS box's Visit Homepage and Release Notes.
+/// links, the MIT licence notice they ask to keep, and the macOS box's Visit Homepage and Release Notes. Open Logs is new
+/// here: people can attach them when they report a problem.
 /// </summary>
 public sealed class AboutViewModel
 {
@@ -16,14 +17,16 @@ public sealed class AboutViewModel
     private readonly IStrings _strings;
 
     /// <param name="version">This build's version, e.g. "1.0.0".</param>
-    public AboutViewModel(IStrings strings, IUrlOpener opener, string version)
+    public AboutViewModel(IStrings strings, IUrlOpener opener, ILogFolder logs, string version)
     {
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         ArgumentNullException.ThrowIfNull(opener);
+        ArgumentNullException.ThrowIfNull(logs);
         Version = version ?? throw new ArgumentNullException(nameof(version));
 
         OpenHomepageCommand = new RelayCommand(() => opener.Open(HomepageUrl));
         OpenReleaseNotesCommand = new RelayCommand(() => opener.Open(ReleaseNotesUrl));
+        OpenLogsCommand = new RelayCommand(logs.Open);
         OpenOriginalCommand = new RelayCommand(() => opener.Open(OriginalUrl));
         OpenForkCommand = new RelayCommand(() => opener.Open(ForkUrl));
     }
@@ -39,6 +42,7 @@ public sealed class AboutViewModel
     public string ForkText => _strings[Text.AboutFork];
     public string HomepageText => _strings[Text.VisitHomepage];
     public string ReleaseNotesText => _strings[Text.ReleaseNotes];
+    public string LogsText => _strings[Text.OpenLogs];
     public string LicenseHeading => _strings[Text.License];
     public string CloseText => _strings[Text.Ok];
 
@@ -47,6 +51,7 @@ public sealed class AboutViewModel
 
     public IRelayCommand OpenHomepageCommand { get; }
     public IRelayCommand OpenReleaseNotesCommand { get; }
+    public IRelayCommand OpenLogsCommand { get; }
     public IRelayCommand OpenOriginalCommand { get; }
     public IRelayCommand OpenForkCommand { get; }
 }

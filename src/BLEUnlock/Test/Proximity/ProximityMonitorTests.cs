@@ -10,7 +10,7 @@ public class ProximityMonitorTests
     private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
-    private readonly Settings _settings = new() { DelayToLock = 10_000, SignalTimeout = 60_000 }; // unlock −60, lock −80
+    private readonly Settings _settings = new() { AwayAfter = 10_000, SignalTimeout = 60_000 }; // unlock −60, lock −80
     private readonly List<PresenceUpdate> _updates = [];
     private readonly ProximityMonitor _monitor;
 
@@ -44,8 +44,8 @@ public class ProximityMonitorTests
     public void NoMonitoredDevices_IsNeitherPresentNorLocking()
     {
         Assert.False(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
-        Assert.Equal(ProximityLockReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+        Assert.False(_monitor.IsAway);
+        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public class ProximityMonitorTests
         _monitor.SetMonitoredDevices([Phone]);
 
         Assert.True(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
+        Assert.False(_monitor.IsAway);
         Assert.Equal([Phone], _monitor.MonitoredDevices);
     }
 
@@ -84,16 +84,16 @@ public class ProximityMonitorTests
     [Fact]
     public void RemovingADevice_RecomputesAndNotifies()
     {
-        _monitor.Configure(new Settings { DelayToLock = 10_000, LockDeviceLogic = LockDeviceLogic.AllAway });
+        _monitor.Configure(new Settings { AwayAfter = 10_000, AwayDeviceRule = AwayDeviceRule.AllAway });
         _monitor.SetMonitoredDevices([Phone, Watch]);
         Samples(Phone, -90, 0, 10);
         TickAt(10);
-        Assert.False(_monitor.ShouldLock); // the watch is still present
+        Assert.False(_monitor.IsAway); // the watch is still present
         _updates.Clear();
 
         _monitor.SetMonitoredDevices([Phone]);
 
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
         _ = Assert.Single(_updates);
     }
 
@@ -111,7 +111,7 @@ public class ProximityMonitorTests
 
         Assert.True(_monitor.Presence);
         var update = Assert.Single(_updates);
-        Assert.True(update.ShouldUnlock);
+        Assert.True(update.IsBack);
         Assert.Equal(Phone, update.Device);
     }
 
@@ -124,8 +124,8 @@ public class ProximityMonitorTests
         Samples(Phone, -55, 0, 1);
 
         var update = Assert.Single(_updates);
-        Assert.True(update.ShouldUnlock);
-        Assert.False(update.ShouldLock);
+        Assert.True(update.IsBack);
+        Assert.False(update.IsAway);
         Assert.True(update.FreshCloseEvidenceOnly); // the rules' outcome is unchanged
     }
 
@@ -154,7 +154,7 @@ public class ProximityMonitorTests
     // ----- Away -----
 
     [Fact]
-    public void WeakSignalForDelayToLock_MarksDeviceAway()
+    public void WeakSignalForAwayAfter_MarksDeviceAway()
     {
         _monitor.SetMonitoredDevices([Phone]);
 
@@ -165,7 +165,7 @@ public class ProximityMonitorTests
         Samples(Phone, -90, 10, 10);
 
         Assert.False(_monitor.Presence);
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
         var update = Assert.Single(_updates);
         Assert.Equal(Phone, update.Device);
         Assert.Equal(-90, update.Rssi);
@@ -199,15 +199,72 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void AwayDeadline_RestartsWithNextWeakSample()
+    public void SilenceBetweenWeakSamples_CountsTowardsTheDelay()
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 3);
-        TickAt(10); // stale: nothing happens
+        TickAt(10); // stale: silence alone proves nothing
+        Assert.True(_monitor.Presence);
 
-        Samples(Phone, -90, 11, 21);
+        Samples(Phone, -90, 11, 11); // still weak after the silence: it was away all along
 
         Assert.False(_monitor.Presence);
+        Assert.True(_monitor.IsAway);
+        Assert.Equal(AwayReason.Away, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+    }
+
+    [Fact]
+    public void SparseWeakSamples_AreAway_OnlyAfterTheWholeDelay()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+
+        Samples(Phone, -90, 0, 0);
+        Samples(Phone, -90, 8, 8);
+        Assert.True(_monitor.Presence);
+
+        Samples(Phone, -90, 16, 16);
+        Assert.False(_monitor.Presence);
+    }
+
+    [Fact]
+    public void AStrongerSampleAmongSparseWeakOnes_RestartsTheDelay()
+    {
+        _monitor.SetMonitoredDevices([Phone]);
+        Samples(Phone, -90, 0, 0);
+        Samples(Phone, -70, 8, 8); // not close, not weak
+        Samples(Phone, -90, 16, 16);
+        Samples(Phone, -90, 24, 24);
+        Assert.True(_monitor.Presence);
+
+        Samples(Phone, -90, 32, 32);
+        Assert.False(_monitor.Presence);
+    }
+
+    [Fact]
+    public void SilenceOfTheWholeSignalTimeout_IsNotCountedAsWeak()
+    {
+        // With Do Not Lock on signal loss, silence that long is unknown: weak samples before it don't count after it.
+        _settings.LockOnSignalLoss = false;
+        _monitor.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone]);
+        Samples(Phone, -90, 0, 0);
+        TickAt(60);
+
+        Samples(Phone, -90, 70, 70);
+
+        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+    }
+
+    [Fact]
+    public void SparseCloseSamples_AreNotStableCloseEvidence()
+    {
+        // Only distance may be concluded across a gap: unlocking still needs fresh samples close together.
+        _monitor.SetMonitoredDevices([Phone]);
+
+        Samples(Phone, -50, 0, 0);
+        Samples(Phone, -50, 8, 8);
+
+        Assert.False(_monitor.HasStableUnlockEvidence());
     }
 
     // ----- Lost -----
@@ -224,7 +281,7 @@ public class ProximityMonitorTests
         TickAt(61);
 
         Assert.False(_monitor.Presence);
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
         Assert.Null(_monitor.BestRssi);
         var update = Assert.Single(_updates);
         Assert.Equal(-70, update.Rssi);
@@ -264,7 +321,7 @@ public class ProximityMonitorTests
         Samples(Phone, -70, 0, 0);
         TickAt(60);
 
-        Assert.Equal(ProximityLockReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+        Assert.Equal(AwayReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
     }
 
     [Fact]
@@ -273,14 +330,14 @@ public class ProximityMonitorTests
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 10); // away after the 10 s delay
         Assert.Single(_updates);
-        Assert.Equal(ProximityLockReason.Away, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+        Assert.Equal(AwayReason.Away, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
 
         TickAt(71); // then nothing for the 60 s signal timeout
 
         Assert.Single(_updates); // still away: nothing new to report
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
         Assert.Null(_monitor.BestRssi);
-        Assert.Equal(ProximityLockReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+        Assert.Equal(AwayReason.Lost, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
     }
 
     [Fact]
@@ -290,7 +347,7 @@ public class ProximityMonitorTests
         _monitor.SetMonitoredDevices([Phone]);
         TickAt(60);
 
-        Assert.Equal(ProximityLockReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
     }
 
     // ----- Multiple devices -----
@@ -307,14 +364,14 @@ public class ProximityMonitorTests
         }
 
         Assert.True(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock);
-        Assert.Equal(ProximityLockReason.None, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+        Assert.False(_monitor.IsAway);
+        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
     }
 
     [Fact]
     public void AnyAway_LocksWhenOneDeviceIsAway()
     {
-        _monitor.Configure(new Settings { DelayToLock = 10_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _monitor.Configure(new Settings { AwayAfter = 10_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.SetMonitoredDevices([Phone, Watch]);
         for (var t = 0; t <= 10; t++)
         {
@@ -324,14 +381,14 @@ public class ProximityMonitorTests
         }
 
         Assert.True(_monitor.Presence); // any close
-        Assert.True(_monitor.ShouldLock);
-        Assert.Equal(ProximityLockReason.Away, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
+        Assert.True(_monitor.IsAway);
+        Assert.Equal(AwayReason.Away, _monitor.AutomaticLockReason(TimeSpan.Zero, protectWhileActive: false));
     }
 
     [Fact]
     public void AllClose_RequiresEveryDevicePresent()
     {
-        _monitor.Configure(new Settings { DelayToLock = 10_000, UnlockDeviceLogic = UnlockDeviceLogic.AllClose });
+        _monitor.Configure(new Settings { AwayAfter = 10_000, BackDeviceRule = BackDeviceRule.AllClose });
         _monitor.SetMonitoredDevices([Phone, Watch]);
         for (var t = 0; t <= 10; t++)
         {
@@ -341,7 +398,7 @@ public class ProximityMonitorTests
         }
 
         Assert.False(_monitor.Presence);
-        Assert.False(_monitor.ShouldLock); // all away is still the lock rule
+        Assert.False(_monitor.IsAway); // all away is still the lock rule
         Assert.False(_monitor.HasStableUnlockEvidence());
     }
 
@@ -378,7 +435,7 @@ public class ProximityMonitorTests
     [Fact]
     public void MayUnlock_WithAllClose_NeedsOnlyTheDevicesThatMayUnlockToBeClose()
     {
-        _settings.UnlockDeviceLogic = UnlockDeviceLogic.AllClose;
+        _settings.BackDeviceRule = BackDeviceRule.AllClose;
         _monitor.Configure(_settings);
         _monitor.SetMonitoredDevices([Phone, Watch]);
 
@@ -415,19 +472,6 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void HasFreshWeakEvidence_TracksCurrentWeakSamples()
-    {
-        _monitor.SetMonitoredDevices([Phone]);
-        Assert.False(_monitor.HasFreshWeakEvidence());
-
-        Samples(Phone, -90, 0, 0);
-        Assert.True(_monitor.HasFreshWeakEvidence());
-
-        At(6);
-        Assert.False(_monitor.HasFreshWeakEvidence());
-    }
-
-    [Fact]
     public void BestRssi_IsStrongestFilteredReading()
     {
         _monitor.SetMonitoredDevices([Phone, Watch]);
@@ -441,7 +485,7 @@ public class ProximityMonitorTests
     // ----- Settings -----
 
     [Fact]
-    public void ChangingDeviceLogic_RecomputesAndNotifies()
+    public void ChangingDeviceRule_RecomputesAndNotifies()
     {
         _monitor.SetMonitoredDevices([Phone, Watch]);
         for (var t = 0; t <= 10; t++)
@@ -452,9 +496,9 @@ public class ProximityMonitorTests
         }
         _updates.Clear();
 
-        _monitor.Configure(new Settings { DelayToLock = 10_000, LockDeviceLogic = LockDeviceLogic.AnyAway });
+        _monitor.Configure(new Settings { AwayAfter = 10_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
 
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
     }
 
     [Theory]
@@ -466,10 +510,10 @@ public class ProximityMonitorTests
             _monitor.Configure(_settings);
         _monitor.SetMonitoredDevices([Phone]);
 
-        _settings.LockRssiThreshold = -95; // the phone, at -90, would no longer count as weak
+        _settings.AwayRssiThreshold = -95; // the phone, at -90, would no longer count as weak
         Samples(Phone, -90, 0, 10);
 
-        Assert.True(_monitor.ShouldLock);
+        Assert.True(_monitor.IsAway);
     }
 
     [Fact]

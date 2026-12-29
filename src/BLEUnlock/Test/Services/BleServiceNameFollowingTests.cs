@@ -18,7 +18,7 @@ public sealed class BleServiceNameFollowingTests : IDisposable
 
     public BleServiceNameFollowingTests()
     {
-        _ble = new BleService(_source, () => _now, _reader);
+        _ble = new BleService(_source, NoLog.Instance, () => _now, _reader);
         _ble.Listen(_samples.Add, () => { });
         _ble.StartWatching();
     }
@@ -87,7 +87,7 @@ public sealed class BleServiceNameFollowingTests : IDisposable
     {
         Advertise(PhoneA);
 
-        var reading = _ble.ReadDeviceNameAsync(DeviceIdentity.IdFor("5A:11:22:33:44:01"));
+        var reading = _ble.ReadDeviceNameAsync(DeviceIdentity.IdFor("5A:11:22:33:44:01"), TestContext.Current.CancellationToken);
         Assert.Equal([PhoneA], _reader.Calls);
         _reader.Complete(PhoneA, "MyPhone");
 
@@ -97,16 +97,16 @@ public sealed class BleServiceNameFollowingTests : IDisposable
     [Fact]
     public async Task ReadDeviceName_OfADeviceNeverHeard_IsNull()
     {
-        Assert.Null(await _ble.ReadDeviceNameAsync(Guid.NewGuid()));
+        Assert.Null(await _ble.ReadDeviceNameAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
         Assert.Empty(_reader.Calls);
     }
 
     [Fact]
     public async Task WithoutANameReader_NamesCantBeRead()
     {
-        using var simulated = new BleService(new FakeAdvertisementSource(), () => _now);
+        using var simulated = new BleService(new FakeAdvertisementSource(), NoLog.Instance, () => _now);
         simulated.StartWatching();
 
-        Assert.Null(await simulated.ReadDeviceNameAsync(Guid.NewGuid()));
+        Assert.Null(await simulated.ReadDeviceNameAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
     }
 }

@@ -1,35 +1,62 @@
-using System.Diagnostics;
-
 namespace BLEUnlock.Proximity;
+
+/// <summary>Why the app leaves the PC locked although a device is close.</summary>
+public enum UnlockObstacle
+{
+    /// <summary>The user has not turned unlocking on.</summary>
+    TurnedOff,
+    /// <summary>The sign-in plug-in isn't installed.</summary>
+    NotInstalled,
+    /// <summary>The display is off, and Wake the Display is too.</summary>
+    DisplayOff,
+    /// <summary>Win+L, Windows' idle lock and the like, which <see cref="Settings.OtherLockUnlock"/> doesn't let it undo yet.</summary>
+    NotLockedByTheApp,
+    /// <summary>The close device is followed by name, and those may only lock.</summary>
+    DeviceOnlyLocks,
+    /// <summary>One device is close, but the lock rule holds because another is away.</summary>
+    AnotherDeviceAway,
+    /// <summary>All attempts for this lock are used up.</summary>
+    GaveUp,
+}
 
 /// <summary>
 /// One part of the app that reacts to what automation and unlocking did: the status line, notifications, media, the
-/// event script, update checks. Every method does nothing unless the part implements it. The parts hear the news
+/// event script, update checks, the log. Every method does nothing unless the part implements it. The parts hear the news
 /// through <see cref="AutomationReactions"/>, after the decision path (monitor, engine, unlocker) has acted on it.
 /// </summary>
 public interface IAutomationReaction
 {
     /// <summary>The engine locked the PC or turned the display off (in a dry run: would have).</summary>
-    void AutomaticallyLocked(AutomaticLock locked) { }
+    void AutomaticallyLocked(AwayAction locked) { }
 
-    /// <summary>Stable close evidence arrived after an automatic lock or screen blank.</summary>
-    void UserReturned(PresenceUpdate update) { }
+    /// <summary>A lock is due but held up: once for each cause, until the device is back or the PC locks.</summary>
+    void LockDelayed(DelayedAwayAction delayed) { }
 
-    /// <summary>Lock Screen Now locked the PC, or started the screensaver.</summary>
-    void ManuallyLocked(LockOutcome outcome) { }
+    /// <summary>Stable close evidence arrived after an automatic lock, or after only the display was turned off.</summary>
+    /// <param name="wokeDisplay">Whether the engine turned the display back on (in a dry run: would have).</param>
+    void UserReturned(PresenceUpdate update, bool wokeDisplay) { }
 
     /// <summary>
-    /// Windows locked the session, for whatever reason; after <see cref="AutomaticallyLocked"/> or
-    /// <see cref="ManuallyLocked"/>, or before it if Windows was quicker (<paramref name="kind"/> is then
-    /// <see cref="LockKind.Other"/>).
+    /// Windows locked the session, for whatever reason; after <see cref="AutomaticallyLocked"/>, or before it if Windows
+    /// was quicker.
     /// </summary>
-    void SessionLocked(LockKind kind) { }
+    /// <param name="byApp">Whether it is the app's own lock, as far as is known by then.</param>
+    void SessionLocked(bool byApp) { }
+
+    /// <summary>The PC stays locked although a device is close; once per lock for each reason, and not in a dry run.</summary>
+    void UnlockHeldBack(UnlockObstacle why) { }
+
+    /// <summary>The app woke the display of the locked PC because a device is close; not told again for a retry.</summary>
+    void LockedDisplayWoken() { }
 
     /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="Intruded"/>.</summary>
     void SessionUnlocked() { }
 
     /// <summary>The sign-in plug-in was asked to unlock, or in a dry run would have been.</summary>
     void UnlockRequested(UnlockRequest request) { }
+
+    /// <summary>The app should unlock, but the sign-in plug-in didn't take the request; once per lock for each reason.</summary>
+    void UnlockNotSent(UnlockRequestResult why) { }
 
     /// <summary>The session unlocked right after a request (the macOS <c>unlocked</c> script event).</summary>
     void Unlocked(UnlockRequest request) { }
@@ -46,7 +73,7 @@ public interface IAutomationReaction
 
 /// <summary>
 /// Tells each part that reacts to automation and unlocking what happened, in the order the parts are given. A part
-/// that throws is reported to <c>failed</c> (by default the debug log) and the others still hear the news: a toast
+/// that throws is reported to <c>failed</c> and the others still hear the news: a toast
 /// that can't be shown must not keep media from being paused.
 /// </summary>
 /// <remarks>The engine and the unlocker report here once they have acted, so the decision path always comes first.</remarks>
@@ -56,33 +83,39 @@ public sealed class AutomationReactions : IAutomationReaction
     private readonly Action<Exception> _failed;
 
     /// <param name="parts">The parts, in the order they hear the news.</param>
-    /// <param name="failed">Told about a part that threw; the debug log by default.</param>
-    public AutomationReactions(IEnumerable<IAutomationReaction> parts, Action<Exception>? failed = null)
+    /// <param name="failed">Told about a part that threw.</param>
+    public AutomationReactions(IEnumerable<IAutomationReaction> parts, Action<Exception> failed)
     {
         ArgumentNullException.ThrowIfNull(parts);
         _parts = [.. parts];
         foreach (var part in _parts)
             ArgumentNullException.ThrowIfNull(part, nameof(parts));
-        _failed = failed ?? (ex => Debug.WriteLine($"[Reactions] {ex}"));
+        _failed = failed ?? throw new ArgumentNullException(nameof(failed));
     }
 
     /// <summary>No parts: for an engine or unlocker that nothing reacts to (tests, tools).</summary>
-    public static IAutomationReaction None { get; } = new AutomationReactions([]);
+    public static IAutomationReaction None { get; } = new AutomationReactions([], _ => { });
 
     /// <summary>The parts, in the order they hear the news.</summary>
     public IReadOnlyList<IAutomationReaction> Parts => _parts;
 
-    public void AutomaticallyLocked(AutomaticLock locked) => Tell(part => part.AutomaticallyLocked(locked));
+    public void AutomaticallyLocked(AwayAction locked) => Tell(part => part.AutomaticallyLocked(locked));
 
-    public void UserReturned(PresenceUpdate update) => Tell(part => part.UserReturned(update));
+    public void LockDelayed(DelayedAwayAction delayed) => Tell(part => part.LockDelayed(delayed));
 
-    public void ManuallyLocked(LockOutcome outcome) => Tell(part => part.ManuallyLocked(outcome));
+    public void UserReturned(PresenceUpdate update, bool wokeDisplay) => Tell(part => part.UserReturned(update, wokeDisplay));
 
-    public void SessionLocked(LockKind kind) => Tell(part => part.SessionLocked(kind));
+    public void SessionLocked(bool byApp) => Tell(part => part.SessionLocked(byApp));
+
+    public void UnlockHeldBack(UnlockObstacle why) => Tell(part => part.UnlockHeldBack(why));
+
+    public void LockedDisplayWoken() => Tell(part => part.LockedDisplayWoken());
 
     public void SessionUnlocked() => Tell(part => part.SessionUnlocked());
 
     public void UnlockRequested(UnlockRequest request) => Tell(part => part.UnlockRequested(request));
+
+    public void UnlockNotSent(UnlockRequestResult why) => Tell(part => part.UnlockNotSent(why));
 
     public void Unlocked(UnlockRequest request) => Tell(part => part.Unlocked(request));
 

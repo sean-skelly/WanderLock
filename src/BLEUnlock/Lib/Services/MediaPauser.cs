@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace BLEUnlock.Services;
 
 /// <summary>
@@ -18,44 +16,31 @@ public interface IMediaSessions
 /// Pause media while locked (macOS "Pause Now Playing while Locked", AppDelegate.pauseNowPlaying and
 /// playNowPlaying): pause what is playing when the app locks the PC or turns the display off, and resume only
 /// that after the session is unlocked, or when the user returns to a PC that was never locked (only the display was
-/// turned off, or the screensaver ran).
+/// turned off).
 /// </summary>
 /// <param name="settings">The current settings, read at each lock.</param>
-public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) : IAutomationReaction
+public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings, ILog log) : IAutomationReaction
 {
     private readonly IMediaSessions _media = media ?? throw new ArgumentNullException(nameof(media));
     private readonly Func<Settings> _settings = settings ?? throw new ArgumentNullException(nameof(settings));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly HashSet<string> _paused = [];
-    private bool _resumeOnReturn; // the last lock has not locked the session: only the display is off, or the screensaver runs
+    private bool _resumeOnReturn; // only the display is off: no session unlock will come
     private Task _pausing = Task.CompletedTask; // pauses still waiting for Windows' answer; a resume waits for them
 
-    // A lock the user asked for (Lock Screen Now) is always real. A screensaver may lock nothing, though, and nobody
-    // reports when it ends, so with it media waits for SessionLocked: paused now, it might never be resumed.
-    public void ManuallyLocked(LockOutcome outcome)
-    {
-        _resumeOnReturn = false;
-        if (outcome != LockOutcome.ScreensaverStarted)
-            Pause();
-    }
+    // Now only an unlock brings the user back, also when only the display was turned off before.
+    public void SessionLocked(bool byApp) => _resumeOnReturn = false;
 
-    // Now only an unlock brings the user back, also when it was the screensaver or a display turned off before.
-    public void SessionLocked(LockKind kind)
-    {
-        _resumeOnReturn = false;
-        if (kind == LockKind.Manual)
-            Pause(); // finds nothing left to pause, unless Lock Screen Now started the screensaver
-    }
-
-    public void AutomaticallyLocked(AutomaticLock locked)
+    public void AutomaticallyLocked(AwayAction locked)
     {
         if (locked.IsSimulated)
             return;
-        _resumeOnReturn = locked.Outcome != LockOutcome.SessionLocked;
+        _resumeOnReturn = locked.Outcome != AwayOutcome.SessionLocked;
         Pause();
     }
 
     // With a locked session the user is back only once it is unlocked; without one, as soon as the engine reports it.
-    public void UserReturned(PresenceUpdate update)
+    public void UserReturned(PresenceUpdate update, bool wokeDisplay)
     {
         if (_resumeOnReturn)
             _ = ResumeAsync();
@@ -71,13 +56,18 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
             return;
         try
         {
-            foreach (var session in await _media.PausePlayingAsync())
+            var paused = await _media.PausePlayingAsync();
+            foreach (var session in paused)
                 _paused.Add(session);
+            if (paused.Count > 0)
+                _log.Info($"Paused media in {paused.Count} app(s)");
+            else
+                _log.Detail($"No media was playing, so none was paused");
         }
         catch (Exception ex)
         {
             // Media control is a convenience: never let it disturb locking.
-            Debug.WriteLine($"[Media] Pause failed: {ex.Message}");
+            _log.Problem("Pausing media failed", ex);
         }
     }
 
@@ -92,10 +82,11 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings) :
         try
         {
             await _media.ResumeAsync(sessions);
+            _log.Info($"Resumed media in {sessions.Count} app(s)");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Media] Resume failed: {ex.Message}");
+            _log.Problem("Resuming media failed", ex);
         }
     }
 }

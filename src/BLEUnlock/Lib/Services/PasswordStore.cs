@@ -25,12 +25,16 @@ public sealed class PasswordStore : IPasswordStore
 {
     private readonly string _path;
     private readonly ISecretProtector _protector;
+    private readonly ILog _log;
+    private bool _problemLogged; // until it can be read again: a locked PC asks for it every second
 
-    public PasswordStore(string path, ISecretProtector protector)
+    /// <param name="log">Told when a password is stored or removed, or can't be; never the password.</param>
+    public PasswordStore(string path, ISecretProtector protector, ILog log)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         _path = path;
         _protector = protector ?? throw new ArgumentNullException(nameof(protector));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
     }
 
     /// <summary><c>%APPDATA%\BLEUnlockWin\password.bin</c>, beside the settings.</summary>
@@ -41,12 +45,19 @@ public sealed class PasswordStore : IPasswordStore
 
     public string? Read()
     {
+        if (!HasPassword)
+            return null;
         try
         {
-            return Encoding.UTF8.GetString(_protector.Unprotect(File.ReadAllBytes(_path)));
+            var password = Encoding.UTF8.GetString(_protector.Unprotect(File.ReadAllBytes(_path)));
+            _problemLogged = false;
+            return password;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
         {
+            if (!_problemLogged)
+                _log.Problem("The stored password can't be read", ex);
+            _problemLogged = true;
             return null;
         }
     }
@@ -59,6 +70,12 @@ public sealed class PasswordStore : IPasswordStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_path))!);
             File.WriteAllBytes(_path, _protector.Protect(plain));
+            _log.Info($"A password was stored");
+        }
+        catch (Exception ex)
+        {
+            _log.Problem("Storing the password failed", ex);
+            throw;
         }
         finally
         {
@@ -68,7 +85,17 @@ public sealed class PasswordStore : IPasswordStore
 
     public void Clear()
     {
-        if (File.Exists(_path))
+        if (!HasPassword)
+            return;
+        try
+        {
             File.Delete(_path);
+            _log.Info($"The stored password was removed");
+        }
+        catch (Exception ex)
+        {
+            _log.Problem("Removing the stored password failed", ex);
+            throw;
+        }
     }
 }

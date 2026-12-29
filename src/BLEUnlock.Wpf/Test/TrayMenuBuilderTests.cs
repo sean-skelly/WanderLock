@@ -9,7 +9,7 @@ namespace BLEUnlock.Wpf.Test;
 /// </summary>
 public sealed class TrayMenuBuilderTests
 {
-    private readonly List<string> _errors = [];
+    private readonly List<Exception> _errors = [];
     private int _clicks;
     private readonly TrayMenuBuilder _builder;
 
@@ -58,16 +58,16 @@ public sealed class TrayMenuBuilderTests
     [Fact]
     public void ASubmenu_HasItsEntries()
     {
-        var item = CreateMenuItem(new TrayMenuItem("When Away", children: [new("Lock"), new("Screensaver")]));
+        var item = CreateMenuItem(new TrayMenuItem("When Away", children: [new("Lock"), new("Display")]));
 
-        Assert.Equal(["Lock", "Screensaver"], item.DropDownItems.Cast<ToolStripItem>().Select(child => child.Text));
+        Assert.Equal(["Lock", "Display"], item.DropDownItems.Cast<ToolStripItem>().Select(child => child.Text));
     }
 
     [Fact]
     public void AClick_RunsTheEntrysAction_AndThenReportsTheClick()
     {
         var ran = 0;
-        var item = CreateMenuItem(new TrayMenuItem("Lock Screen Now", () => ran++));
+        var item = CreateMenuItem(new TrayMenuItem("About", () => ran++));
 
         item.PerformClick();
 
@@ -83,7 +83,7 @@ public sealed class TrayMenuBuilderTests
 
         item.PerformClick();
 
-        Assert.Equal(["No store"], _errors);
+        Assert.Equal(["No store"], _errors.Select(e => e.Message));
         Assert.Equal(1, _clicks);
     }
 
@@ -142,5 +142,67 @@ public sealed class TrayMenuBuilderTests
         Assert.Same(devices, strip.Items[0]);
         Assert.Same(phone, devices.DropDownItems[0]);
         Assert.Equal(["Phone (-60 dBm)"], devices.DropDownItems.Cast<ToolStripItem>().Select(item => item.Text));
+    }
+
+
+    [Theory]
+    [InlineData("Lock", true)] // a checkbox of When Away: several can be ticked in one go
+    [InlineData("About", false)]
+    [InlineData("Never", false)] // a choice in a submenu of its own closes the menu, next to boxes that don't
+    public void AClick_ClosesTheMenu_UnlessTheEntryKeepsItOpen(string clicked, bool staysOpen)
+    {
+        var (menuOpen, groupOpen) = OnAnStaThread(() =>
+        {
+            using var menu = new ContextMenuStrip { Opacity = 0 }; // really shown, but not visible
+            _builder.Rebuild(menu.Items,
+            [
+                new TrayMenuItem("When Away", children:
+                [
+                    new("Lock", staysOpen: true),
+                    new("About"),
+                    new("Other", children: [new("Never")]),
+                ]),
+            ]);
+            var group = (ToolStripMenuItem)menu.Items[0];
+            var other = (ToolStripMenuItem)group.DropDownItems[2];
+            group.DropDown.Opacity = other.DropDown.Opacity = 0;
+            menu.Show(0, 0);
+            group.ShowDropDown();
+            if (clicked == "Never")
+                other.ShowDropDown();
+
+            ((ToolStripMenuItem)group.DropDownItems[0]).PerformClick(); // an earlier tick must not keep it open later
+            group.DropDownItems.Cast<ToolStripItem>().Concat(other.DropDownItems.Cast<ToolStripItem>())
+                .Single(i => i.Text == clicked).PerformClick();
+
+            var result = (menu.Visible, group.DropDown.Visible);
+            menu.Close();
+            return result;
+        });
+
+        Assert.Equal((staysOpen, staysOpen), (menuOpen, groupOpen));
+        Assert.Equal(2, _clicks);
+    }
+
+    /// <summary>Menus are shown on an STA thread, as in the app.</summary>
+    private static T OnAnStaThread<T>(Func<T> action)
+    {
+        var result = default(T);
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = action();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+        return failure is null ? result! : throw new InvalidOperationException("Failed on the STA thread", failure);
     }
 }

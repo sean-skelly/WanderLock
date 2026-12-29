@@ -1,15 +1,15 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// End-to-end tests of the simulated pipeline: BleService samples → monitor → engine → dry-run workstation.
+/// End-to-end tests of the simulated pipeline: BleService samples → monitor → engine → workstation.
 /// </summary>
 public sealed class ProximityAutomationHostTests : IDisposable
 {
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
-    private readonly DryRunWorkstation _workstation = new(() => true);
+    private readonly RecordingWorkstation _workstation = new();
     private readonly ProximityAutomationHost _host;
 
     public ProximityAutomationHostTests()
@@ -17,7 +17,7 @@ public sealed class ProximityAutomationHostTests : IDisposable
         var settings = new Settings(); // macOS defaults: lock below −80 dBm after 5 s
         _monitor = new ProximityMonitor(() => _now, settings);
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
-        _host = new ProximityAutomationHost(_ble, _monitor, _engine, Mock.Of<ISystemPowerEvents>());
+        _host = new ProximityAutomationHost(_ble, _monitor, _engine, TestSignalLog.For(_monitor), Mock.Of<ISystemPowerEvents>(), NoLog.Instance);
     }
 
     public void Dispose() => _host.Dispose();
@@ -67,7 +67,7 @@ public sealed class ProximityAutomationHostTests : IDisposable
     }
 
     [Fact]
-    public void MonitoringTheWeakSimulatedTag_LocksInDryRun()
+    public void MonitoringTheWeakSimulatedTag_Locks()
     {
         _ble.SetMonitoredDevices([SimulatedTag]);
         _host.Start();
@@ -77,7 +77,7 @@ public sealed class ProximityAutomationHostTests : IDisposable
 
         RunSeconds(2);
 
-        Assert.Equal(["Lock workstation"], _workstation.Actions);
+        Assert.Equal(["lock"], _workstation.Actions);
     }
 
     [Fact]
@@ -123,16 +123,18 @@ public sealed class ProximityAutomationHostTests : IDisposable
 
         RunSeconds(10);
 
-        Assert.Equal(["Lock workstation"], _workstation.Actions);
+        Assert.Equal(["lock"], _workstation.Actions);
     }
 
     [Fact]
     public void Constructor_RejectsNullArguments()
     {
         var power = Mock.Of<ISystemPowerEvents>();
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(null!, _monitor, _engine, power));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, null!, _engine, power));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, _monitor, null!, power));
-        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, _monitor, _engine, null!));
+        var signal = TestSignalLog.For(_monitor);
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(null!, _monitor, _engine, signal, power, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, null!, _engine, signal, power, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, _monitor, null!, signal, power, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, _monitor, _engine, null!, power, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new ProximityAutomationHost(_ble, _monitor, _engine, signal, null!, NoLog.Instance));
     }
 }

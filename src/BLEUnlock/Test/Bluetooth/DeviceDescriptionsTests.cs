@@ -50,6 +50,40 @@ public class DeviceDescriptionsTests
             Ad(new Dictionary<ushort, byte[]> { [company] = [1, 2, 3] }).Describe());
     }
 
+    private static Dictionary<ushort, byte[]> Microsoft(params byte[] data) => new() { [0x0006] = data };
+
+    [Theory]
+    [InlineData(1, DeviceKind.Product, "Xbox")]
+    [InlineData(6, DeviceKind.Product, "iPhone")]
+    [InlineData(7, DeviceKind.Product, "iPad")]
+    [InlineData(8, DeviceKind.Maker, "Android")]
+    [InlineData(9, DeviceKind.WindowsPc, "")]       // desktop
+    [InlineData(11, DeviceKind.Product, "Windows Phone")]
+    [InlineData(12, DeviceKind.Maker, "Linux")]
+    [InlineData(13, DeviceKind.Product, "Windows IoT")]
+    [InlineData(14, DeviceKind.Product, "Surface Hub")]
+    [InlineData(15, DeviceKind.WindowsPc, "")]      // laptop
+    [InlineData(16, DeviceKind.WindowsPc, "")]      // tablet
+    public void MicrosoftsBeacon_TellsTheTypeOfDevice(byte type, DeviceKind kind, string name)
+    {
+        var expected = new DeviceDescription(kind, name);
+
+        Assert.Equal(expected, Ad(Microsoft(0x01, type, 0x20, 0x22)).Describe());
+        // The type is the low five bits; the documented version bits above it may be set.
+        Assert.Equal(expected, Ad(Microsoft(0x01, (byte)(0x20 | type), 0x20, 0x22)).Describe());
+    }
+
+    [Theory]
+    [InlineData()]
+    [InlineData(0x01)]                      // cut short
+    [InlineData(0x03, 0x09, 0x20, 0x22)]    // another scenario (Swift Pair): not this format
+    [InlineData(0x01, 0x02, 0x20, 0x22)]    // a type that isn't documented
+    public void OtherMicrosoftData_SaysMicrosoft(params int[] data)
+    {
+        Assert.Equal(new DeviceDescription(DeviceKind.Maker, "Microsoft"),
+            Ad(Microsoft([.. data.Select(b => (byte)b)])).Describe());
+    }
+
     [Theory]
     [InlineData((ushort)0xFE2C, DeviceKind.FastPair)]
     [InlineData((ushort)0xFEED, DeviceKind.Tile)]

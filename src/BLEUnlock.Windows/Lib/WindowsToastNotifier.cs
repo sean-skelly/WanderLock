@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Win32;
 using Windows.Data.Xml.Dom;
@@ -12,14 +11,17 @@ namespace BLEUnlock.Windows;
 /// and every toast carries a tag and group so <see cref="Remove"/> can find it, on screen or in Notification
 /// Center. If toasts fail, the tray balloon is the fallback (it can't be withdrawn).
 /// </summary>
+/// <param name="log">Told when Windows refuses a toast.</param>
 /// <param name="fallback">Shows a title and text another way (the tray balloon) if toasts fail.</param>
 /// <param name="iconPath">Provides the icon file for the toast header, once; null for no icon.</param>
-public sealed class WindowsToastNotifier(Action<string, string>? fallback = null, Func<string?>? iconPath = null) : IToastNotifier
+public sealed class WindowsToastNotifier(ILog log, Action<string, string>? fallback = null, Func<string?>? iconPath = null)
+    : IToastNotifier
 {
     public const string AppId = "BLEUnlockWin";
     public const string AppIdKeyPath = @"Software\Classes\AppUserModelId\" + AppId;
     private const string Group = "BLEUnlockWin";
 
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly Action<string, string>? _fallback = fallback;
     private readonly Func<string?>? _iconPath = iconPath;
     private ToastNotifier? _notifier;
@@ -46,7 +48,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Debug.WriteLine($"[Toast] No icon: {ex.Message}");
+            _log.Problem("The notification icon can't be written", ex);
             return null;
         }
     }
@@ -73,7 +75,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Toast] Falling back to the tray balloon: {ex.Message}");
+            _log.Problem("Windows refused a notification, so the tray icon shows it", ex);
             _fallback?.Invoke(title, text);
         }
     }
@@ -86,7 +88,7 @@ public sealed class WindowsToastNotifier(Action<string, string>? fallback = null
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Toast] Could not remove '{tag}': {ex.Message}");
+            _log.Problem("A notification can't be removed", ex);
         }
     }
 

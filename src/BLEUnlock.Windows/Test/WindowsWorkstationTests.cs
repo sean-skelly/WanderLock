@@ -8,12 +8,23 @@ namespace BLEUnlock.Windows.Test;
 /// </summary>
 public class WindowsWorkstationTests
 {
-    [Fact]
-    public void Workstation_StartsUnlocked()
+    [Theory]
+    [InlineData(true)] // the app was started while the PC was locked: it must not lock it again
+    [InlineData(false)]
+    public void Workstation_StartsWithTheSessionsLockState(bool isLocked)
     {
-        using var workstation = new WindowsWorkstation();
+        using var workstation = new WindowsWorkstation(isLocked, NoLog.Instance);
 
-        Assert.False(workstation.IsLocked);
+        Assert.Equal(isLocked, workstation.IsLocked);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    [InlineData(-1, false)] // Windows doesn't know
+    public void TheSessionFlags_SayWhetherItIsLocked(int sessionFlags, bool isLocked)
+    {
+        Assert.Equal(isLocked, WindowsWorkstation.SaysLocked(sessionFlags));
     }
 
     [Theory]
@@ -22,7 +33,7 @@ public class WindowsWorkstationTests
     [InlineData(SessionSwitchReason.ConsoleDisconnect, false)]
     public void Workstation_TracksSessionLockState(SessionSwitchReason reason, bool expectedLocked)
     {
-        using var workstation = new WindowsWorkstation();
+        using var workstation = new WindowsWorkstation(isLocked: false, NoLog.Instance);
 
         workstation.HandleSessionSwitch(reason);
 
@@ -32,7 +43,7 @@ public class WindowsWorkstationTests
     [Fact]
     public void Workstation_UnlockAfterLock_ClearsLockedState()
     {
-        using var workstation = new WindowsWorkstation();
+        using var workstation = new WindowsWorkstation(isLocked: false, NoLog.Instance);
 
         workstation.HandleSessionSwitch(SessionSwitchReason.SessionLock);
         workstation.HandleSessionSwitch(SessionSwitchReason.SessionUnlock);
@@ -43,38 +54,9 @@ public class WindowsWorkstationTests
     [Fact]
     public void Workstation_DisposeTwice_IsHarmless()
     {
-        var workstation = new WindowsWorkstation();
+        var workstation = new WindowsWorkstation(isLocked: false, NoLog.Instance);
 
         workstation.Dispose();
         workstation.Dispose();
-    }
-
-    // ----- Whether there is a screensaver to start -----
-
-    [Theory]
-    [InlineData(null, null, false)] // as on a new Windows 11: starting it would silently do nothing
-    [InlineData("", null, false)]
-    [InlineData(@"C:\Windows\system32\Bubbles.scr", null, true)]
-    [InlineData(null, @"C:\Windows\system32\Bubbles.scr", true)] // set by policy
-    public void HasScreensaver_WhenTheUserOrAPolicyNamesOne(string? user, string? policy, bool expected)
-    {
-        var root = $@"Software\BLEUnlockWinTests\{Guid.NewGuid():N}";
-        try
-        {
-            string[] keys = [$@"{root}\User", $@"{root}\Policy"];
-            foreach (var (path, value) in keys.Zip([user, policy]))
-            {
-                if (value is null)
-                    continue;
-                using var key = Registry.CurrentUser.CreateSubKey(path);
-                key.SetValue("SCRNSAVE.EXE", value);
-            }
-
-            Assert.Equal(expected, WindowsWorkstation.HasScreensaver(keys));
-        }
-        finally
-        {
-            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
-        }
     }
 }

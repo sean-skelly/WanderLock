@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 
 namespace BLEUnlock.Services;
 
@@ -16,7 +15,8 @@ public interface IProcessLauncher
 /// script at <see cref="DefaultPath"/> (PLAN §6 decision 2), called with the macOS event names
 /// (<c>away</c>, <c>lost</c>, and from Phase 11 <c>unlocked</c> and <c>intruded</c>) and argument order.
 /// </summary>
-public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher, string scriptPath) : IAutomationReaction
+public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher, string scriptPath,
+    ILog log) : IAutomationReaction
 {
     /// <summary>Windows PowerShell by full path: a powershell.exe next to the app or in the current folder must never run instead.</summary>
     public static readonly string PowerShellPath =
@@ -26,6 +26,7 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
     private readonly IDeviceDirectory _devices = devices ?? throw new ArgumentNullException(nameof(devices));
     private readonly IProcessLauncher _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
     private readonly string _scriptPath = scriptPath ?? throw new ArgumentNullException(nameof(scriptPath));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
 
     /// <summary><c>%APPDATA%\BLEUnlockWin\event.ps1</c>, next to the settings file.</summary>
     public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BLEUnlockWin", "event.ps1");
@@ -73,18 +74,19 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
         try
         {
             _launcher.Start(PowerShellPath, args);
+            _log.Info($"Started the event script: {eventName}");
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
-            Debug.WriteLine($"[Script] Could not run {_scriptPath}: {ex.Message}");
+            _log.Problem("The event script can't be started", ex);
         }
     }
 
-    public void AutomaticallyLocked(AutomaticLock locked)
+    public void AutomaticallyLocked(AwayAction locked)
     {
         if (locked.IsSimulated)
             return;
-        Run(locked.Reason == ProximityLockReason.Away ? "away" : "lost", locked.Device, locked.Rssi);
+        Run(locked.Reason == AwayReason.Away ? "away" : "lost", locked.Device, locked.Rssi);
     }
 
     public void Unlocked(UnlockRequest request)

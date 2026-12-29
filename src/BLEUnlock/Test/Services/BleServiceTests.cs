@@ -7,7 +7,7 @@ public class BleServiceTests
     public BleServiceTests()
     {
         // Zero scan duration keeps the simulated scan fast in tests
-        _bleService = new BleService(new SimulatedAdvertisementSource());
+        _bleService = new BleService(new SimulatedAdvertisementSource(), NoLog.Instance);
     }
 
     [Fact]

@@ -2,14 +2,32 @@ namespace BLEUnlock.Proximity;
 
 
 /// <summary>
-/// The aggregate state after a presence change: whether the PC counts as attended (<see cref="ShouldUnlock"/>)
-/// and whether the lock rule is met (<see cref="ShouldLock"/>), with the device and RSSI that caused it, if any.
+/// The aggregate state after a presence change: whether the PC counts as attended (<see cref="IsBack"/>)
+/// and whether the lock rule is met (<see cref="IsAway"/>), with the device and RSSI that caused it, if any.
 /// </summary>
 /// <param name="FreshCloseEvidenceOnly">The rules' outcome didn't change: <paramref name="Device"/>, already present,
 /// was seen close again (after a display wake or a short dropout), so the unlock path can run again. It is not what
-/// made <paramref name="ShouldLock"/> hold.</param>
-public sealed record PresenceUpdate(bool ShouldUnlock, bool ShouldLock, Guid? Device, int? Rssi,
+/// made <paramref name="IsAway"/> hold.</param>
+public sealed record PresenceUpdate(bool IsBack, bool IsAway, Guid? Device, int? Rssi,
     bool FreshCloseEvidenceOnly = false);
+
+/// <summary>What the monitor holds about one device's presence.</summary>
+public enum DevicePresence
+{
+    /// <summary>Close, or newly monitored (the benefit of the doubt, as on macOS).</summary>
+    Present,
+    /// <summary>Measured weak for the Away After time, or its signal was lost.</summary>
+    Away,
+    /// <summary>
+    /// Not seen close since monitoring was suspended: neither close nor away, so it can't satisfy the unlock rule,
+    /// nor the lock rule (and with it "the device went away" for Win+L). Only being seen close ends it.
+    /// </summary>
+    Unknown,
+}
+
+/// <summary>A monitored device as it stands now.</summary>
+/// <param name="Rssi">Its smoothed signal, or null without a current reading.</param>
+public sealed record DeviceReading(Guid Device, DevicePresence Presence, int? Rssi);
 
 /// <summary>
 /// Tracks presence for each monitored device from RSSI samples and combines them with the
@@ -26,20 +44,6 @@ public sealed record PresenceUpdate(bool ShouldUnlock, bool ShouldLock, Guid? De
 /// </remarks>
 public sealed class ProximityMonitor
 {
-    /// <summary>What the monitor holds about one device's presence.</summary>
-    private enum DevicePresence
-    {
-        /// <summary>Close, or newly monitored (the benefit of the doubt, as on macOS).</summary>
-        Present,
-        /// <summary>Measured weak for the Delay to Lock, or its signal was lost.</summary>
-        Away,
-        /// <summary>
-        /// Not seen close since monitoring was suspended: neither close nor away, so it can't satisfy the unlock rule,
-        /// nor the lock rule (and with it "the device went away" for Lock Screen Now and Win+L). Only being seen close ends it.
-        /// </summary>
-        Unknown,
-    }
-
     private sealed class DeviceState(TimeSpan now, TimeSpan signalTimeout)
     {
         public DevicePresence Status { get; set; } = DevicePresence.Present;
@@ -75,7 +79,7 @@ public sealed class ProximityMonitor
     public bool Presence { get; private set; }
 
     /// <summary>Whether the lock rule is met. The lock itself still depends on <see cref="AutomaticLockReason"/>.</summary>
-    public bool ShouldLock { get; private set; }
+    public bool IsAway { get; private set; }
 
     public IReadOnlyCollection<Guid> MonitoredDevices => _states.Keys;
 
@@ -103,7 +107,7 @@ public sealed class ProximityMonitor
         foreach (var state in _states.Values)
             ResetForSuspend(state);
         Presence = false;
-        ShouldLock = false;
+        IsAway = false;
     }
 
     /// <summary>Accept samples again after <see cref="Suspend"/>.</summary>
@@ -111,6 +115,10 @@ public sealed class ProximityMonitor
 
     /// <summary>Strongest filtered RSSI among monitored devices with a current reading, or null.</summary>
     public int? BestRssi => _states.Values.Max(s => s.LastRssi);
+
+    /// <summary>Every monitored device as it stands now, for the log.</summary>
+    public IReadOnlyList<DeviceReading> Readings =>
+        [.. _states.Select(s => new DeviceReading(s.Key, s.Value.Status, s.Value.LastRssi))];
 
     /// <summary>
     /// Apply new settings. A change of device logic re-evaluates presence and notifies if it changes.
@@ -151,18 +159,19 @@ public sealed class ProximityMonitor
     /// <summary>
     /// Record an RSSI sample for a device. Samples for unmonitored devices and invalid readings are ignored.
     /// </summary>
-    public void OnSample(Guid device, int rssi)
+    /// <returns>Whether it counts.</returns>
+    public bool OnSample(Guid device, int rssi)
     {
         Tick();
         if (IsSuspended || !_states.TryGetValue(device, out var state))
-            return;
+            return false;
 
         var now = _clock();
         var evidence = state.Evidence;
         var wasStablyClose = evidence.IsStablyClose(now);
-        if (!evidence.Observe(rssi, now, _settings.UnlockRssiThreshold, _settings.LockRssiThreshold)
+        if (!evidence.Observe(rssi, now, _settings.BackRssiThreshold, _settings.AwayRssiThreshold)
             || evidence.FilteredRssi is not { } filtered)
-            return;
+            return false;
 
         state.LastRssi = filtered;
 
@@ -176,16 +185,21 @@ public sealed class ProximityMonitor
             else if (!wasStablyClose)
             {
                 // Fresh close evidence can arrive after a display wake or a short dropout.
-                _listener.Current?.Invoke(new PresenceUpdate(Presence, ShouldLock, device, filtered, FreshCloseEvidenceOnly: true));
+                _listener.Current?.Invoke(new PresenceUpdate(Presence, IsAway, device, filtered, FreshCloseEvidenceOnly: true));
             }
         }
 
-        if (filtered >= _settings.LockRssiThreshold)
-            state.AwayDeadline = null;
-        else if (state.Status == DevicePresence.Present && state.AwayDeadline is null)
-            state.AwayDeadline = now + _settings.DelayToLockDuration;
-
         state.SignalDeadline = now + _settings.SignalTimeoutDuration;
+
+        if (filtered >= _settings.AwayRssiThreshold)
+            state.AwayDeadline = null;
+        else if (state.Status == DevicePresence.Present)
+        {
+            // Weak again after a gap in which the deadline passed: the gap counts, so it may be due already.
+            state.AwayDeadline ??= now + _settings.AwayAfterDuration;
+            MarkAwayIfWeakForDelay(device, state, now);
+        }
+        return true;
     }
 
     /// <summary>
@@ -202,12 +216,8 @@ public sealed class ProximityMonitor
             if (state.AwayDeadline is { } awayAt && awayAt <= now)
             {
                 state.AwayDeadline = null;
-                // A weak sample followed by silence does not prove continued distance.
-                if (state.Evidence.IsWeak(now, _settings.DelayToLockDuration))
-                {
-                    state.Status = DevicePresence.Away;
-                    UpdateAggregate(id, state.LastRssi, notify: true);
-                }
+                // A weak sample followed by silence does not prove continued distance: then the next sample decides.
+                MarkAwayIfWeakForDelay(id, state, now);
             }
 
             if (state.SignalDeadline is { } lostAt && lostAt <= now)
@@ -224,6 +234,15 @@ public sealed class ProximityMonitor
                 }
             }
         }
+    }
+
+    private void MarkAwayIfWeakForDelay(Guid device, DeviceState state, TimeSpan now)
+    {
+        if (state.Status != DevicePresence.Present || !state.Evidence.IsWeak(now, _settings.AwayAfterDuration))
+            return;
+        state.AwayDeadline = null;
+        state.Status = DevicePresence.Away;
+        UpdateAggregate(device, state.LastRssi, notify: true);
     }
 
     /// <summary>
@@ -258,16 +277,9 @@ public sealed class ProximityMonitor
         if (states.Count == 0)
             return false;
         var now = _clock();
-        return _settings.UnlockDeviceLogic == UnlockDeviceLogic.AllClose
+        return _settings.BackDeviceRule == BackDeviceRule.AllClose
             ? states.All(s => s.Evidence.IsStablyClose(now))
             : states.Any(s => s.Evidence.IsStablyClose(now));
-    }
-
-    /// <summary>Whether any monitored device is currently measuring weak (an away delay may be running).</summary>
-    public bool HasFreshWeakEvidence()
-    {
-        var now = _clock();
-        return _states.Values.Any(s => s.Evidence.IsWeak(now, TimeSpan.Zero));
     }
 
     /// <summary>
@@ -275,13 +287,13 @@ public sealed class ProximityMonitor
     /// </summary>
     /// <param name="idle">Time since the last keyboard or mouse input.</param>
     /// <param name="protectWhileActive">Whether to require idle before locking (Prevent Locking While in Use).</param>
-    public ProximityLockReason AutomaticLockReason(TimeSpan idle, bool protectWhileActive) =>
+    public AwayReason AutomaticLockReason(TimeSpan idle, bool protectWhileActive) =>
         AutomaticLockSafety.Reason(
             [.. _states.Values.Select(s => s.Evidence)],
-            requireAllAway: _settings.LockDeviceLogic == LockDeviceLogic.AllAway,
+            requireAllAway: _settings.AwayDeviceRule == AwayDeviceRule.AllAway,
             now: _clock(),
             idle: idle,
-            awayDelay: _settings.DelayToLockDuration,
+            awayDelay: _settings.AwayAfterDuration,
             signalTimeout: _settings.SignalTimeoutDuration,
             lockOnSignalLoss: _settings.LockOnSignalLoss,
             protectWhileActive: protectWhileActive);
@@ -290,8 +302,7 @@ public sealed class ProximityMonitor
     private static Settings ValidCopy(Settings settings)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        settings.Validate();
-        return settings.Clone();
+        return settings.ValidCopy();
     }
 
     private static void ResetForSuspend(DeviceState state)
@@ -305,29 +316,29 @@ public sealed class ProximityMonitor
 
     private void UpdateAggregate(Guid? device, int? rssi, bool notify)
     {
-        bool presence, shouldLock;
+        bool presence, isAway;
         if (_states.Count == 0)
         {
             presence = false;
-            shouldLock = false;
+            isAway = false;
         }
         else
         {
             var states = _states.Values;
-            presence = _settings.UnlockDeviceLogic == UnlockDeviceLogic.AllClose
+            presence = _settings.BackDeviceRule == BackDeviceRule.AllClose
                 ? states.All(s => s.Status == DevicePresence.Present)
                 : states.Any(s => s.Status == DevicePresence.Present);
-            shouldLock = _settings.LockDeviceLogic == LockDeviceLogic.AllAway
+            isAway = _settings.AwayDeviceRule == AwayDeviceRule.AllAway
                 ? states.All(s => s.Status == DevicePresence.Away)
                 : states.Any(s => s.Status == DevicePresence.Away);
         }
 
-        if (presence == Presence && shouldLock == ShouldLock)
+        if (presence == Presence && isAway == IsAway)
             return;
 
         Presence = presence;
-        ShouldLock = shouldLock;
+        IsAway = isAway;
         if (notify)
-            _listener.Current?.Invoke(new PresenceUpdate(presence, shouldLock, device, rssi));
+            _listener.Current?.Invoke(new PresenceUpdate(presence, isAway, device, rssi));
     }
 }

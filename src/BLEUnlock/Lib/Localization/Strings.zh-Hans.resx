@@ -45,11 +45,6 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
-  <data name="action_started_screensaver" xml:space="preserve">
-    <value>已启动屏保</value>
-    <comment>en: Started the screensaver
-[draft]</comment>
-  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>已关闭显示器</value>
     <comment>en: Turned the display off
@@ -65,11 +60,6 @@
     <comment>en: Would lock the PC
 [draft]</comment>
   </data>
-  <data name="action_would_start_screensaver" xml:space="preserve">
-    <value>将会启动屏保</value>
-    <comment>en: Would start the screensaver
-[draft]</comment>
-  </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>将会关闭显示器</value>
     <comment>en: Would turn the display off
@@ -80,18 +70,10 @@
     <comment>en: Would unlock the PC ({0})
 [draft]</comment>
   </data>
-  <data name="all_short" xml:space="preserve">
-    <value>全部</value>
-    <comment>en: All</comment>
-  </data>
   <data name="already_running" xml:space="preserve">
     <value>BLE Unlock Win 已在运行。它的图标位于任务栏的通知区域中。</value>
     <comment>en: BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.
 [draft]</comment>
-  </data>
-  <data name="any_short" xml:space="preserve">
-    <value>任一</value>
-    <comment>en: Any</comment>
   </data>
   <data name="automatically_check_for_updates" xml:space="preserve">
     <value>自动检查更新</value>
@@ -158,10 +140,6 @@
     <comment>en: {0} (could not save settings: {1})
 [draft]</comment>
   </data>
-  <data name="device" xml:space="preserve">
-    <value>设备列表</value>
-    <comment>en: Device</comment>
-  </data>
   <data name="device_kind_apple_airplay" xml:space="preserve">
     <value>Apple TV、HomePod 或 Mac</value>
     <comment>en: Apple TV, HomePod or Mac
@@ -197,6 +175,11 @@
     <comment>en: Keyboard or mouse
 [draft]</comment>
   </data>
+  <data name="device_kind_windows_pc" xml:space="preserve">
+    <value>Windows 电脑</value>
+    <comment>en: Windows PC
+[draft]</comment>
+  </data>
   <data name="device_kind_maker" xml:space="preserve">
     <value>{0} 设备</value>
     <comment>en: {0} device
@@ -225,10 +208,6 @@
     <value>设备 {0}</value>
     <comment>en: Device {0}
 [draft]</comment>
-  </data>
-  <data name="disabled" xml:space="preserve">
-    <value>禁用</value>
-    <comment>en: Disable</comment>
   </data>
   <data name="display_last_turned_off" xml:space="preserve">
     <value>上次关闭显示器</value>
@@ -262,11 +241,6 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
-  <data name="dry_run_screensaver" xml:space="preserve">
-    <value>试运行：本会启动屏保。</value>
-    <comment>en: Dry run: the screensaver would have been started.
-[draft]</comment>
-  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>试运行</value>
     <comment>en: dry run
@@ -290,30 +264,9 @@
     <comment>en: Last lock
 [draft]</comment>
   </data>
-  <data name="launch_at_login" xml:space="preserve">
-    <value>开机启动</value>
-    <comment>en: Launch at Login</comment>
-  </data>
   <data name="license" xml:space="preserve">
     <value>许可证</value>
     <comment>en: License
-[draft]</comment>
-  </data>
-  <data name="lock_delay" xml:space="preserve">
-    <value>延迟锁定</value>
-    <comment>en: Delay to Lock</comment>
-  </data>
-  <data name="lock_now" xml:space="preserve">
-    <value>立刻锁定屏幕</value>
-    <comment>en: Lock Screen Now</comment>
-  </data>
-  <data name="lock_settings" xml:space="preserve">
-    <value>锁定设置</value>
-    <comment>en: Lock Settings</comment>
-  </data>
-  <data name="minimum_rssi" xml:space="preserve">
-    <value>最小 RSSI</value>
-    <comment>en: Minimum RSSI
 [draft]</comment>
   </data>
   <data name="minute" xml:space="preserve">
@@ -372,19 +325,9 @@
     <value>信号丢失</value>
     <comment>en: Signal is lost</comment>
   </data>
-  <data name="notification_screensaver" xml:space="preserve">
-    <value>BLE Unlock Win 已启动屏保。</value>
-    <comment>en: The screensaver has been started by BLE Unlock Win.
-[draft]</comment>
-  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>发现新版本。</value>
     <comment>en: Update is available.</comment>
-  </data>
-  <data name="notify_on_lock" xml:space="preserve">
-    <value>锁定时通知</value>
-    <comment>en: Notify on Lock
-[draft]</comment>
   </data>
   <data name="ok" xml:space="preserve">
     <value>确定</value>
@@ -398,26 +341,6 @@
   <data name="open_releases" xml:space="preserve">
     <value>打开发布页</value>
     <comment>en: Open Releases</comment>
-  </data>
-  <data name="other_lock_after_delay" xml:space="preserve">
-    <value>{0} 秒后解锁</value>
-    <comment>en: Unlock After {0} Seconds
-[draft]</comment>
-  </data>
-  <data name="other_lock_away_and_back" xml:space="preserve">
-    <value>仅在离开并返回后解锁</value>
-    <comment>en: Unlock Only After Walking Away and Back
-[draft]</comment>
-  </data>
-  <data name="other_lock_screen_wake" xml:space="preserve">
-    <value>屏幕被唤醒时解锁</value>
-    <comment>en: Unlock When the Screen Is Woken
-[draft]</comment>
-  </data>
-  <data name="other_lock_unlock" xml:space="preserve">
-    <value>Win+L 和空闲锁定</value>
-    <comment>en: Win+L and Idle Locks
-[draft]</comment>
   </data>
   <data name="pair_for_mac_hint" xml:space="preserve">
     <value>配对以稳定追踪随机地址 →</value>
@@ -529,11 +452,6 @@
     <value>扫描中…</value>
     <comment>en: Scanning…</comment>
   </data>
-  <data name="screensaver_last_started" xml:space="preserve">
-    <value>上次启动屏保</value>
-    <comment>en: Screensaver last started
-[draft]</comment>
-  </data>
   <data name="seconds" xml:space="preserve">
     <value>秒钟</value>
     <comment>en: seconds</comment>
@@ -542,22 +460,10 @@
     <value>设置密码…</value>
     <comment>en: Set Password…</comment>
   </data>
-  <data name="sleep_display" xml:space="preserve">
-    <value>锁定时关闭屏幕</value>
-    <comment>en: Turn Off Screen on Lock</comment>
-  </data>
-  <data name="timeout" xml:space="preserve">
-    <value>无信号超时</value>
-    <comment>en: No-Signal Timeout</comment>
-  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>未知设备</value>
     <comment>en: unknown device
 [draft]</comment>
-  </data>
-  <data name="unlock_settings" xml:space="preserve">
-    <value>解锁设置</value>
-    <comment>en: Unlock Settings</comment>
   </data>
   <data name="unlock_support_install_failed" xml:space="preserve">
     <value>无法安装解锁支持：{0}</value>
@@ -633,34 +539,13 @@
     <value>更新（有新版本）</value>
     <comment>en: Updates (Available)</comment>
   </data>
-  <data name="use_screensaver_to_lock" xml:space="preserve">
-    <value>用屏保来锁定它</value>
-    <comment>en: Use Screensaver to Lock</comment>
-  </data>
   <data name="visit_homepage" xml:space="preserve">
     <value>访问主页</value>
     <comment>en: Visit Homepage</comment>
   </data>
-  <data name="wake_on_proximity" xml:space="preserve">
-    <value>靠近唤醒</value>
-    <comment>en: Wake on Proximity</comment>
-  </data>
-  <data name="wake_settings" xml:space="preserve">
-    <value>唤醒设置</value>
-    <comment>en: Wake Settings</comment>
-  </data>
-  <data name="wake_without_unlocking" xml:space="preserve">
-    <value>唤醒时不需解锁</value>
-    <comment>en: Wake without Unlocking</comment>
-  </data>
   <data name="when_away" xml:space="preserve">
     <value>离开时</value>
     <comment>en: When Away
-[draft]</comment>
-  </data>
-  <data name="when_away_display_off" xml:space="preserve">
-    <value>仅关闭显示器</value>
-    <comment>en: Turn Off the Display Only
 [draft]</comment>
   </data>
   <data name="when_away_lock" xml:space="preserve">
@@ -676,6 +561,166 @@
   <data name="would_wake_display" xml:space="preserve">
     <value>将会唤醒显示器（回到附近：{0}）</value>
     <comment>en: Would wake the display (returned: {0})
+[draft]</comment>
+  </data>
+  <data name="devices" xml:space="preserve">
+    <value>设备</value>
+    <comment>en: Devices
+[draft]</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>最小 RSSI：{0}</value>
+    <comment>en: Minimum RSSI: {0}
+[draft]</comment>
+  </data>
+  <data name="away_below" xml:space="preserve">
+    <value>离开：低于 {0} dBm</value>
+    <comment>en: Away Below: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="away_below_any" xml:space="preserve">
+    <value>离开：低于 {0} dBm（任一设备）</value>
+    <comment>en: Away Below: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="away_below_all" xml:space="preserve">
+    <value>离开：低于 {0} dBm（所有设备）</value>
+    <comment>en: Away Below: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="back_above" xml:space="preserve">
+    <value>返回：高于 {0} dBm</value>
+    <comment>en: Back Above: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="back_above_any" xml:space="preserve">
+    <value>返回：高于 {0} dBm（任一设备）</value>
+    <comment>en: Back Above: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="back_above_all" xml:space="preserve">
+    <value>返回：高于 {0} dBm（所有设备）</value>
+    <comment>en: Back Above: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="any_device" xml:space="preserve">
+    <value>任一设备</value>
+    <comment>en: Any Device
+[draft]</comment>
+  </data>
+  <data name="all_devices" xml:space="preserve">
+    <value>所有设备</value>
+    <comment>en: All Devices
+[draft]</comment>
+  </data>
+  <data name="away_after" xml:space="preserve">
+    <value>判定离开时间：{0}</value>
+    <comment>en: Away After: {0}
+[draft]</comment>
+  </data>
+  <data name="no_signal_timeout" xml:space="preserve">
+    <value>无信号超时：{0}</value>
+    <comment>en: No-Signal Timeout: {0}
+[draft]</comment>
+  </data>
+  <data name="turn_off_display" xml:space="preserve">
+    <value>关闭显示器</value>
+    <comment>en: Turn Off the Display
+[draft]</comment>
+  </data>
+  <data name="show_notification" xml:space="preserve">
+    <value>显示通知</value>
+    <comment>en: Show a Notification
+[draft]</comment>
+  </data>
+  <data name="when_back" xml:space="preserve">
+    <value>返回时</value>
+    <comment>en: When Back
+[draft]</comment>
+  </data>
+  <data name="wake_display" xml:space="preserve">
+    <value>唤醒显示器</value>
+    <comment>en: Wake the Display
+[draft]</comment>
+  </data>
+  <data name="unlock_pc" xml:space="preserve">
+    <value>解锁电脑</value>
+    <comment>en: Unlock the PC
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_once_display_on" xml:space="preserve">
+    <value>解锁电脑（显示器亮起后）</value>
+    <comment>en: Unlock the PC (once the display is on)
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_needs_setup" xml:space="preserve">
+    <value>解锁电脑（需要设置）</value>
+    <comment>en: Unlock the PC (needs setup)
+[draft]</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>以其他方式锁定时</value>
+    <comment>en: If Locked Another Way
+[draft]</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>离开并返回后解锁</value>
+    <comment>en: Unlock After I Leave and Come Back
+[draft]</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>屏幕被唤醒时解锁</value>
+    <comment>en: Unlock When the Screen Wakes
+[draft]</comment>
+  </data>
+  <data name="other_lock_never" xml:space="preserve">
+    <value>不解锁</value>
+    <comment>en: Don't Unlock
+[draft]</comment>
+  </data>
+  <data name="setup" xml:space="preserve">
+    <value>设置</value>
+    <comment>en: Setup
+[draft]</comment>
+  </data>
+  <data name="start_with_windows" xml:space="preserve">
+    <value>随 Windows 启动</value>
+    <comment>en: Start with Windows
+[draft]</comment>
+  </data>
+  <data name="identify_nearby" xml:space="preserve">
+    <value>识别附近的设备</value>
+    <comment>en: Identify Nearby Devices
+[draft]</comment>
+  </data>
+  <data name="stop_identifying" xml:space="preserve">
+    <value>停止识别（{0}/{1}）</value>
+    <comment>en: Stop Identifying ({0} of {1})
+[draft]</comment>
+  </data>
+  <data name="log_detail" xml:space="preserve">
+    <value>日志详细程度：{0}</value>
+    <comment>en: Log Detail: {0}
+[draft]</comment>
+  </data>
+  <data name="log_off" xml:space="preserve">
+    <value>关闭</value>
+    <comment>en: Off
+[draft]</comment>
+  </data>
+  <data name="log_normal" xml:space="preserve">
+    <value>标准</value>
+    <comment>en: Normal
+[draft]</comment>
+  </data>
+  <data name="log_detailed" xml:space="preserve">
+    <value>详细</value>
+    <comment>en: Detailed
+[draft]</comment>
+  </data>
+  <data name="open_logs" xml:space="preserve">
+    <value>打开日志</value>
+    <comment>en: Open Logs
 [draft]</comment>
   </data>
 </root>

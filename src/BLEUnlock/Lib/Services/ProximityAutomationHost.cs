@@ -3,20 +3,23 @@ namespace BLEUnlock.Services;
 /// <summary>
 /// Connects <see cref="BleService"/> to the proximity engine: starts scanning, forwards RSSI samples and
 /// monitored-set changes to the <see cref="ProximityMonitor"/>, drives the engine's 1 Hz <see cref="Tick"/>,
-/// and suspends monitoring while the system is asleep or Bluetooth is unavailable.
+/// tells the <see cref="SignalLog"/> about the samples that count, and suspends monitoring while the system is asleep or Bluetooth is unavailable.
 /// </summary>
 /// <remarks>
 /// Single-threaded like the monitor and engine: the app calls <see cref="Tick"/> from a UI-thread timer,
 /// and the advertisement source and power events post to that thread.
 /// </remarks>
 /// <param name="power">System sleep/wake notifications; monitoring is suspended while asleep.</param>
+/// <param name="log">Told when sleep or Bluetooth interrupts monitoring.</param>
 public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor monitor, ProximityAutomationEngine engine,
-    ISystemPowerEvents power) : IDisposable
+    SignalLog signalLog, ISystemPowerEvents power, ILog log) : IDisposable
 {
     private readonly IBleService _ble = ble ?? throw new ArgumentNullException(nameof(ble));
     private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly ProximityAutomationEngine _engine = engine ?? throw new ArgumentNullException(nameof(engine));
+    private readonly SignalLog _signalLog = signalLog ?? throw new ArgumentNullException(nameof(signalLog));
     private readonly ISystemPowerEvents _power = power ?? throw new ArgumentNullException(nameof(power));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private IDisposable? _bleListening;
     private IDisposable? _powerListening;
     private bool _started;
@@ -42,7 +45,7 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
 
     /// <summary>
     /// Once a second: retry Bluetooth if it failed, deliver simulated readings (simulation only),
-    /// then fire deadlines and pending lock checks.
+    /// then fire deadlines and pending lock checks, and log how the signal stands after them.
     /// </summary>
     public void Tick()
     {
@@ -51,6 +54,7 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
 
         _ble.Tick();
         _engine.Tick();
+        _signalLog.Tick();
     }
 
     public void Dispose()
@@ -77,7 +81,10 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
         _suspended = suspend;
 
         if (suspend)
+        {
             _engine.Suspend();
+            _signalLog.Suspend();
+        }
         else
             _engine.Resume();
     }
@@ -85,20 +92,32 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
     private void OnSuspending()
     {
         _asleep = true;
+        _log.Info($"The PC goes to sleep");
         UpdateSuspension();
     }
 
     private void OnResumed()
     {
         _asleep = false;
+        _log.Info($"The PC woke up");
         UpdateSuspension();
     }
 
-    private void OnBluetoothAvailabilityChanged(object? sender, EventArgs e) => UpdateSuspension();
+    private void OnBluetoothAvailabilityChanged(object? sender, EventArgs e)
+    {
+        if (_ble.IsBluetoothAvailable)
+            _log.Info($"Bluetooth works again");
+        else
+            _log.Info($"Bluetooth doesn't work: {_ble.LastBluetoothError}");
+        UpdateSuspension();
+    }
 
     private void OnMonitoredDevicesChanged() =>
         _monitor.SetMonitoredDevices(_ble.GetMonitoredUuids());
 
-    private void OnRssiSample(RssiSample sample) =>
-        _monitor.OnSample(sample.Device, sample.Rssi);
+    private void OnRssiSample(RssiSample sample)
+    {
+        if (_monitor.OnSample(sample.Device, sample.Rssi))
+            _signalLog.OnSample(sample);
+    }
 }

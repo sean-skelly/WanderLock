@@ -17,10 +17,11 @@ public enum BleAddressType
 /// <param name="ServiceUuids">The advertised service UUIDs, if any.</param>
 /// <param name="ManufacturerData">Manufacturer-specific data by company ID (without the ID), if any.</param>
 /// <param name="AddressType">Public or random address.</param>
+/// <param name="IsConnectable">Whether the device accepts a connection.</param>
 public readonly record struct BleAdvertisement(ulong Address, string LocalName, int Rssi,
     IReadOnlyList<Guid>? ServiceUuids = null,
     IReadOnlyDictionary<ushort, byte[]>? ManufacturerData = null,
-    BleAddressType AddressType = BleAddressType.Unspecified);
+    BleAddressType AddressType = BleAddressType.Unspecified, bool IsConnectable = true);
 
 /// <summary>
 /// A continuous source of BLE advertisements (the WinRT advertisement watcher in the app, a fake in tests),

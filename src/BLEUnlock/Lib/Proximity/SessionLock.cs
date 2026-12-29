@@ -5,8 +5,6 @@ public enum LockKind
 {
     /// <summary>The engine locked it because the device went away.</summary>
     Automatic,
-    /// <summary>Lock Screen Now.</summary>
-    Manual,
     /// <summary>A lock the app didn't make: Win+L, Windows' idle lock, or one from before the app started.</summary>
     Other,
     /// <summary>The dry run: the engine would have locked it.</summary>
@@ -26,6 +24,8 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
     private bool _userWokeTheScreen;
     private bool _passwordRejected;
     private bool _warnedNoPassword;
+    private UnlockRequestResult _reportedFailure = UnlockRequestResult.Sent; // none yet
+    private readonly HashSet<UnlockObstacle> _reportedObstacles = [];
     private int _attempts;
     private TimeSpan? _lastAttemptAt;
     private (UnlockRequest Request, TimeSpan At)? _lastRequest;
@@ -36,20 +36,19 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
     public TimeSpan LockedAt { get; } = lockedAt;
 
     /// <summary>
-    /// Whether this lock's own rule lets the device's presence undo it (PLAN §6 decisions 10 and 15).
+    /// Whether this lock's own rule lets the device's presence undo it (PLAN §6 decision 15).
     /// </summary>
     /// <param name="otherLocks">The user's choice for locks the app didn't make.</param>
 #pragma warning disable IDE0055 // aligned by hand
-    public bool MayBeUndone(OtherLockUnlock otherLocks, TimeSpan now) => Kind switch
+    public bool MayBeUndone(OtherLockUnlock otherLocks) => Kind switch
     {
         LockKind.Automatic => true,
         LockKind.Simulated => true,
-        LockKind.Manual    => _deviceWentAway,
-        LockKind.Other     => _deviceWentAway || otherLocks switch
+        LockKind.Other     => otherLocks switch
         {
-            OtherLockUnlock.ScreenWake => _userWokeTheScreen,
-            OtherLockUnlock.AfterDelay => now - LockedAt >= ProximityUnlocker.OtherLockGrace,
-            _                          => false,
+            OtherLockUnlock.AwayAndBack => _deviceWentAway,
+            OtherLockUnlock.ScreenWake  => _deviceWentAway || _userWokeTheScreen,
+            _                           => false,
         },
         // Fail closed: a lock kind added later is not undone.
         _                  => false,
@@ -57,8 +56,7 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
 #pragma warning restore IDE0055
 
     /// <summary>
-    /// The device is away: the Lock Screen Now and Win+L rules are satisfied on its return, which also earns a fresh
-    /// set of attempts.
+    /// The device is away: the Win+L rule is satisfied on its return, which also earns a fresh set of attempts.
     /// </summary>
     public void DeviceWentAway()
     {
@@ -74,6 +72,11 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
     public bool MayAttempt(TimeSpan now) =>
         !_passwordRejected && _attempts < ProximityUnlocker.MaxAttempts
         && (_lastAttemptAt is not { } last || now - last >= ProximityUnlocker.RetryInterval);
+
+    /// <summary>The last attempt has had its time, and there won't be another. After a rejected password that was said already.</summary>
+    public bool HasGivenUp(TimeSpan now) =>
+        !_passwordRejected && _attempts >= ProximityUnlocker.MaxAttempts
+        && _lastAttemptAt is { } last && now - last >= ProximityUnlocker.RetryInterval;
 
     public void AttemptMade(TimeSpan now)
     {
@@ -93,6 +96,17 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
         _warnedNoPassword = true;
         return first;
     }
+
+    /// <summary>True for a reason that differs from the last one reported: a retry that fails the same way isn't news.</summary>
+    public bool ShouldReportNotSent(UnlockRequestResult why)
+    {
+        var isNews = why != _reportedFailure;
+        _reportedFailure = why;
+        return isNews;
+    }
+
+    /// <summary>True the first time for each reason the PC stays locked; never for a dry run, which locks nothing.</summary>
+    public bool ShouldReport(UnlockObstacle why) => Kind != LockKind.Simulated && _reportedObstacles.Add(why);
 
     /// <summary>The plug-in was asked to unlock.</summary>
     public void Requested(UnlockRequest request, TimeSpan now) => _lastRequest = (request, now);

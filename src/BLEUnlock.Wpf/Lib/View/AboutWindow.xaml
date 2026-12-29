@@ -8,7 +8,8 @@
         d:DataContext="{d:DesignInstance Type=vm:AboutViewModel}"
         Title="{Binding Title}" Width="560" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
-    <!-- macOS AboutBox: icon, name, version, credits with links, Visit Homepage / Release Notes; plus the licence notice -->
+    <!-- macOS AboutBox: icon, name, version, credits with links, Visit Homepage / Release Notes; plus the licence notice
+         and Open Logs -->
     <StackPanel Margin="20">
         <DockPanel>
             <Image x:Name="AppImage" Width="64" Height="64" Margin="0,0,16,0" VerticalAlignment="Top"
@@ -37,6 +38,7 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
             <Button Content="{Binding HomepageText}" Command="{Binding OpenHomepageCommand}" Padding="12,4" Margin="0,0,8,0"/>
             <Button Content="{Binding ReleaseNotesText}" Command="{Binding OpenReleaseNotesCommand}" Padding="12,4" Margin="0,0,8,0"/>
+            <Button Content="{Binding LogsText}" Command="{Binding OpenLogsCommand}" Padding="12,4" Margin="0,0,8,0"/>
             <Button Content="{Binding CloseText}" IsDefault="True" IsCancel="True" MinWidth="72" Padding="12,4" Click="OnClose"/>
         </StackPanel>
     </StackPanel>

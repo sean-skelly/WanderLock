@@ -45,11 +45,6 @@
     <comment>en: Locked the PC
 [draft]</comment>
   </data>
-  <data name="action_started_screensaver" xml:space="preserve">
-    <value>Startet skjermspareren</value>
-    <comment>en: Started the screensaver
-[draft]</comment>
-  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Slo av skjermen</value>
     <comment>en: Turned the display off
@@ -65,11 +60,6 @@
     <comment>en: Would lock the PC
 [draft]</comment>
   </data>
-  <data name="action_would_start_screensaver" xml:space="preserve">
-    <value>Ville startet skjermspareren</value>
-    <comment>en: Would start the screensaver
-[draft]</comment>
-  </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>Ville slått av skjermen</value>
     <comment>en: Would turn the display off
@@ -80,18 +70,10 @@
     <comment>en: Would unlock the PC ({0})
 [draft]</comment>
   </data>
-  <data name="all_short" xml:space="preserve">
-    <value>Alle</value>
-    <comment>en: All</comment>
-  </data>
   <data name="already_running" xml:space="preserve">
     <value>BLE Unlock Win kjører allerede. Ikonet ligger i varslingsområdet på oppgavelinjen.</value>
     <comment>en: BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.
 [draft]</comment>
-  </data>
-  <data name="any_short" xml:space="preserve">
-    <value>En</value>
-    <comment>en: Any</comment>
   </data>
   <data name="automatically_check_for_updates" xml:space="preserve">
     <value>Se etter oppdateringer automatisk</value>
@@ -161,10 +143,6 @@
     <comment>en: {0} (could not save settings: {1})
 [draft]</comment>
   </data>
-  <data name="device" xml:space="preserve">
-    <value>Enhet</value>
-    <comment>en: Device</comment>
-  </data>
   <data name="device_kind_apple_airplay" xml:space="preserve">
     <value>Apple TV, HomePod eller Mac</value>
     <comment>en: Apple TV, HomePod or Mac
@@ -200,6 +178,11 @@
     <comment>en: Keyboard or mouse
 [draft]</comment>
   </data>
+  <data name="device_kind_windows_pc" xml:space="preserve">
+    <value>Windows-PC</value>
+    <comment>en: Windows PC
+[draft]</comment>
+  </data>
   <data name="device_kind_maker" xml:space="preserve">
     <value>{0}-enhet</value>
     <comment>en: {0} device
@@ -228,10 +211,6 @@
     <value>Enhet {0}</value>
     <comment>en: Device {0}
 [draft]</comment>
-  </data>
-  <data name="disabled" xml:space="preserve">
-    <value>Deaktivere</value>
-    <comment>en: Disable</comment>
   </data>
   <data name="display_last_turned_off" xml:space="preserve">
     <value>Skjermen sist slått av</value>
@@ -268,11 +247,6 @@
     <comment>en: Dry run: this computer would have been locked.
 [draft]</comment>
   </data>
-  <data name="dry_run_screensaver" xml:space="preserve">
-    <value>Prøvekjøring: Skjermspareren ville blitt startet.</value>
-    <comment>en: Dry run: the screensaver would have been started.
-[draft]</comment>
-  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>prøvekjøring</value>
     <comment>en: dry run
@@ -296,30 +270,9 @@
     <comment>en: Last lock
 [draft]</comment>
   </data>
-  <data name="launch_at_login" xml:space="preserve">
-    <value>Start ved innlogging</value>
-    <comment>en: Launch at Login</comment>
-  </data>
   <data name="license" xml:space="preserve">
     <value>Lisens</value>
     <comment>en: License
-[draft]</comment>
-  </data>
-  <data name="lock_delay" xml:space="preserve">
-    <value>Forsinkelse for låsing</value>
-    <comment>en: Delay to Lock</comment>
-  </data>
-  <data name="lock_now" xml:space="preserve">
-    <value>Lås skjerm nå</value>
-    <comment>en: Lock Screen Now</comment>
-  </data>
-  <data name="lock_settings" xml:space="preserve">
-    <value>Lock Settings</value>
-    <comment>en: Lock Settings</comment>
-  </data>
-  <data name="minimum_rssi" xml:space="preserve">
-    <value>Minste RSSI</value>
-    <comment>en: Minimum RSSI
 [draft]</comment>
   </data>
   <data name="minute" xml:space="preserve">
@@ -382,19 +335,9 @@
     <value>Signalet går tapt</value>
     <comment>en: Signal is lost</comment>
   </data>
-  <data name="notification_screensaver" xml:space="preserve">
-    <value>BLE Unlock Win har startet skjermspareren.</value>
-    <comment>en: The screensaver has been started by BLE Unlock Win.
-[draft]</comment>
-  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Oppdatering er tilgjengelig.</value>
     <comment>en: Update is available.</comment>
-  </data>
-  <data name="notify_on_lock" xml:space="preserve">
-    <value>Varsle ved låsing</value>
-    <comment>en: Notify on Lock
-[draft]</comment>
   </data>
   <data name="ok" xml:space="preserve">
     <value>OK</value>
@@ -408,26 +351,6 @@
   <data name="open_releases" xml:space="preserve">
     <value>Åpne utgivelser</value>
     <comment>en: Open Releases
-[draft]</comment>
-  </data>
-  <data name="other_lock_after_delay" xml:space="preserve">
-    <value>Lås opp etter {0} sekunder</value>
-    <comment>en: Unlock After {0} Seconds
-[draft]</comment>
-  </data>
-  <data name="other_lock_away_and_back" xml:space="preserve">
-    <value>Lås opp bare etter å ha gått bort og kommet tilbake</value>
-    <comment>en: Unlock Only After Walking Away and Back
-[draft]</comment>
-  </data>
-  <data name="other_lock_screen_wake" xml:space="preserve">
-    <value>Lås opp når skjermen vekkes</value>
-    <comment>en: Unlock When the Screen Is Woken
-[draft]</comment>
-  </data>
-  <data name="other_lock_unlock" xml:space="preserve">
-    <value>Låsing med Win+L og ved inaktivitet</value>
-    <comment>en: Win+L and Idle Locks
 [draft]</comment>
   </data>
   <data name="pair_for_mac_hint" xml:space="preserve">
@@ -542,11 +465,6 @@
     <comment>en: Scanning…
 [draft]</comment>
   </data>
-  <data name="screensaver_last_started" xml:space="preserve">
-    <value>Skjermspareren sist startet</value>
-    <comment>en: Screensaver last started
-[draft]</comment>
-  </data>
   <data name="seconds" xml:space="preserve">
     <value>sekunder</value>
     <comment>en: seconds
@@ -556,22 +474,10 @@
     <value>Angi passord…</value>
     <comment>en: Set Password…</comment>
   </data>
-  <data name="sleep_display" xml:space="preserve">
-    <value>Slå av skjerm ved låsing</value>
-    <comment>en: Turn Off Screen on Lock</comment>
-  </data>
-  <data name="timeout" xml:space="preserve">
-    <value>Tidsavbrudd uten signal</value>
-    <comment>en: No-Signal Timeout</comment>
-  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>ukjent enhet</value>
     <comment>en: unknown device
 [draft]</comment>
-  </data>
-  <data name="unlock_settings" xml:space="preserve">
-    <value>Unlock Settings</value>
-    <comment>en: Unlock Settings</comment>
   </data>
   <data name="unlock_support_install_failed" xml:space="preserve">
     <value>Støtte for opplåsing kunne ikke installeres: {0}</value>
@@ -653,34 +559,13 @@
     <comment>en: Updates (Available)
 [draft]</comment>
   </data>
-  <data name="use_screensaver_to_lock" xml:space="preserve">
-    <value>Bruke skjermsparer til å låse</value>
-    <comment>en: Use Screensaver to Lock</comment>
-  </data>
   <data name="visit_homepage" xml:space="preserve">
     <value>Besøk hjemmesiden</value>
     <comment>en: Visit Homepage</comment>
   </data>
-  <data name="wake_on_proximity" xml:space="preserve">
-    <value>Vekk ved nærhet</value>
-    <comment>en: Wake on Proximity</comment>
-  </data>
-  <data name="wake_settings" xml:space="preserve">
-    <value>Vekkinnstillinger</value>
-    <comment>en: Wake Settings</comment>
-  </data>
-  <data name="wake_without_unlocking" xml:space="preserve">
-    <value>Våkne uten å låse opp</value>
-    <comment>en: Wake without Unlocking</comment>
-  </data>
   <data name="when_away" xml:space="preserve">
     <value>Når du er borte</value>
     <comment>en: When Away
-[draft]</comment>
-  </data>
-  <data name="when_away_display_off" xml:space="preserve">
-    <value>Slå bare av skjermen</value>
-    <comment>en: Turn Off the Display Only
 [draft]</comment>
   </data>
   <data name="when_away_lock" xml:space="preserve">
@@ -696,6 +581,166 @@
   <data name="would_wake_display" xml:space="preserve">
     <value>Ville vekket skjermen (kom tilbake: {0})</value>
     <comment>en: Would wake the display (returned: {0})
+[draft]</comment>
+  </data>
+  <data name="devices" xml:space="preserve">
+    <value>Enheter</value>
+    <comment>en: Devices
+[draft]</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>Minste RSSI: {0}</value>
+    <comment>en: Minimum RSSI: {0}
+[draft]</comment>
+  </data>
+  <data name="away_below" xml:space="preserve">
+    <value>Borte under: {0} dBm</value>
+    <comment>en: Away Below: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="away_below_any" xml:space="preserve">
+    <value>Borte under: {0} dBm (minst én enhet)</value>
+    <comment>en: Away Below: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="away_below_all" xml:space="preserve">
+    <value>Borte under: {0} dBm (alle enheter)</value>
+    <comment>en: Away Below: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="back_above" xml:space="preserve">
+    <value>Tilbake over: {0} dBm</value>
+    <comment>en: Back Above: {0} dBm
+[draft]</comment>
+  </data>
+  <data name="back_above_any" xml:space="preserve">
+    <value>Tilbake over: {0} dBm (minst én enhet)</value>
+    <comment>en: Back Above: {0} dBm (any device)
+[draft]</comment>
+  </data>
+  <data name="back_above_all" xml:space="preserve">
+    <value>Tilbake over: {0} dBm (alle enheter)</value>
+    <comment>en: Back Above: {0} dBm (all devices)
+[draft]</comment>
+  </data>
+  <data name="any_device" xml:space="preserve">
+    <value>Minst én enhet</value>
+    <comment>en: Any Device
+[draft]</comment>
+  </data>
+  <data name="all_devices" xml:space="preserve">
+    <value>Alle enheter</value>
+    <comment>en: All Devices
+[draft]</comment>
+  </data>
+  <data name="away_after" xml:space="preserve">
+    <value>Borte etter: {0}</value>
+    <comment>en: Away After: {0}
+[draft]</comment>
+  </data>
+  <data name="no_signal_timeout" xml:space="preserve">
+    <value>Tidsavbrudd uten signal: {0}</value>
+    <comment>en: No-Signal Timeout: {0}
+[draft]</comment>
+  </data>
+  <data name="turn_off_display" xml:space="preserve">
+    <value>Slå av skjermen</value>
+    <comment>en: Turn Off the Display
+[draft]</comment>
+  </data>
+  <data name="show_notification" xml:space="preserve">
+    <value>Vis et varsel</value>
+    <comment>en: Show a Notification
+[draft]</comment>
+  </data>
+  <data name="when_back" xml:space="preserve">
+    <value>Når du er tilbake</value>
+    <comment>en: When Back
+[draft]</comment>
+  </data>
+  <data name="wake_display" xml:space="preserve">
+    <value>Vekk skjermen</value>
+    <comment>en: Wake the Display
+[draft]</comment>
+  </data>
+  <data name="unlock_pc" xml:space="preserve">
+    <value>Lås opp PC-en</value>
+    <comment>en: Unlock the PC
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_once_display_on" xml:space="preserve">
+    <value>Lås opp PC-en (når skjermen er på)</value>
+    <comment>en: Unlock the PC (once the display is on)
+[draft]</comment>
+  </data>
+  <data name="unlock_pc_needs_setup" xml:space="preserve">
+    <value>Lås opp PC-en (krever oppsett)</value>
+    <comment>en: Unlock the PC (needs setup)
+[draft]</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>Hvis låst på annen måte</value>
+    <comment>en: If Locked Another Way
+[draft]</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>Lås opp når jeg har vært borte og er tilbake</value>
+    <comment>en: Unlock After I Leave and Come Back
+[draft]</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>Lås opp når skjermen vekkes</value>
+    <comment>en: Unlock When the Screen Wakes
+[draft]</comment>
+  </data>
+  <data name="other_lock_never" xml:space="preserve">
+    <value>Ikke lås opp</value>
+    <comment>en: Don't Unlock
+[draft]</comment>
+  </data>
+  <data name="setup" xml:space="preserve">
+    <value>Oppsett</value>
+    <comment>en: Setup
+[draft]</comment>
+  </data>
+  <data name="start_with_windows" xml:space="preserve">
+    <value>Start med Windows</value>
+    <comment>en: Start with Windows
+[draft]</comment>
+  </data>
+  <data name="identify_nearby" xml:space="preserve">
+    <value>Identifiser enheter i nærheten</value>
+    <comment>en: Identify Nearby Devices
+[draft]</comment>
+  </data>
+  <data name="stop_identifying" xml:space="preserve">
+    <value>Stopp identifisering ({0} av {1})</value>
+    <comment>en: Stop Identifying ({0} of {1})
+[draft]</comment>
+  </data>
+  <data name="log_detail" xml:space="preserve">
+    <value>Loggdetaljer: {0}</value>
+    <comment>en: Log Detail: {0}
+[draft]</comment>
+  </data>
+  <data name="log_off" xml:space="preserve">
+    <value>Av</value>
+    <comment>en: Off
+[draft]</comment>
+  </data>
+  <data name="log_normal" xml:space="preserve">
+    <value>Normal</value>
+    <comment>en: Normal
+[draft]</comment>
+  </data>
+  <data name="log_detailed" xml:space="preserve">
+    <value>Detaljert</value>
+    <comment>en: Detailed
+[draft]</comment>
+  </data>
+  <data name="open_logs" xml:space="preserve">
+    <value>Åpne logger</value>
+    <comment>en: Open Logs
 [draft]</comment>
   </data>
 </root>

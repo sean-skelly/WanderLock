@@ -1,28 +1,18 @@
 namespace BLEUnlock.Wpf.Test;
 
 /// <summary>
-/// The tray menu's app-shell actions that need no window: Lock Screen Now, Bluetooth settings, the command line
+/// The tray menu's app-shell actions that need no window: Bluetooth settings, the command line
 /// of the elevated copy that installs the sign-in plug-in, and what each button of the update dialog opens.
 /// The windows and dialogs themselves aren't tested.
 /// </summary>
 public sealed class AppTrayHostTests
 {
-    private readonly Mock<IWorkstation> _workstation = new();
     private readonly Mock<IUrlOpener> _urls = new();
     private readonly AppTrayHost _host;
 
     public AppTrayHostTests()
     {
-        var manualLock = new ManualLock(_workstation.Object, () => new Settings());
-        _host = new AppTrayHost(manualLock, Mock.Of<IPasswordStore>(), TestStrings.English, _urls.Object);
-    }
-
-    [Fact]
-    public void LockScreenNow_Locks()
-    {
-        _host.LockScreenNow();
-
-        _workstation.Verify(w => w.Lock(), Times.Once);
+        _host = new AppTrayHost(Mock.Of<IPasswordStore>(), TestStrings.English, _urls.Object, Mock.Of<ILogFolder>(), Mock.Of<IUnlockSupport>(), NoLog.Instance);
     }
 
     [Fact]

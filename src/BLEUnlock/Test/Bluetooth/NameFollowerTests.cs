@@ -20,7 +20,7 @@ public sealed class NameFollowerTests : IDisposable
     private readonly FakeNameReader _reader = new();
     private readonly NameFollower _follower;
 
-    public NameFollowerTests() => _follower = new NameFollower(_reader, () => _now);
+    public NameFollowerTests() => _follower = new NameFollower(_reader, () => _now, NoLog.Instance);
 
     public void Dispose() => _follower.Dispose();
 
@@ -44,8 +44,8 @@ public sealed class NameFollowerTests : IDisposable
     public void Dispose_CanBeCalledTwice_AndCancelsAReadInProgress()
     {
         var reader = new CancellationRecordingReader();
-        var follower = new NameFollower(reader, () => _now);
-        _ = follower.IdentifyAsync(PhoneA);
+        var follower = new NameFollower(reader, () => _now, NoLog.Instance);
+        _ = follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
 
         follower.Dispose();
         follower.Dispose();
@@ -53,11 +53,28 @@ public sealed class NameFollowerTests : IDisposable
         Assert.True(reader.Token.IsCancellationRequested);
     }
 
+    [Theory]
+    [InlineData("MyPhone", "it answered")]
+    [InlineData(null, "no answer")]
+    public async Task ARead_IsLoggedInDetail_WithoutTheAddressOrTheName(string? name, string outcome)
+    {
+        var log = new Mock<ILog>();
+        using var follower = new NameFollower(_reader, () => _now, log.Object);
+        var reading = follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
+        Advance(7);
+
+        _reader.Complete(PhoneA, name);
+        await reading;
+
+        log.Verify(l => l.Write(LogDetail.Detailed, $"Asked a nearby device for its name, on request: {outcome} after 7 s"), Times.Once);
+        log.VerifyNoOtherCalls();
+    }
+
     private sealed class CancellationRecordingReader : IDeviceNameReader
     {
         public CancellationToken Token;
 
-        public Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel, CancellationToken token)
+        public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token)
         {
             Token = token;
             return new TaskCompletionSource<DeviceNameRead?>().Task;
@@ -297,7 +314,7 @@ public sealed class NameFollowerTests : IDisposable
         Assert.Equal([PhoneA], _reader.Calls); // it advertises with the followed phone's maker, among others
         _reader.Complete(PhoneA, "Galaxy");
 
-        var identifying = _follower.IdentifyAsync(PhoneA);
+        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, "Galaxy");
         Assert.Equal(new IdentifiedName("Galaxy", CompanyId: null), await identifying); // which one isn't known
     }
@@ -307,7 +324,7 @@ public sealed class NameFollowerTests : IDisposable
     {
         Hear(PhoneA);
 
-        var identifying = _follower.IdentifyAsync(PhoneA);
+        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
         Assert.Equal([PhoneA], _reader.Calls);
         _reader.Complete(PhoneA, "MyPhone", "iPhone19,3");
 
@@ -322,15 +339,52 @@ public sealed class NameFollowerTests : IDisposable
         _follower.Tick();
         _reader.Complete(Other, "iPhone");
 
-        _ = _follower.IdentifyAsync(PhoneA);
+        _ = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
 
         Assert.Equal([false, true], _reader.ModelRequested);
     }
 
     [Fact]
+    public async Task ReadsNeverOverlap_TheUsersWaitsForTheBackgroundOne()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        _follower.SetFollowed([Phone]);
+        Hear(Other);
+        _follower.Tick();
+
+        var identifying = _follower.IdentifyAsync(PhoneA, token: cancel);
+        Assert.Equal([Other], _reader.Calls);
+
+        _reader.Complete(Other, "iPhone");
+        for (var i = 0; i < 250 && _reader.Calls.Count < 2; i++)
+            await Task.Delay(20, cancel);
+        Assert.Equal([Other, PhoneA], _reader.Calls);
+        _reader.Complete(PhoneA, "MyPhone");
+        Assert.Equal("MyPhone", (await identifying)!.Name);
+    }
+
+    [Fact]
+    public async Task AStoppedRead_GivesNothing_AndDoesNotCountAsAnAttempt()
+    {
+        _follower.SetFollowed([Phone]);
+        Hear(PhoneA);
+        for (var i = 0; i < NameFollower.MaxAttempts; i++)
+        {
+            using var stop = new CancellationTokenSource();
+            var identifying = _follower.IdentifyAsync(PhoneA, token: stop.Token);
+            await stop.CancelAsync();
+            Assert.Null(await identifying);
+        }
+
+        _follower.Tick(); // still asked
+
+        Assert.Equal(NameFollower.MaxAttempts + 1, _reader.Calls.Count);
+    }
+
+    [Fact]
     public async Task Identify_ReturnsNull_WhenTheNameCantBeRead()
     {
-        var identifying = _follower.IdentifyAsync(PhoneA);
+        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, null);
 
         Assert.Null(await identifying);
@@ -340,7 +394,7 @@ public sealed class NameFollowerTests : IDisposable
     public async Task Identify_PlacesAFollowedName_SoTheAddressNeedsNoSecondRead()
     {
         Hear(PhoneA);
-        var identifying = _follower.IdentifyAsync(PhoneA);
+        var identifying = _follower.IdentifyAsync(PhoneA, token: TestContext.Current.CancellationToken);
         _reader.Complete(PhoneA, "MyPhone");
         await identifying;
 
@@ -357,10 +411,10 @@ public sealed class NameFollowerTests : IDisposable
         // A Bluetooth call that ignores cancellation must not stop following for the rest of the session.
         var cancel = TestContext.Current.CancellationToken;
         var reader = new Mock<IDeviceNameReader>();
-        reader.SetupSequence(r => r.ReadNameAsync(PhoneA, false, It.IsAny<CancellationToken>()))
+        reader.SetupSequence(r => r.ReadNameAsync(PhoneA, BleAddressType.Random, false, It.IsAny<CancellationToken>()))
             .Returns(new TaskCompletionSource<DeviceNameRead?>().Task) // never finishes, whatever the token
             .ReturnsAsync(new DeviceNameRead(Phone.Name));
-        using var follower = new NameFollower(reader.Object, () => _now, readLimit: TimeSpan.FromMilliseconds(100));
+        using var follower = new NameFollower(reader.Object, () => _now, NoLog.Instance, readLimit: TimeSpan.FromMilliseconds(100));
         follower.SetFollowed([Phone]);
         void HearPhone() => follower.Observe(new BleAdvertisement(PhoneA, "", -40,
             ManufacturerData: new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [0x10, 0x05, 0x01] },

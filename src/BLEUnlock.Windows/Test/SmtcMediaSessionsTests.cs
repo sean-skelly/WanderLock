@@ -21,7 +21,7 @@ public class SmtcMediaSessionsTests
     }
 
     private static SmtcMediaSessions With(params Mock<IMediaSession>[] sessions) =>
-        new(() => Task.FromResult<IReadOnlyList<IMediaSession>>([.. sessions.Select(s => s.Object)]));
+        new(() => Task.FromResult<IReadOnlyList<IMediaSession>>([.. sessions.Select(s => s.Object)]), NoLog.Instance);
 
     [Fact]
     public async Task Pause_PausesOnlyWhatIsPlaying()

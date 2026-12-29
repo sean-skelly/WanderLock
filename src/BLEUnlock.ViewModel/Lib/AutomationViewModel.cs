@@ -8,7 +8,6 @@ public sealed class AutomationViewModel : IAutomationReaction
 {
     private readonly IDeviceDirectory _devices;
     private readonly IStrings _strings;
-    private bool _onlyDisplayOff; // the last automatic lock only turned the display off
     private readonly Func<DateTime> _clock;
     private (DateTime At, string What, string Why)? _lastLock;
 
@@ -34,8 +33,8 @@ public sealed class AutomationViewModel : IAutomationReaction
     public bool LastActionIsLock { get; private set; }
 
     /// <summary>
-    /// When and why the PC was last locked (or the screensaver started, or the display turned off), kept after the user returns, so an
-    /// unexpected lock can be explained afterwards. Empty until the first automatic lock.
+    /// When and why the PC was last locked (or the display turned off), kept after the user returns, so an unexpected
+    /// lock can be explained afterwards. Empty until the first automatic lock.
     /// </summary>
     public string LastLockText { get; private set; } = "";
 
@@ -55,24 +54,20 @@ public sealed class AutomationViewModel : IAutomationReaction
             ? _strings.Format(Text.ActionWouldUnlock, DeviceName(request.Device))
             : _strings.Format(Text.ActionUnlockRequested, DeviceName(request.Device)));
 
-    public void AutomaticallyLocked(AutomaticLock locked)
+    public void AutomaticallyLocked(AwayAction locked)
     {
-        _onlyDisplayOff = locked.Outcome == LockOutcome.DisplayOff;
 #pragma warning disable IDE0055 // aligned by hand
         var action = (locked.Outcome, IsDryRun) switch
         {
-            (LockOutcome.DisplayOff,         true)  => _strings[Text.ActionWouldTurnOffDisplay],
-            (LockOutcome.DisplayOff,         false) => _strings[Text.ActionTurnedOffDisplay],
-            (LockOutcome.ScreensaverStarted, true)  => _strings[Text.ActionWouldStartScreensaver],
-            (LockOutcome.ScreensaverStarted, false) => _strings[Text.ActionStartedScreensaver],
-            (_,                              true)  => _strings[Text.ActionWouldLock],
-            (_,                              false) => _strings[Text.ActionLocked],
+            (AwayOutcome.DisplayOff, true)  => _strings[Text.ActionWouldTurnOffDisplay],
+            (AwayOutcome.DisplayOff, false) => _strings[Text.ActionTurnedOffDisplay],
+            (_,                      true)  => _strings[Text.ActionWouldLock],
+            (_,                      false) => _strings[Text.ActionLocked],
         };
         var what = locked.Outcome switch
         {
-            LockOutcome.DisplayOff         => _strings[Text.DisplayLastTurnedOff],
-            LockOutcome.ScreensaverStarted => _strings[Text.ScreensaverLastStarted],
-            _                              => _strings[Text.LastLock],
+            AwayOutcome.DisplayOff => _strings[Text.DisplayLastTurnedOff],
+            _                      => _strings[Text.LastLock],
         };
 #pragma warning restore IDE0055
         var rssi = locked.Rssi is { } value ? $", {value} dBm" : "";
@@ -84,13 +79,12 @@ public sealed class AutomationViewModel : IAutomationReaction
         Refresh();
     }
 
-    public void UserReturned(PresenceUpdate update)
+    public void UserReturned(PresenceUpdate update, bool wokeDisplay)
     {
         var device = DeviceName(update.Device);
-        SetAction(_onlyDisplayOff
+        SetAction(wokeDisplay
             ? (IsDryRun ? _strings.Format(Text.WouldWakeDisplay, device) : _strings.Format(Text.WokeDisplay, device))
             : _strings.Format(Text.Returned, device));
-        _onlyDisplayOff = false;
     }
 
     private void SetAction(string text, bool isLock = false)
@@ -99,8 +93,8 @@ public sealed class AutomationViewModel : IAutomationReaction
         LastActionText = text;
     }
 
-    private string ReasonText(ProximityLockReason reason) =>
-        reason == ProximityLockReason.Away ? _strings[Text.ReasonAway] : _strings[Text.ReasonLost];
+    private string ReasonText(AwayReason reason) =>
+        reason == AwayReason.Away ? _strings[Text.ReasonAway] : _strings[Text.ReasonLost];
 
     // The name Bluetooth has heard for the device this session.
     private string DeviceName(Guid? id) =>

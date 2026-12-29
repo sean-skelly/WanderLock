@@ -9,13 +9,15 @@ namespace BLEUnlock.ViewModel;
 /// Bluetooth.
 /// </remarks>
 /// <param name="toasts">Reports the result of following a device by name, which ends after the menu has closed.</param>
+/// <param name="log">Told that result too, without the name.</param>
 public class DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService,
-    IToastNotifier toasts)
+    IToastNotifier toasts, ILog log)
 {
     private readonly IBleService _bleService = bleService ?? throw new ArgumentNullException(nameof(bleService));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
     private readonly ISettingsService _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
     private readonly IToastNotifier _toasts = toasts ?? throw new ArgumentNullException(nameof(toasts));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
 
     /// <summary>
     /// The outcome of the latest start ("Monitoring …") or name read, shown as a notification after a name read;
@@ -54,10 +56,10 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
         {
             if (monitor)
             {
-                settings.MonitoringUuids.Add(id);
+                settings.MonitoredDevices.Add(id);
                 return;
             }
-            settings.MonitoringUuids.Remove(id);
+            settings.MonitoredDevices.Remove(id);
             if (FollowedNameOf(id) is { } followedName)
                 settings.Unfollow(followedName);
         }), out error);
@@ -79,11 +81,13 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
         var found = await _bleService.ReadDeviceNameAsync(id);
         if (found is null)
         {
+            _log.Info($"Following a device by name: not possible, its name couldn't be read");
             Report(_strings.Format(Text.DeviceNameUnreadable, label));
             return;
         }
         if (DeviceNaming.IsDefaultName(found.Name))
         {
+            _log.Info($"Following a device by name: not possible, it only gives a default name");
             Report(_strings.Format(Text.DeviceNameDefault, found.Name));
             return;
         }
@@ -99,9 +103,11 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
                 if (before is not null)
                     s.FollowedDevices.Add(before);
             }), out _); // still can't be saved, but it applies
+            _log.Info($"Following a device by name: not possible, the settings couldn't be saved");
             Report(_strings.Format(Text.CouldNotSave, label, error));
             return;
         }
+        _log.Info($"Following a device by name: started");
         if (SetMonitoring(DeviceIdentity.IdForName(found.Name), true, out _)
             && AppleModelNames.Describe(found.Model) is { Length: > 0 } model)
             StatusText = _strings.Format(Text.MonitoringDevice, $"{found.Name} ({model})");

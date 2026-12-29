@@ -10,7 +10,7 @@ public interface IDeviceNameReader
     /// Connect, read the name (and with <paramref name="includeModel"/> the model number, from the Device
     /// Information service, in the same connection) and disconnect; null if the name couldn't be read.
     /// </summary>
-    Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel, CancellationToken token);
+    Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token);
 }
 
 /// <summary>What a device gave over a connection: its name, and its model number if asked for and offered, or empty.</summary>
@@ -40,8 +40,9 @@ public sealed record IdentifiedName(string Name, ushort? CompanyId, string Model
 /// <see cref="MaxAttempts"/> times, and a name once read is remembered for that address. Thread-safe: reads
 /// complete on any thread.
 /// </summary>
+/// <param name="log">Told about each read, without the address.</param>
 /// <param name="readLimit">When a read is given up (<see cref="DefaultReadLimit"/> unless a test says otherwise).</param>
-public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock, TimeSpan? readLimit = null) : IDisposable
+public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock, ILog log, TimeSpan? readLimit = null) : IDisposable
 {
     /// <summary>A followed address silent this long is looked for again (a read pauses advertisements up to ~15 s).</summary>
     public static readonly TimeSpan QuietAfter = TimeSpan.FromSeconds(20);
@@ -81,7 +82,9 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     private readonly Lock _lock = new();
     private readonly IDeviceNameReader _reader = reader ?? throw new ArgumentNullException(nameof(reader));
     private readonly Func<TimeSpan> _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly CancellationTokenSource _stop = new();
+    private readonly SemaphoreSlim _oneRead = new(1); // background reads and those the user asks for never overlap
     private readonly Dictionary<ulong, Heard> _heard = [];
     private readonly Dictionary<string, ulong> _placed = [with(StringComparer.Ordinal)];
     private List<FollowedIdentity> _followed = [];
@@ -167,16 +170,17 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
             _probing = true;
         }
 
-        _ = ReadAsync(address, background: true);
+        _ = ReadAsync(address, BleAddressType.Random, background: true, CancellationToken.None);
     }
 
     /// <summary>
     /// Read the name of this address now (when the user picks a device), whether or not anything is followed.
-    /// Null if it couldn't be read.
+    /// Null if it couldn't be read, or <paramref name="token"/> stopped it.
     /// </summary>
-    public async Task<IdentifiedName?> IdentifyAsync(ulong address)
+    public async Task<IdentifiedName?> IdentifyAsync(ulong address, BleAddressType type = BleAddressType.Random,
+        CancellationToken token = default)
     {
-        var read = await ReadAsync(address, background: false);
+        var read = await ReadAsync(address, type, background: false, token);
         if (read is null)
             return null;
         lock (_lock)
@@ -194,25 +198,38 @@ public sealed class NameFollower(IDeviceNameReader reader, Func<TimeSpan> clock,
     }
 
     /// <summary>Read an address's name; only a read the user asked for includes the model (it takes longer).</summary>
-    private async Task<DeviceNameRead?> ReadAsync(ulong address, bool background)
+    private async Task<DeviceNameRead?> ReadAsync(ulong address, BleAddressType type, bool background, CancellationToken token)
     {
         DeviceNameRead? read;
+        var started = _clock();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, token);
         try
         {
-            // Bounded here too: a reader that ignores cancellation would otherwise leave _probing set for good.
-            read = await _reader.ReadNameAsync(address, includeModel: !background, _stop.Token).WaitAsync(_readLimit);
+            await _oneRead.WaitAsync(stop.Token);
+            try
+            {
+                // Bounded here too: a reader that ignores cancellation would otherwise leave _probing set for good.
+                read = await _reader.ReadNameAsync(address, type, includeModel: !background, stop.Token)
+                    .WaitAsync(_readLimit, stop.Token);
+            }
+            finally
+            {
+                _oneRead.Release();
+            }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[NameFollower] Reading {DeviceIdentity.FormatAddress(address)} failed: {ex.Message}");
+            _log.Detail($"Reading a nearby device's name failed: {ex.GetType().Name}: {ex.Message}");
             read = null;
         }
+        _log.Detail($"Asked a nearby device for its name, {(background ? "to follow it" : "on request")}: {(read is null ? "no answer" : "it answered")} after {(_clock() - started).TotalSeconds:F0} s");
 
         lock (_lock)
         {
             if (background)
                 _probing = false;
-            Record(address, read?.Name);
+            if (read is not null || !stop.IsCancellationRequested) // one that was stopped says nothing about the device
+                Record(address, read?.Name);
         }
         return read;
     }

@@ -59,18 +59,21 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         StartServer(); // owned by this user, not SYSTEM
 
-        Assert.Equal(UnlockRequestResult.NotSent, Requester(LocalSystem).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.NotTrusted, Requester(LocalSystem).RequestUnlock("secret"));
 
         Assert.Empty(_received);
     }
 
-    [Fact]
-    public void ARefusal_IsReportedAsNotUnlocked()
+    [Theory]
+    [InlineData((byte)UnlockReply.NotLocked, UnlockRequestResult.NotLocked)]
+    [InlineData((byte)UnlockReply.Refused, UnlockRequestResult.Refused)]
+    [InlineData((byte)UnlockReply.BadRequest, UnlockRequestResult.Failed)]
+    public void ARefusal_IsReportedWithItsReason(byte reply, UnlockRequestResult expected)
     {
-        _reply = UnlockReply.NotLocked;
+        _reply = (UnlockReply)reply;
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.NotSent, Requester(DefaultOwner).RequestUnlock("secret"));
+        Assert.Equal(expected, Requester(DefaultOwner).RequestUnlock("secret"));
     }
 
     [Fact]
@@ -87,7 +90,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         var started = DateTime.UtcNow;
 
-        Assert.Equal(UnlockRequestResult.NotSent, Requester(DefaultOwner, timeout: Short).RequestUnlock("secret"));
+        Assert.Equal(UnlockRequestResult.NotListening, Requester(DefaultOwner, timeout: Short).RequestUnlock("secret"));
 
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
     }
@@ -109,7 +112,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         var result = Deadline.Run(TimeSpan.FromSeconds(10), "a request to a pipe that never replies",
             () => Requester(DefaultOwner, timeout: Short).RequestUnlock("secret"));
 
-        Assert.Equal(UnlockRequestResult.NotSent, result);
+        Assert.Equal(UnlockRequestResult.NoAnswer, result);
     }
 
     [Fact]
@@ -126,8 +129,8 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.NotSent, Requester(DefaultOwner).RequestUnlock(""));
-        Assert.Equal(UnlockRequestResult.NotSent, Requester(DefaultOwner).RequestUnlock(new string('x', UnlockProtocol.MaxPasswordLength + 1)));
+        Assert.Equal(UnlockRequestResult.UnusablePassword, Requester(DefaultOwner).RequestUnlock(""));
+        Assert.Equal(UnlockRequestResult.UnusablePassword, Requester(DefaultOwner).RequestUnlock(new string('x', UnlockProtocol.MaxPasswordLength + 1)));
         Assert.Empty(_received);
     }
 }

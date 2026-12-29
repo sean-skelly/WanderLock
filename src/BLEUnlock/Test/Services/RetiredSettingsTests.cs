@@ -1,0 +1,131 @@
+namespace BLEUnlock.Test.Services;
+
+/// <summary>
+/// Settings files saved before the menu was regrouped (<see cref="RetiredSettings"/>): the options that are gone are
+/// turned into the ones that replaced them, so the app goes on doing what the user chose.
+/// </summary>
+public sealed class RetiredSettingsTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
+    private string SettingsPath => Path.Combine(_dir, "settings.json");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir))
+            Directory.Delete(_dir, recursive: true);
+    }
+
+    private SettingsService Load(string json)
+    {
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(SettingsPath, json);
+        return new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
+    }
+
+    [Theory]
+    // what was saved -> lock, turn off the display, wake the display
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0 }""", true, false, false)]
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0, "TurnOffScreenOnLock": true }""", true, true, false)]
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1 }""", false, true, true)] // the display only, and it came back on at the return
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "UnlockEnabled": false }""", false, true, false)] // it stayed off
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "TurnOffScreenOnLock": true }""", false, true, true)]
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0, "LockEnabled": false, "TurnOffScreenOnLock": true }""", false, false, false)]
+    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "LockEnabled": false }""", false, false, false)] // disabled: nothing happened
+    [InlineData("""{ "WakeOnProximity": false, "UseScreensaverToLock": true }""", true, false, false)] // the screensaver is gone: the PC is locked
+    [InlineData("""{ "WakeOnProximity": false, "UseScreensaverToLock": true, "TurnOffScreenOnLock": true }""", true, false, false)] // it was greyed out
+    [InlineData("""{ "WakeOnProximity": false, "unlockstrategy": 1 }""", false, true, true)] // names are read in any case, like the others
+    public void WhatHappensWhenAway_StaysTheSame(string json, bool locks, bool turnsOffDisplay, bool wakes)
+    {
+        var settings = Load(json).Settings;
+
+        Assert.Equal(locks, settings.LockWhenAway);
+        Assert.Equal(turnsOffDisplay, settings.TurnOffDisplayWhenAway);
+        Assert.Equal(wakes, settings.WakeDisplayWhenBack);
+    }
+
+    [Theory]
+    [InlineData("""{ "WakeWithoutUnlocking": true, "WakeOnProximity": true }""", false, true)]
+    [InlineData("""{ "WakeOnProximity": false, "WakeWithoutUnlocking": true }""", false, false)]
+    [InlineData("""{ "WakeWithoutUnlocking": false, "WakeOnProximity": true }""", true, true)]
+    [InlineData("""{ "WakeOnProximity": false, "UnlockEnabled": false }""", false, false)]
+    public void WakeWithoutUnlocking_IsUnlockingTurnedOff(string json, bool unlocks, bool wakes)
+    {
+        var settings = Load(json).Settings;
+
+        Assert.Equal(unlocks, settings.UnlockWhenBack);
+        Assert.Equal(wakes, settings.WakeDisplayWhenBack);
+    }
+
+    [Theory]
+    [InlineData("""{ "UnlockRssiThreshold": -70, "LockRssiThreshold": -75 }""", -70, -75)]
+    [InlineData("""{ "UnlockRssiThreshold": -55 }""", -55, -80)]
+    [InlineData("""{ "LockRssiThreshold": -90 }""", -60, -90)]
+    [InlineData("""{ "UnlockRssiThreshold": -80, "LockRssiThreshold": -70 }""", -60, -80)] // contradictory: both defaults
+    [InlineData("""{ "BackRssiThreshold": -65, "AwayRssiThreshold": -85 }""", -65, -85)]
+    public void TheSignalLevels_AreKeptUnderTheirNewNames(string json, int back, int away)
+    {
+        var service = Load(json);
+
+        Assert.Equal(back, service.Settings.BackRssiThreshold);
+        Assert.Equal(away, service.Settings.AwayRssiThreshold);
+
+        service.Change(s => s.AwayAfter = 15_000);
+        Assert.DoesNotContain("LockRssiThreshold", File.ReadAllText(SettingsPath), StringComparison.OrdinalIgnoreCase);
+        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
+        Assert.Equal((back, away), (reloaded.BackRssiThreshold, reloaded.AwayRssiThreshold));
+    }
+
+    [Fact]
+    public void RenamedOptions_AreKept()
+    {
+        var device = Guid.NewGuid();
+        var service = Load($$"""
+            {
+              "DelayToLock": 15000, "LockEnabled": false, "UnlockEnabled": false, "WakeOnProximity": false, "UnlockDeviceLogic": 1,
+              "LockDeviceLogic": 1, "PreventLockWhileActive": false, "MonitoringUuids": ["{{device}}"]
+            }
+            """);
+
+        Check(service.Settings);
+        service.Change(s => s.LogDetail = LogDetail.Detailed); // saved under the new names, and read again
+        Assert.DoesNotContain("DelayToLock", File.ReadAllText(SettingsPath));
+        Check(new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings);
+
+        void Check(Settings settings)
+        {
+            Assert.Equal(15_000, settings.AwayAfter);
+            Assert.False(settings.LockWhenAway || settings.UnlockWhenBack);
+            Assert.False(settings.WakeDisplayWhenBack || settings.PreventLockWhileInUse); // on by default
+            Assert.Equal(BackDeviceRule.AllClose, settings.BackDeviceRule);
+            Assert.Equal(AwayDeviceRule.AnyAway, settings.AwayDeviceRule);
+            Assert.Equal([device], settings.MonitoredDevices);
+        }
+    }
+
+    [Fact]
+    public void UnlockAfterADelay_GoesBackToTheDefault()
+    {
+        // It could unlock a PC with nobody there. Its number is not used again, so it can't turn into another choice.
+        Assert.Equal(OtherLockUnlock.AwayAndBack, Load("""{ "OtherLockUnlock": 2 }""").Settings.OtherLockUnlock);
+    }
+
+    [Fact]
+    public void AFileSavedByThisVersion_IsReadAsItIs()
+    {
+        var service = Load("""{ "UnlockStrategy": 1, "WakeWithoutUnlocking": true }""");
+
+        service.Change(s =>
+        {
+            s.LockWhenAway = true;
+            s.UnlockWhenBack = true;
+            s.WakeDisplayWhenBack = false;
+        });
+
+        var json = File.ReadAllText(SettingsPath);
+        Assert.DoesNotContain("UnlockStrategy", json);
+        Assert.DoesNotContain("WakeWithoutUnlocking", json);
+        var reloaded = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance).Settings;
+        Assert.True(reloaded.LockWhenAway && reloaded.TurnOffDisplayWhenAway && reloaded.UnlockWhenBack);
+        Assert.False(reloaded.WakeDisplayWhenBack);
+    }
+}

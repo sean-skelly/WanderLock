@@ -27,7 +27,7 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
     public UnlockRequestResult RequestUnlock(string password)
     {
         if (string.IsNullOrEmpty(password) || password.Length > UnlockProtocol.MaxPasswordLength)
-            return UnlockRequestResult.NotSent;
+            return UnlockRequestResult.UnusablePassword;
 
         byte[]? message = null;
         try
@@ -41,27 +41,35 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
 
             var owner = pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
             if (!ExpectedOwner.Equals(owner))
-                return UnlockRequestResult.NotSent;
+                return UnlockRequestResult.NotTrusted;
 
             message = UnlockProtocol.EncodeUnlock(password);
             var reply = new byte[1];
             using var limit = new CancellationTokenSource(_timeout);
             // Waiting here is safe: pipe I/O completes on the thread pool, never needing the UI thread.
             if (ExchangeAsync(pipe, message, reply, limit.Token).GetAwaiter().GetResult() != 1)
-                return UnlockRequestResult.NotSent;
+                return UnlockRequestResult.NoAnswer;
 #pragma warning disable IDE0055 // aligned by hand
             return (UnlockReply)reply[0] switch
             {
                 UnlockReply.Accepted         => UnlockRequestResult.Sent,
                 UnlockReply.PasswordRejected => UnlockRequestResult.PasswordRejected,
-                _                            => UnlockRequestResult.NotSent,
+                UnlockReply.NotLocked        => UnlockRequestResult.NotLocked,
+                UnlockReply.Refused          => UnlockRequestResult.Refused,
+                _                            => UnlockRequestResult.Failed,
             };
 #pragma warning restore IDE0055
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException
             or InvalidOperationException or OperationCanceledException)
         {
-            return UnlockRequestResult.NotSent; // a plug-in that doesn't reply in time hasn't accepted
+            return ex switch
+            {
+                TimeoutException => UnlockRequestResult.NotListening, // only connecting throws it
+                OperationCanceledException => UnlockRequestResult.NoAnswer, // not in time, so it hasn't accepted
+                UnauthorizedAccessException => UnlockRequestResult.AccessDenied,
+                _ => UnlockRequestResult.Failed,
+            };
         }
         finally
         {

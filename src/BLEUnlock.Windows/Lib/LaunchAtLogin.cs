@@ -3,18 +3,20 @@ using Microsoft.Win32;
 namespace BLEUnlock.Windows;
 
 /// <summary>
-/// Launch at Login through the per-user <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c> key
+/// Start with Windows (macOS "Launch at Login") through the per-user <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c> key
 /// (PLAN §6 decision 3).
 /// </summary>
 /// <param name="command">The command line to run at sign-in.</param>
+/// <param name="log">Told about each change, and one that fails.</param>
 /// <param name="keyPath">The Run key under HKCU (tests use their own key).</param>
 /// <param name="valueName">The value name in the Run key.</param>
-public sealed class RegistryLaunchAtLogin(string command, string keyPath = RegistryLaunchAtLogin.RunKeyPath, string valueName = RegistryLaunchAtLogin.DefaultValueName) : ILaunchAtLogin
+public sealed class RegistryLaunchAtLogin(string command, ILog log, string keyPath = RegistryLaunchAtLogin.RunKeyPath, string valueName = RegistryLaunchAtLogin.DefaultValueName) : ILaunchAtLogin
 {
     public const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public const string DefaultValueName = "BLEUnlockWin";
 
     private readonly string _command = command;
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly string _keyPath = keyPath;
     private readonly string _valueName = valueName;
 
@@ -31,6 +33,20 @@ public sealed class RegistryLaunchAtLogin(string command, string keyPath = Regis
     }
 
     public void SetEnabled(bool enabled)
+    {
+        try
+        {
+            Write(enabled);
+        }
+        catch (Exception ex)
+        {
+            _log.Problem("Start with Windows can't be changed", ex);
+            throw;
+        }
+        _log.Info($"Start with Windows: turned {(enabled ? "on" : "off")}");
+    }
+
+    private void Write(bool enabled)
     {
         if (enabled)
         {

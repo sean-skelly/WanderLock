@@ -6,27 +6,23 @@ using System.Windows;
 namespace BLEUnlock.Wpf.View;
 
 /// <summary>
-/// The app-shell actions behind the tray menu: Lock Screen Now, the About and Set Password… windows, the update
+/// The app-shell actions behind the tray menu: the About and Set Password… windows, the update
 /// alerts, installing the sign-in plug-in, Quit. What the update dialog offers is <see cref="UpdatePrompt"/>, and
 /// the elevated copy's command line is <see cref="UnlockSupportCommand.ElevatedArguments"/>.
 /// </summary>
-public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords, IStrings strings, IUrlOpener urls) : ITrayHost
+/// <param name="log">Told how installing or removing the sign-in plug-in went.</param>
+public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrlOpener urls, ILogFolder logs,
+    IUnlockSupport unlockSupport, ILog log) : ITrayHost
 {
-    private readonly ManualLock _manualLock = manualLock ?? throw new ArgumentNullException(nameof(manualLock));
     private readonly IPasswordStore _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
     private readonly IUrlOpener _urls = urls ?? throw new ArgumentNullException(nameof(urls));
+    private readonly ILogFolder _logs = logs ?? throw new ArgumentNullException(nameof(logs));
+    private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
+    private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private AboutWindow? _about;
     private bool _settingPassword;
-
-    /// <summary>
-    /// An explicit request, so it always really locks, even while automation is a dry run. Uses the same
-    /// options as automatic locks (screensaver, screen off), as macOS does.
-    /// </summary>
-    public void LockScreenNow()
-    {
-        _manualLock.LockNow();
-    }
+    private const int ERROR_CANCELLED = 1223; // the UAC prompt was declined
 
     /// <summary>The About window; one at a time, brought to the front if already open (as the macOS AboutBox).</summary>
     [ExcludeFromCodeCoverage(Justification = "Opens a WPF window")]
@@ -34,7 +30,7 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     {
         if (_about is null)
         {
-            _about = new AboutWindow(new AboutViewModel(_strings, _urls, BuildInfo.Version));
+            _about = new AboutWindow(new AboutViewModel(_strings, _urls, _logs, BuildInfo.Version));
             _about.Closed += (_, _) => _about = null;
         }
         _about.Show();
@@ -44,18 +40,19 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
     public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
 
     [ExcludeFromCodeCoverage(Justification = "Starts the elevated installer, with a UAC prompt")]
-    public void InstallUnlockSupport() => RunElevated(UnlockSupportCommand.InstallSwitch);
+    public void InstallUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.InstallSwitch, "Installing unlock support");
 
     [ExcludeFromCodeCoverage(Justification = "Starts the elevated uninstaller, with a UAC prompt")]
-    public void RemoveUnlockSupport() => RunElevated(UnlockSupportCommand.UninstallSwitch);
+    public void RemoveUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.UninstallSwitch, "Removing unlock support");
 
     /// <summary>
     /// Start this app again as administrator (one UAC prompt) with an install switch; that copy does the work,
-    /// reports it and exits.
+    /// reports it and exits. Its exit code goes to the log (<see cref="UnlockSupportExit"/>).
     /// </summary>
     [ExcludeFromCodeCoverage(Justification = "Starts a process as administrator; its command line, ElevatedArguments, is tested")]
-    private static void RunElevated(string command)
+    private async Task RunElevatedAsync(string command, string what)
     {
+        _log.Info($"{what}: started");
         var processPath = Environment.ProcessPath ?? "";
         var start = new ProcessStartInfo(processPath)
         {
@@ -65,11 +62,22 @@ public sealed class AppTrayHost(ManualLock manualLock, IPasswordStore passwords,
         };
         try
         {
-            Process.Start(start);
+            using var process = Process.Start(start);
+            if (process is null)
+            {
+                _log.Info($"{what}: Windows gave no process to wait for, so the result is unknown");
+                return;
+            }
+            await process.WaitForExitAsync();
+            _log.Info($"{what}: {UnlockSupportCommand.Describe(process.ExitCode)}; it is {(_unlockSupport.IsInstalled ? "installed" : "not installed")} now");
         }
-        catch (Win32Exception)
+        catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
         {
-            // The UAC prompt was declined: nothing changes.
+            _log.Info($"{what}: cancelled at Windows' administrator prompt, so nothing changed");
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+        {
+            _log.Problem($"{what} failed", ex);
         }
     }
 

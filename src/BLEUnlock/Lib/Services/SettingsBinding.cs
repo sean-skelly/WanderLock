@@ -34,7 +34,7 @@ public sealed class SettingsBinding : IDisposable
 
     private void HandDevicesToBluetooth()
     {
-        _ble.SetMonitoredDevices(_settings.Settings.MonitoringUuids);
+        _ble.SetMonitoredDevices(_settings.Settings.MonitoredDevices);
         _ble.SetPairedDevices(_settings.GetPairedIdentities());
         _ble.SetFollowedDevices(_settings.GetFollowedIdentities());
     }

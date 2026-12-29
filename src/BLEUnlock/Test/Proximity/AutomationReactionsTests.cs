@@ -7,10 +7,11 @@ namespace BLEUnlock.Test.Proximity;
 /// </summary>
 public class AutomationReactionsTests
 {
-    private static readonly AutomaticLock Locked =
-        new(ProximityLockReason.Away, LockOutcome.SessionLocked, Device: null, Rssi: -85);
+    private static readonly AwayAction Locked =
+        new(AwayReason.Away, AwayOutcome.SessionLocked, Device: null, Rssi: -85);
     private static readonly PresenceUpdate Returned =
-        new(ShouldUnlock: true, ShouldLock: false, Device: null, Rssi: -50);
+        new(IsBack: true, IsAway: false, Device: null, Rssi: -50);
+    private static readonly DelayedAwayAction Delayed = new(LockDelay.PcInUse, AwayReason.Away, AwayOutcome.SessionLocked, Device: null, Rssi: -85);
     private static readonly UnlockRequest Request = new(Device: null, Rssi: -55, IsSimulated: false);
 
     private readonly List<string> _calls = [];
@@ -41,22 +42,28 @@ public class AutomationReactionsTests
         var reactions = new AutomationReactions([part.Object], _failures.Add);
 
         reactions.AutomaticallyLocked(Locked);
-        reactions.UserReturned(Returned);
-        reactions.ManuallyLocked(LockOutcome.SessionLocked);
-        reactions.SessionLocked(LockKind.Manual);
+        reactions.LockDelayed(Delayed);
+        reactions.UserReturned(Returned, wokeDisplay: true);
+        reactions.SessionLocked(byApp: true);
+        reactions.UnlockHeldBack(UnlockObstacle.TurnedOff);
+        reactions.LockedDisplayWoken();
         reactions.SessionUnlocked();
         reactions.UnlockRequested(Request);
+        reactions.UnlockNotSent(UnlockRequestResult.NoAnswer);
         reactions.Unlocked(Request);
         reactions.Intruded();
         reactions.PasswordMissing();
         reactions.PasswordRejected();
 
         part.Verify(p => p.AutomaticallyLocked(Locked), Times.Once);
-        part.Verify(p => p.UserReturned(Returned), Times.Once);
-        part.Verify(p => p.ManuallyLocked(LockOutcome.SessionLocked), Times.Once);
-        part.Verify(p => p.SessionLocked(LockKind.Manual), Times.Once);
+        part.Verify(p => p.LockDelayed(Delayed), Times.Once);
+        part.Verify(p => p.UserReturned(Returned, true), Times.Once);
+        part.Verify(p => p.SessionLocked(true), Times.Once);
+        part.Verify(p => p.UnlockHeldBack(UnlockObstacle.TurnedOff), Times.Once);
+        part.Verify(p => p.LockedDisplayWoken(), Times.Once);
         part.Verify(p => p.SessionUnlocked(), Times.Once);
         part.Verify(p => p.UnlockRequested(Request), Times.Once);
+        part.Verify(p => p.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
         part.Verify(p => p.Unlocked(Request), Times.Once);
         part.Verify(p => p.Intruded(), Times.Once);
         part.Verify(p => p.PasswordMissing(), Times.Once);
@@ -72,11 +79,13 @@ public class AutomationReactionsTests
         // compile and be lost without a sound. This finds it, also for news added later.
         var details = new Dictionary<Type, object>
         {
-            [typeof(AutomaticLock)] = Locked,
+            [typeof(AwayAction)] = Locked,
+            [typeof(DelayedAwayAction)] = Delayed,
             [typeof(PresenceUpdate)] = Returned,
+            [typeof(bool)] = true,
             [typeof(UnlockRequest)] = Request,
-            [typeof(LockOutcome)] = LockOutcome.SessionLocked,
-            [typeof(LockKind)] = LockKind.Manual,
+            [typeof(UnlockRequestResult)] = UnlockRequestResult.NoAnswer,
+            [typeof(UnlockObstacle)] = UnlockObstacle.TurnedOff,
         };
 
         foreach (var news in typeof(IAutomationReaction).GetMethods())
@@ -113,7 +122,7 @@ public class AutomationReactionsTests
         var first = Mock.Of<IAutomationReaction>();
         var second = Mock.Of<IAutomationReaction>();
 
-        var reactions = new AutomationReactions([first, second]);
+        var reactions = new AutomationReactions([first, second], _failures.Add);
 
         Assert.Equal([first, second], reactions.Parts);
     }
@@ -131,7 +140,8 @@ public class AutomationReactionsTests
     [Fact]
     public void Constructor_RejectsMissingParts()
     {
-        Assert.Throws<ArgumentNullException>(() => new AutomationReactions(null!));
-        Assert.Throws<ArgumentNullException>(() => new AutomationReactions([Mock.Of<IAutomationReaction>(), null!]));
+        Assert.Throws<ArgumentNullException>(() => new AutomationReactions(null!, _failures.Add));
+        Assert.Throws<ArgumentNullException>(() => new AutomationReactions([Mock.Of<IAutomationReaction>(), null!], _failures.Add));
+        Assert.Throws<ArgumentNullException>(() => new AutomationReactions([], null!));
     }
 }

@@ -40,10 +40,6 @@
     <value>Locked the PC</value>
     <comment>Tray menu: the latest automatic action (a lock is shown by the Last lock line instead).</comment>
   </data>
-  <data name="action_started_screensaver" xml:space="preserve">
-    <value>Started the screensaver</value>
-    <comment>Tray menu: the latest automatic action, when the screensaver is used to lock.</comment>
-  </data>
   <data name="action_turned_off_display" xml:space="preserve">
     <value>Turned the display off</value>
     <comment>Tray menu: the latest automatic action (a lock is shown by the Last lock line instead).</comment>
@@ -56,10 +52,6 @@
     <value>Would lock the PC</value>
     <comment>Tray menu, dry run: what would have happened.</comment>
   </data>
-  <data name="action_would_start_screensaver" xml:space="preserve">
-    <value>Would start the screensaver</value>
-    <comment>Tray menu, dry run: what would have happened.</comment>
-  </data>
   <data name="action_would_turn_off_display" xml:space="preserve">
     <value>Would turn the display off</value>
     <comment>Tray menu, dry run: what would have happened.</comment>
@@ -68,17 +60,9 @@
     <value>Would unlock the PC ({0})</value>
     <comment>Tray menu, below the last lock, dry run: the app would have unlocked. {0} is the device name.</comment>
   </data>
-  <data name="all_short" xml:space="preserve">
-    <value>All</value>
-    <comment>Lock/Unlock Settings: require all monitored devices.</comment>
-  </data>
   <data name="already_running" xml:space="preserve">
     <value>BLE Unlock Win is already running. Its icon is in the notification area of the taskbar.</value>
     <comment>Message when the app is started twice.</comment>
-  </data>
-  <data name="any_short" xml:space="preserve">
-    <value>Any</value>
-    <comment>Lock/Unlock Settings: any monitored device is enough.</comment>
   </data>
   <data name="automatically_check_for_updates" xml:space="preserve">
     <value>Automatically Check for Updates</value>
@@ -132,10 +116,6 @@
     <value>{0} (could not save settings: {1})</value>
     <comment>Notification after selecting a device with a changing address. {0}: the status; {1}: the error.</comment>
   </data>
-  <data name="device" xml:space="preserve">
-    <value>Device</value>
-    <comment>Tray submenu listing nearby devices.</comment>
-  </data>
   <data name="device_not_set" xml:space="preserve">
     <value>Device not selected</value>
     <comment>Tray status line when no device is monitored.</comment>
@@ -143,10 +123,6 @@
   <data name="device_unnamed" xml:space="preserve">
     <value>Device {0}</value>
     <comment>A device without a name. {0}: the start of its ID.</comment>
-  </data>
-  <data name="disabled" xml:space="preserve">
-    <value>Disable</value>
-    <comment>Lock/Unlock Settings: turn automatic locking or unlocking off.</comment>
   </data>
   <data name="display_last_turned_off" xml:space="preserve">
     <value>Display last turned off</value>
@@ -176,10 +152,6 @@
     <value>Dry run: this computer would have been locked.</value>
     <comment>Notification text in dry run.</comment>
   </data>
-  <data name="dry_run_screensaver" xml:space="preserve">
-    <value>Dry run: the screensaver would have been started.</value>
-    <comment>Notification text in dry run.</comment>
-  </data>
   <data name="dry_run_tag" xml:space="preserve">
     <value>dry run</value>
     <comment>Added in brackets after "Last lock".</comment>
@@ -200,37 +172,17 @@
     <value>Last lock</value>
     <comment>Tray menu: label before the time.</comment>
   </data>
-  <data name="launch_at_login" xml:space="preserve">
-    <value>Launch at Login</value>
-    <comment>Tray menu toggle.</comment>
-  </data>
   <data name="license" xml:space="preserve">
     <value>License</value>
     <comment>About window: heading above the licence text (the text itself stays in English).</comment>
   </data>
-  <data name="lock_delay" xml:space="preserve">
-    <value>Delay to Lock</value>
-    <comment>Tray submenu.</comment>
-  </data>
-  <data name="lock_now" xml:space="preserve">
-    <value>Lock Screen Now</value>
-    <comment>Tray menu item.</comment>
-  </data>
-  <data name="lock_settings" xml:space="preserve">
-    <value>Lock Settings</value>
-    <comment>Tray submenu.</comment>
-  </data>
-  <data name="minimum_rssi" xml:space="preserve">
-    <value>Minimum RSSI</value>
-    <comment>Tray submenu: weaker devices are not listed.</comment>
-  </data>
   <data name="minute" xml:space="preserve">
     <value>minute</value>
-    <comment>After "1" in Delay to Lock and No-Signal Timeout.</comment>
+    <comment>After "1" in Away After and No-Signal Timeout.</comment>
   </data>
   <data name="minutes" xml:space="preserve">
     <value>minutes</value>
-    <comment>After a number in Delay to Lock and No-Signal Timeout.</comment>
+    <comment>After a number in Away After and No-Signal Timeout.</comment>
   </data>
   <data name="monitor_status_device_detected" xml:space="preserve">
     <value>{0}: {1}dBm{2}</value>
@@ -276,17 +228,9 @@
     <value>Signal is lost</value>
     <comment>Notification title after an automatic lock.</comment>
   </data>
-  <data name="notification_screensaver" xml:space="preserve">
-    <value>The screensaver has been started by BLE Unlock Win.</value>
-    <comment>Notification text.</comment>
-  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update is available.</value>
     <comment>Notification text.</comment>
-  </data>
-  <data name="notify_on_lock" xml:space="preserve">
-    <value>Notify on Lock</value>
-    <comment>Tray menu toggle.</comment>
   </data>
   <data name="ok" xml:space="preserve">
     <value>OK</value>
@@ -336,6 +280,10 @@
     <value>Keyboard or mouse</value>
     <comment>Device submenu: a Bluetooth input device (keyboard, mouse, game controller).</comment>
   </data>
+  <data name="device_kind_windows_pc" xml:space="preserve">
+    <value>Windows PC</value>
+    <comment>Device submenu: an unnamed desktop, laptop or tablet with Windows.</comment>
+  </data>
   <data name="device_kind_maker" xml:space="preserve">
     <value>{0} device</value>
     <comment>Device submenu: a device known only by its maker. {0}: the maker, such as Samsung or Microsoft.</comment>
@@ -374,7 +322,7 @@
   </data>
   <data name="pause_media" xml:space="preserve">
     <value>Pause Media While Locked</value>
-    <comment>Tray menu toggle.</comment>
+    <comment>When Away checkbox.</comment>
   </data>
   <data name="presence_away" xml:space="preserve">
     <value>Away</value>
@@ -398,7 +346,7 @@
   </data>
   <data name="prevent_lock_while_pc_active" xml:space="preserve">
     <value>Prevent Locking While PC Is in Use</value>
-    <comment>Tray menu toggle.</comment>
+    <comment>When Away checkbox.</comment>
   </data>
   <data name="quit" xml:space="preserve">
     <value>Quit BLE Unlock Win</value>
@@ -440,33 +388,17 @@
     <value>Scanning…</value>
     <comment>Device submenu while nothing has been heard yet.</comment>
   </data>
-  <data name="screensaver_last_started" xml:space="preserve">
-    <value>Screensaver last started</value>
-    <comment>Tray menu: label before the time.</comment>
-  </data>
   <data name="seconds" xml:space="preserve">
     <value>seconds</value>
-    <comment>After a number in Delay to Lock and No-Signal Timeout.</comment>
+    <comment>After a number in Away After and No-Signal Timeout.</comment>
   </data>
   <data name="set_password" xml:space="preserve">
     <value>Set Password…</value>
     <comment>Tray menu item: opens the dialog that stores the Windows password used to unlock.</comment>
   </data>
-  <data name="sleep_display" xml:space="preserve">
-    <value>Turn Off Screen on Lock</value>
-    <comment>Tray menu toggle.</comment>
-  </data>
-  <data name="timeout" xml:space="preserve">
-    <value>No-Signal Timeout</value>
-    <comment>Tray submenu.</comment>
-  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>unknown device</value>
     <comment>When the device that caused a lock isn't known.</comment>
-  </data>
-  <data name="unlock_settings" xml:space="preserve">
-    <value>Unlock Settings</value>
-    <comment>Tray submenu.</comment>
   </data>
   <data name="unlock_support_install_failed" xml:space="preserve">
     <value>Unlock support could not be installed: {0}</value>
@@ -494,7 +426,7 @@
   </data>
   <data name="unlock_with_name_devices" xml:space="preserve">
     <value>Unlock with Devices Recognised by Name</value>
-    <comment>Unlock Settings submenu, a checkbox: whether a device recognised by the name it gives (followed as its address changes) may unlock the PC. Off by default.</comment>
+    <comment>When Back checkbox: whether a device recognised by the name it gives (followed as its address changes) may unlock the PC. Off by default.</comment>
   </data>
   <data name="unlock_with_name_devices_help" xml:space="preserve">
     <value>Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.</value>
@@ -532,53 +464,17 @@
     <value>Updates (Available)</value>
     <comment>Tray submenu when a newer release exists.</comment>
   </data>
-  <data name="use_screensaver_to_lock" xml:space="preserve">
-    <value>Use Screensaver to Lock</value>
-    <comment>Tray menu toggle.</comment>
-  </data>
   <data name="visit_homepage" xml:space="preserve">
     <value>Visit Homepage</value>
     <comment>About window button: opens this app's web page.</comment>
-  </data>
-  <data name="wake_on_proximity" xml:space="preserve">
-    <value>Wake on Proximity</value>
-    <comment>Tray menu toggle: wake the display when the device comes close.</comment>
-  </data>
-  <data name="wake_settings" xml:space="preserve">
-    <value>Wake Settings</value>
-    <comment>Tray menu submenu.</comment>
-  </data>
-  <data name="wake_without_unlocking" xml:space="preserve">
-    <value>Wake without Unlocking</value>
-    <comment>Tray menu toggle in Wake Settings: wake the display but leave the lock screen.</comment>
-  </data>
-  <data name="other_lock_unlock" xml:space="preserve">
-    <value>Win+L and Idle Locks</value>
-    <comment>Tray menu submenu: when a lock the app didn't make (Win+L, Windows' idle lock) is undone while the device is close.</comment>
-  </data>
-  <data name="other_lock_away_and_back" xml:space="preserve">
-    <value>Unlock Only After Walking Away and Back</value>
-    <comment>Choice in Win+L and Idle Locks (default, safest).</comment>
-  </data>
-  <data name="other_lock_screen_wake" xml:space="preserve">
-    <value>Unlock When the Screen Is Woken</value>
-    <comment>Choice in Win+L and Idle Locks: someone touches the keyboard or mouse while the device is close.</comment>
-  </data>
-  <data name="other_lock_after_delay" xml:space="preserve">
-    <value>Unlock After {0} Seconds</value>
-    <comment>Choice in Win+L and Idle Locks; {0} is the number of seconds.</comment>
   </data>
   <data name="when_away" xml:space="preserve">
     <value>When Away</value>
     <comment>Tray submenu: what to do when the device is away.</comment>
   </data>
-  <data name="when_away_display_off" xml:space="preserve">
-    <value>Turn Off the Display Only</value>
-    <comment>When Away choice.</comment>
-  </data>
   <data name="when_away_lock" xml:space="preserve">
     <value>Lock the PC</value>
-    <comment>When Away choice.</comment>
+    <comment>When Away checkbox.</comment>
   </data>
   <data name="woke_display" xml:space="preserve">
     <value>Woke the display (returned: {0})</value>
@@ -587,5 +483,133 @@
   <data name="would_wake_display" xml:space="preserve">
     <value>Would wake the display (returned: {0})</value>
     <comment>Tray menu, below the last lock, dry run. {0}: device name.</comment>
+  </data>
+  <data name="devices" xml:space="preserve">
+    <value>Devices</value>
+    <comment>Tray submenu: the devices nearby and the monitored ones.</comment>
+  </data>
+  <data name="minimum_rssi" xml:space="preserve">
+    <value>Minimum RSSI: {0}</value>
+    <comment>Submenu of Devices: weaker devices are not listed. {0}: a signal level such as "-70 dBm", or "No Minimum".</comment>
+  </data>
+  <data name="away_below" xml:space="preserve">
+    <value>Away Below: {0} dBm</value>
+    <comment>Tray submenu: below this signal level the device counts as away. {0}: the level chosen.</comment>
+  </data>
+  <data name="away_below_any" xml:space="preserve">
+    <value>Away Below: {0} dBm (any device)</value>
+    <comment>As "Away Below", with several devices: one of them away is enough.</comment>
+  </data>
+  <data name="away_below_all" xml:space="preserve">
+    <value>Away Below: {0} dBm (all devices)</value>
+    <comment>As "Away Below", with several devices: every one of them must be away.</comment>
+  </data>
+  <data name="back_above" xml:space="preserve">
+    <value>Back Above: {0} dBm</value>
+    <comment>Tray submenu: from this signal level the device counts as back. {0}: the level chosen.</comment>
+  </data>
+  <data name="back_above_any" xml:space="preserve">
+    <value>Back Above: {0} dBm (any device)</value>
+    <comment>As "Back Above", with several devices: one of them back is enough.</comment>
+  </data>
+  <data name="back_above_all" xml:space="preserve">
+    <value>Back Above: {0} dBm (all devices)</value>
+    <comment>As "Back Above", with several devices: every one of them must be back.</comment>
+  </data>
+  <data name="any_device" xml:space="preserve">
+    <value>Any Device</value>
+    <comment>Choice in Away Below and Back Above: one of the monitored devices is enough.</comment>
+  </data>
+  <data name="all_devices" xml:space="preserve">
+    <value>All Devices</value>
+    <comment>Choice in Away Below and Back Above: every monitored device.</comment>
+  </data>
+  <data name="away_after" xml:space="preserve">
+    <value>Away After: {0}</value>
+    <comment>Tray submenu: how long the signal must stay weak before the device counts as away. {0}: a time such as "15 seconds".</comment>
+  </data>
+  <data name="no_signal_timeout" xml:space="preserve">
+    <value>No-Signal Timeout: {0}</value>
+    <comment>Tray submenu: how long without any signal before the device counts as lost. {0}: a time such as "1 minute", or "Do Not Lock".</comment>
+  </data>
+  <data name="turn_off_display" xml:space="preserve">
+    <value>Turn Off the Display</value>
+    <comment>When Away checkbox.</comment>
+  </data>
+  <data name="show_notification" xml:space="preserve">
+    <value>Show a Notification</value>
+    <comment>When Away checkbox.</comment>
+  </data>
+  <data name="when_back" xml:space="preserve">
+    <value>When Back</value>
+    <comment>Tray submenu: what to do when the device is back. The counterpart of "When Away".</comment>
+  </data>
+  <data name="wake_display" xml:space="preserve">
+    <value>Wake the Display</value>
+    <comment>When Back checkbox: turn the display on again if it is off.</comment>
+  </data>
+  <data name="unlock_pc" xml:space="preserve">
+    <value>Unlock the PC</value>
+    <comment>When Back checkbox.</comment>
+  </data>
+  <data name="unlock_pc_once_display_on" xml:space="preserve">
+    <value>Unlock the PC (once the display is on)</value>
+    <comment>As "Unlock the PC", while it is ticked and "Wake the Display" isn't: the app then waits until someone turns the display on.</comment>
+  </data>
+  <data name="unlock_pc_needs_setup" xml:space="preserve">
+    <value>Unlock the PC (needs setup)</value>
+    <comment>As "Unlock the PC", until unlock support is installed and a password is set (both in the Setup submenu).</comment>
+  </data>
+  <data name="other_lock_unlock" xml:space="preserve">
+    <value>If Locked Another Way</value>
+    <comment>Submenu of When Back: what to do when something other than this app locked the PC (Win+L, Windows' idle lock).</comment>
+  </data>
+  <data name="other_lock_away_and_back" xml:space="preserve">
+    <value>Unlock After I Leave and Come Back</value>
+    <comment>Choice in If Locked Another Way (default, safest).</comment>
+  </data>
+  <data name="other_lock_screen_wake" xml:space="preserve">
+    <value>Unlock When the Screen Wakes</value>
+    <comment>Choice in If Locked Another Way: someone touches the keyboard or mouse while the device is close.</comment>
+  </data>
+  <data name="other_lock_never" xml:space="preserve">
+    <value>Don't Unlock</value>
+    <comment>Choice in If Locked Another Way: leave such a lock alone.</comment>
+  </data>
+  <data name="setup" xml:space="preserve">
+    <value>Setup</value>
+    <comment>Tray submenu: things set up once (starting with Windows, unlock support, the password).</comment>
+  </data>
+  <data name="start_with_windows" xml:space="preserve">
+    <value>Start with Windows</value>
+    <comment>Setup checkbox.</comment>
+  </data>
+  <data name="identify_nearby" xml:space="preserve">
+    <value>Identify Nearby Devices</value>
+    <comment>Devices submenu: asks the listed devices that only say "iPhone, iPad or Mac" for their name and model, once.</comment>
+  </data>
+  <data name="stop_identifying" xml:space="preserve">
+    <value>Stop Identifying ({0} of {1})</value>
+    <comment>Replaces "Identify Nearby Devices" while it runs; clicking it stops. {0}: the device being asked, {1}: how many there are.</comment>
+  </data>
+  <data name="log_detail" xml:space="preserve">
+    <value>Log Detail: {0}</value>
+    <comment>Setup submenu: how much the app writes to its log files. {0}: the choice, "Off", "Normal" or "Detailed".</comment>
+  </data>
+  <data name="log_off" xml:space="preserve">
+    <value>Off</value>
+    <comment>A choice under "Log Detail": nothing is logged.</comment>
+  </data>
+  <data name="log_normal" xml:space="preserve">
+    <value>Normal</value>
+    <comment>A choice under "Log Detail": the usual amount.</comment>
+  </data>
+  <data name="log_detailed" xml:space="preserve">
+    <value>Detailed</value>
+    <comment>A choice under "Log Detail": more, for tracking a problem down.</comment>
+  </data>
+  <data name="open_logs" xml:space="preserve">
+    <value>Open Logs</value>
+    <comment>Button in the About window: opens the folder with the log files.</comment>
   </data>
 </root>

@@ -29,6 +29,7 @@ public sealed class BleService : IBleService, IDisposable
     private readonly PairedDeviceResolver _paired = new();
     private readonly NameFollower _named;
     private readonly bool _canReadNames;
+    private readonly IPairedDeviceNames? _pairedNames;
     private readonly Func<TimeSpan> _clock;
     private readonly IDisposable _sourceListening;
     private readonly SingleListener<(Action<RssiSample> Sample, Action MonitoredChanged)> _listener = new();
@@ -41,12 +42,25 @@ public sealed class BleService : IBleService, IDisposable
     /// <summary>Without a real name reader no name is ever read.</summary>
     private sealed class NoNameReader : IDeviceNameReader
     {
-        public Task<DeviceNameRead?> ReadNameAsync(ulong address, bool includeModel, CancellationToken token) =>
+        public Task<DeviceNameRead?> ReadNameAsync(ulong address, BleAddressType type, bool includeModel, CancellationToken token) =>
             Task.FromResult<DeviceNameRead?>(null);
     }
 
     private sealed record SeenDevice(string Mac, string Name, int Rssi, TimeSpan LastSeen,
-        bool HasStableAddress = true, bool IsNameWeak = false, DeviceDescription? Description = null);
+        bool HasStableAddress = true, bool IsNameWeak = false, DeviceDescription? Description = null,
+        AdvertisedSignals Signals = AdvertisedSignals.None, bool IsExtraSignal = false)
+    {
+        public BleAddressType AddressType { get; init; }
+
+        public bool IsConnectable { get; init; }
+
+        /// <summary>What it gave when asked, or null. Kept with the address, so a new address starts without it.</summary>
+        public IdentifiedName? Details { get; init; }
+
+        /// <summary>The name to show: heard or known, else the one it gave when asked, or its model; or empty.</summary>
+        public string BestName => !string.IsNullOrWhiteSpace(Name) || Details is null ? Name
+            : !string.IsNullOrWhiteSpace(Details.Name) ? Details.Name : AppleModelNames.Describe(Details.Model);
+    }
 
     /// <summary>The 16-bit service FD6F (Exposure Notification) as a full UUID.</summary>
     private static readonly Guid ExposureNotificationService = Guid.Parse("0000fd6f-0000-1000-8000-00805f9b34fb");
@@ -55,16 +69,19 @@ public sealed class BleService : IBleService, IDisposable
     /// Create a BLE service.
     /// </summary>
     /// <param name="source">Where advertisements come from: real Bluetooth, or <see cref="SimulatedAdvertisementSource"/>.</param>
+    /// <param name="log">Told about each name read.</param>
     /// <param name="clock">Monotonic time; defaults to <see cref="MonotonicClock"/>.</param>
     /// <param name="nameReader">Reads the name a device gives over a connection, for following devices by name;
     /// null: names can't be read (the simulated devices).</param>
-    public BleService(IAdvertisementSource source, Func<TimeSpan>? clock = null,
-        IDeviceNameReader? nameReader = null)
+    /// <param name="pairedNames">The names the system keeps for paired devices; null: none (the simulated devices).</param>
+    public BleService(IAdvertisementSource source, ILog log, Func<TimeSpan>? clock = null,
+        IDeviceNameReader? nameReader = null, IPairedDeviceNames? pairedNames = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _clock = clock ?? MonotonicClock.Now;
         _canReadNames = nameReader is not null;
-        _named = new NameFollower(nameReader ?? new NoNameReader(), _clock);
+        _pairedNames = pairedNames;
+        _named = new NameFollower(nameReader ?? new NoNameReader(), _clock, log ?? throw new ArgumentNullException(nameof(log)));
 
         _sourceListening = _source.Listen(OnAdvertisementReceived, OnSourceFailed);
     }
@@ -201,12 +218,16 @@ public sealed class BleService : IBleService, IDisposable
             .OrderByDescending(d => d.Seen.Rssi)
             .Select(d => new Device(d.Id, d.Seen.Mac)
             {
-                Name = d.Seen.Name,
+                Name = d.Seen.BestName,
                 Rssi = d.Seen.Rssi,
                 IsMonitored = IsMonitoring(d.Id),
                 HasStableAddress = d.Seen.HasStableAddress,
                 Description = d.Seen.Description,
-                Model = FollowedById(d.Id)?.Model ?? "",
+                IsExtraSignal = d.Seen.IsExtraSignal,
+                Model = FollowedById(d.Id)?.Model ?? d.Seen.Details?.Model ?? "",
+                IsIdentified = d.Seen.Details is not null,
+                CanIdentify = _canReadNames && d.Seen is { Details: null, Name: "", IsConnectable: true }
+                    && d.Seen.Description?.Kind == DeviceKind.AppleNearby && !IsPaired(d.Id),
             })];
     }
 
@@ -236,16 +257,25 @@ public sealed class BleService : IBleService, IDisposable
     /// Read the name a listed device gives over a brief connection, and its maker; null if the device hasn't been
     /// heard or the name couldn't be read.
     /// </summary>
-    public async Task<IdentifiedName?> ReadDeviceNameAsync(Guid id)
+    public async Task<IdentifiedName?> ReadDeviceNameAsync(Guid id, CancellationToken token = default)
     {
-        string? mac;
+        SeenDevice? asked;
         lock (_lock)
         {
-            mac = _seenDevices.TryGetValue(id, out var seen) ? seen.Mac : null;
+            asked = _seenDevices.GetValueOrDefault(id);
         }
-        if (mac is null || !_canReadNames)
+        if (asked is null || !_canReadNames)
             return null;
-        return await _named.IdentifyAsync(DeviceIdentity.ParseAddress(mac));
+
+        var type = asked.AddressType == BleAddressType.Public ? BleAddressType.Public : BleAddressType.Random;
+        var found = await _named.IdentifyAsync(DeviceIdentity.ParseAddress(asked.Mac), type, token);
+        if (found is not null)
+            lock (_lock)
+            {
+                if (_seenDevices.TryGetValue(id, out var seen))
+                    _seenDevices[id] = seen with { Details = found };
+            }
+        return found;
     }
 
     /// <summary>
@@ -261,17 +291,25 @@ public sealed class BleService : IBleService, IDisposable
     }
 
     /// <summary>
-    /// The advertised name of a device heard at any time this session, else its address; null if never heard.
+    /// The name of a device heard at any time this session, else its address; for one not heard yet, the name it is
+    /// paired or followed under, or null.
     /// </summary>
     public string? GetDeviceName(Guid id)
     {
         lock (_lock)
         {
             if (_seenDevices.TryGetValue(id, out var seen))
-                return string.IsNullOrWhiteSpace(seen.Name) ? seen.Mac : seen.Name;
-            return _paired.FindById(id)?.Name ?? FollowedById(id)?.Name;
+                return string.IsNullOrWhiteSpace(seen.BestName) ? seen.Mac : seen.BestName;
+            return _paired.FindById(id)?.Name ?? FollowedById(id)?.Name ?? PairedNameOf(id);
         }
     }
+
+    /// <summary>The name the system keeps for the paired device with this fixed address, or null.</summary>
+    private string? PairedNameOf(ulong address) => _pairedNames?.Names.GetValueOrDefault(address);
+
+    /// <summary>The same by device ID, for a device not heard yet.</summary>
+    private string? PairedNameOf(Guid id) => _pairedNames?.Names
+        .FirstOrDefault(d => CreateDeviceGuid(DeviceIdentity.FormatAddress(d.Key)) == id).Value;
 
     private FollowedIdentity? FollowedById(Guid id)
     {
@@ -308,10 +346,20 @@ public sealed class BleService : IBleService, IDisposable
             if (followed is not null)
                 _seenDevices.Remove(CreateDeviceGuid(address));
             _seenDevices.TryGetValue(id, out var previous);
-            var (name, isWeak) = ChooseName(advertisement, previous, paired?.Name ?? followed?.Name);
+            var (name, isWeak) = ChooseName(advertisement, previous,
+                paired?.Name ?? followed?.Name ?? (stable ? PairedNameOf(advertisement.Address) : null));
             // Kept from earlier advertisements: scan responses often carry less.
             var description = advertisement.Describe() ?? previous?.Description;
-            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now, stable, isWeak, description);
+            var signals = advertisement.Signals() | (previous?.Signals ?? AdvertisedSignals.None);
+            // A device with a fixed address, a known one or one with a name can be monitored, whatever it sends.
+            var isExtra = signals == AdvertisedSignals.Extra && advertisement.AddressType == BleAddressType.Random
+                && paired is null && followed is null && name == "";
+            _seenDevices[id] = new SeenDevice(mac, name, advertisement.Rssi, now, stable, isWeak, description, signals, isExtra)
+            {
+                AddressType = advertisement.AddressType,
+                IsConnectable = advertisement.IsConnectable || previous?.IsConnectable == true, // scan responses may not say
+                Details = now - previous?.LastSeen <= NameFollower.ForgetAfter ? previous?.Details : null,
+            };
         }
 
         _listener.Current.Sample?.Invoke(new RssiSample(id, advertisement.Rssi));
@@ -319,8 +367,9 @@ public sealed class BleService : IBleService, IDisposable
 
     /// <summary>
     /// The name to list a device under, following macOS: a real advertised name; else the name already known
-    /// (names often come in a separate scan response); else the paired name or the name it is followed by; else a
-    /// temporary-looking advertised name or the iBeacon label, which are "weak": any real name replaces them later.
+    /// (names often come in a separate scan response); else the paired name (the system's too) or the name it is
+    /// followed by; else a temporary-looking advertised name or the iBeacon label, which are "weak": any real name
+    /// replaces them later.
     /// </summary>
     private static (string Name, bool IsWeak) ChooseName(BleAdvertisement advertisement, SeenDevice? previous,
         string? knownName)

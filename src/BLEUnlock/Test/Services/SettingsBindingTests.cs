@@ -11,10 +11,10 @@ public sealed class SettingsBindingTests : IDisposable
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
     private string SettingsPath => Path.Combine(_dir, "settings.json");
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource());
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly SettingsService _settings;
 
-    public SettingsBindingTests() => _settings = new SettingsService(SettingsPath, new XorProtector());
+    public SettingsBindingTests() => _settings = new SettingsService(SettingsPath, new XorProtector(), NoLog.Instance);
 
     public void Dispose()
     {
@@ -26,7 +26,7 @@ public sealed class SettingsBindingTests : IDisposable
     public void Constructor_RegistersSavedMonitoredAndPairedDevices()
     {
         var device = Guid.NewGuid();
-        _settings.Change(s => s.MonitoringUuids.Add(device));
+        _settings.Change(s => s.MonitoredDevices.Add(device));
         _settings.AddPairedDevice(Identity, "Phone", Irk);
 
         using var binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
@@ -42,25 +42,25 @@ public sealed class SettingsBindingTests : IDisposable
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
 
-        _settings.Change(s => s.MonitoringUuids.Add(first));
+        _settings.Change(s => s.MonitoredDevices.Add(first));
         Assert.Equal([first], _ble.GetMonitoredUuids());
 
-        _settings.Change(s => s.MonitoringUuids = [second]);
+        _settings.Change(s => s.MonitoredDevices = [second]);
         Assert.Equal([second], _ble.GetMonitoredUuids());
 
-        _settings.Change(s => s.MonitoringUuids.Clear());
+        _settings.Change(s => s.MonitoredDevices.Clear());
         Assert.Empty(_ble.GetMonitoredUuids());
     }
 
     [Fact]
     public void AnotherSettingsChange_DoesNotReportTheMonitoredDevicesAgain()
     {
-        _settings.Change(s => s.MonitoringUuids.Add(Guid.NewGuid()));
+        _settings.Change(s => s.MonitoredDevices.Add(Guid.NewGuid()));
         using var binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
         var reported = 0;
         using var listening = _ble.Listen(_ => { }, () => reported++);
 
-        _settings.Change(s => s.LockRssiThreshold = -85);
+        _settings.Change(s => s.AwayRssiThreshold = -85);
 
         Assert.Equal(0, reported);
     }
@@ -101,14 +101,14 @@ public sealed class SettingsBindingTests : IDisposable
         // The simulated tag reads −81 dBm: away under the default −80 lock threshold, not under −85.
         var now = TimeSpan.FromSeconds(1000);
         var monitor = new ProximityMonitor(() => now, _settings.Settings);
-        var workstation = new DryRunWorkstation(() => true);
+        var workstation = new RecordingWorkstation();
         using var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), workstation, _settings.Settings, AutomationReactions.None);
-        using var host = new ProximityAutomationHost(_ble, monitor, engine, Mock.Of<ISystemPowerEvents>());
+        using var host = new ProximityAutomationHost(_ble, monitor, engine, TestSignalLog.For(monitor), Mock.Of<ISystemPowerEvents>(), NoLog.Instance);
         using var binding = new SettingsBinding(_settings, _ble, engine);
-        _settings.Change(s => s.MonitoringUuids.Add(BleService.CreateDeviceGuid("12:34:56:78:9A:BC")));
+        _settings.Change(s => s.MonitoredDevices.Add(BleService.CreateDeviceGuid("12:34:56:78:9A:BC")));
         host.Start();
 
-        _settings.Change(s => s.LockRssiThreshold = -85);
+        _settings.Change(s => s.AwayRssiThreshold = -85);
         for (var i = 0; i < 30; i++)
         {
             now += TimeSpan.FromSeconds(1);

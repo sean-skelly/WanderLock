@@ -19,6 +19,7 @@ public sealed partial class SettingsService : ISettingsService
     private readonly Lock _fileLock = new();
     private readonly string _filePath;
     private readonly ISecretProtector _protector;
+    private readonly ILog _log;
 
     /// <summary>
     /// Default settings file: %APPDATA%\BLEUnlockWin\settings.json
@@ -31,10 +32,12 @@ public sealed partial class SettingsService : ISettingsService
     /// </summary>
     /// <param name="filePath">The settings file, usually <see cref="DefaultFilePath"/>.</param>
     /// <param name="protector">Encrypts paired-device keys (DPAPI for the current user in the app).</param>
-    public SettingsService(string filePath, ISecretProtector protector)
+    /// <param name="log">Told about each change, and about a file or a key that can't be read or saved.</param>
+    public SettingsService(string filePath, ISecretProtector protector, ILog log)
     {
         _filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
         _protector = protector ?? throw new ArgumentNullException(nameof(protector));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         Settings = File.Exists(_filePath) ? LoadSettingsFromFile() : GetDefaultSettings();
     }
 
@@ -94,7 +97,7 @@ public sealed partial class SettingsService : ISettingsService
 
     /// <summary>
     /// The paired devices with their keys decrypted. A key that can't be decrypted (for example, a settings
-    /// file copied from another account) is skipped but kept in the file.
+    /// file copied from another account), or isn't a key, is skipped but kept in the file.
     /// </summary>
     public IReadOnlyList<PairedIdentity> GetPairedIdentities()
     {
@@ -103,12 +106,14 @@ public sealed partial class SettingsService : ISettingsService
         {
             try
             {
-                var irk = _protector.Unprotect(Convert.FromBase64String(device.ProtectedIrk));
+                var irk = _protector.Unprotect(Convert.FromBase64String(device.ProtectedIrk ?? ""));
+                if (irk.Length != ResolvablePrivateAddress.IrkLength)
+                    throw new FormatException($"It has {irk.Length} bytes instead of {ResolvablePrivateAddress.IrkLength}.");
                 identities.Add(new PairedIdentity(device.IdentityAddress, device.Name, irk));
             }
             catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or FormatException)
             {
-                System.Diagnostics.Debug.WriteLine($"[Settings] Skipping paired device {device.IdentityAddress}: {ex.Message}");
+                _log.Problem("A paired device's key can't be used, so the device is skipped", ex);
             }
         }
         return identities;
@@ -127,16 +132,36 @@ public sealed partial class SettingsService : ISettingsService
                 json = File.ReadAllText(_filePath);
             }
             var settings = JsonSerializer.Deserialize<Settings>(json, ReadOptions) ?? GetDefaultSettings();
-            settings.MonitoringUuids ??= [];
+            settings.MonitoredDevices ??= [];
             settings.PairedDevices ??= [];
             settings.FollowedDevices ??= [];
+            RemoveDamagedEntries(settings);
+            JsonSerializer.Deserialize<RetiredSettings>(json, ReadOptions)?.ApplyTo(settings);
             settings.ResetInvalidValues();
             return settings;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
+            _log.Problem("The settings file can't be read, so the defaults apply", ex);
             return GetDefaultSettings();
         }
+    }
+
+    /// <summary>
+    /// Leave out what a damaged or hand-edited file holds but nothing can work with, and keep the rest: falling back to
+    /// the defaults would lose every other setting and device
+    /// </summary>
+    private void RemoveDamagedEntries(Settings settings)
+    {
+        var damaged = settings.PairedDevices.RemoveAll(p => p is null || !IsAddress(p.IdentityAddress))
+            + settings.FollowedDevices.RemoveAll(f => f is null || string.IsNullOrWhiteSpace(f.Name));
+        if (settings.PendingUpdate is { Version: null } or { ReleaseUrl: null })
+        {
+            settings.PendingUpdate = null; // the next check finds it again
+            damaged++;
+        }
+        if (damaged > 0)
+            _log.Info($"Damaged entries in the settings file, left out: {damaged}");
     }
 
     /// <summary>
@@ -170,8 +195,19 @@ public sealed partial class SettingsService : ISettingsService
         change(updated);
         updated.Validate();
 
+        var before = Settings;
         Settings = updated;
+        foreach (var changed in SettingsText.Changes(before, updated))
+            _log.Info($"Setting changed: {changed}");
         _listener.Current?.Invoke();
-        Save();
+        try
+        {
+            Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.Problem("Saving the settings failed, so they apply only until the app stops", ex);
+            throw;
+        }
     }
 }

@@ -12,11 +12,12 @@ public sealed class UpdateCheckerTests : IDisposable
     private readonly SettingsService _settings;
     private readonly Mock<IReleaseSource> _source = new();
     private readonly Mock<IToastNotifier> _toasts = new();
+    private readonly Mock<ILog> _log = new();
     private DateTimeOffset _now = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
 
     public UpdateCheckerTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
+        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
         Release("v1.3.0");
     }
 
@@ -27,7 +28,7 @@ public sealed class UpdateCheckerTests : IDisposable
     }
 
     private UpdateChecker Create(string currentVersion = "1.2.0", bool enabled = true) =>
-        new(_source.Object, _settings, currentVersion, () => _now, _toasts.Object, TestStrings.English, enabled);
+        new(_source.Object, _settings, currentVersion, () => _now, _toasts.Object, TestStrings.English, _log.Object, enabled);
 
     private void Release(string tag, params (string Name, string Url)[] assets)
     {
@@ -35,6 +36,52 @@ public sealed class UpdateCheckerTests : IDisposable
             $$"""{"name":"{{a.Name}}","browser_download_url":"{{a.Url}}"}"""));
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync($$"""{"tag_name":"{{tag}}","html_url":"{{ReleaseUrl}}","assets":[{{assetJson}}]}""");
+    }
+
+    // --- The log ---
+
+    [Fact]
+    public async Task AFailedCheck_IsLogged()
+    {
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("offline"));
+
+        await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        _log.Verify(l => l.Write(LogDetail.Normal, "The update check failed: HttpRequestException: offline"), Times.Once);
+    }
+
+    [Theory]
+    [InlineData("v1.3.0", "Update check: v1.3.0 is available")]
+    [InlineData("v1.2.0", "Update check: this version is up to date")]
+    public async Task ACheckThatWorks_IsLogged(string tag, string expected)
+    {
+        Release(tag);
+
+        await Create("1.2.0").CheckNowAsync(TestContext.Current.CancellationToken);
+
+        _log.Verify(l => l.Write(LogDetail.Normal, expected), Times.Once);
+    }
+
+    [Fact]
+    public async Task AnUnreadableAnswer_IsLogged()
+    {
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync("not json");
+
+        await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        _log.Verify(l => l.Write(LogDetail.Normal, "The update check failed: the answer isn't a release"), Times.Once);
+    }
+
+    [Fact]
+    public async Task ACheckStoppedWithTheApp_IsNotAProblem()
+    {
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new TaskCanceledException());
+
+        await Create().CheckNowAsync(stop.Token);
+
+        _log.VerifyNoOtherCalls();
     }
 
     // --- Parsing ---
@@ -329,8 +376,8 @@ public sealed class UpdateCheckerTests : IDisposable
         Release("v1.3.0", ("BLEUnlockWin.msi", "https://github.com/owner/repo/setup.msi"));
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector());
-        var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", () => _now, _toasts.Object, TestStrings.English).PendingUpdate;
+        var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), new XorProtector(), NoLog.Instance);
+        var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", () => _now, _toasts.Object, TestStrings.English, NoLog.Instance).PendingUpdate;
 
         Assert.Equal(new PendingUpdate("v1.3.0", "https://github.com/owner/repo/setup.msi", ReleaseUrl), pending);
     }

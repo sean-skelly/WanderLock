@@ -19,6 +19,8 @@ This document maps the macOS BLEUnlock app's data and APIs to their Windows .NET
 | `peripheral`, `scanTimer` | — | No connection is kept: RSSI comes from advertisements (PLAN §4 Risk 3) |
 | — | `IsMonitored` | Filled in from the monitored set by `GetNearbyDevices()` |
 | — | `HasStableAddress` | False for rotating addresses that aren't recognised: listed in grey with "· changing address" |
+| — | `IsExtraSignal` | True while only Find My or AirPlay was heard, from a random address without a name: not listed unless monitored |
+| — | `CanIdentify`, `IsIdentified` | Whether asking the device would tell more than its signals do, and whether it was asked (`NearbyIdentifier`): its `Name` and `Model` are then what it gave |
 
 `Device` is equal by `Uuid`.
 
@@ -27,8 +29,8 @@ This document maps the macOS BLEUnlock app's data and APIs to their Windows .NET
 How a device keeps one ID while its address changes (PLAN §4 Risk 4):
 
 1. **Fixed addresses** (public or static random): the ID comes from the address.
-2. **Paired devices with a known key:** `PairedDeviceResolver` recognises their resolvable private addresses with the Identity Resolving Key (`ResolvablePrivateAddress`, AES-128), so every address maps to the identity address's ID. Windows gives no key for a phone paired through Add device, so this is used only when a key is available.
-3. **Followed by name** (PLAN §4 Risk 4 step 4): `NameFollower` reads the name a device gives over a brief LE connection (`IDeviceNameReader`, `WinRtDeviceNameReader`). While a followed device hasn't been heard for 20 s, it reads nearby rotating addresses with the same maker and a strong enough signal until one gives the followed name.
+2. **Paired devices with a known key:** `PairedDeviceResolver` recognises their resolvable private addresses with the Identity Resolving Key (`ResolvablePrivateAddress`, AES-128), so every address maps to the identity address's ID. Windows gives apps no key, so this is used only when one is available. With a Bluetooth LE pairing Windows does this itself: the phone is heard under its fixed address (case 1; seen 2026-12-28).
+3. **Followed by name** (PLAN §4 Risk 4 step 4), for a phone without an LE pairing: `NameFollower` reads the name a device gives over a brief LE connection (`IDeviceNameReader`, `WinRtDeviceNameReader`). While a followed device hasn't been heard for 20 s, it reads nearby rotating addresses with the same maker and a strong enough signal until one gives the followed name.
 
 ---
 
@@ -40,27 +42,28 @@ Saved as JSON in `%APPDATA%\BLEUnlockWin\settings.json`. Durations are in millis
 
 | macOS key | Windows `Settings` property | Type, default | Notes |
 |-----------|-----------------------------|---------------|-------|
-| `unlockRSSI` | `UnlockRssiThreshold`, `UnlockEnabled` | int −60, bool true | macOS stores "Disabled" as a threshold value; Windows has a separate flag |
-| `lockRSSI` | `LockRssiThreshold`, `LockEnabled` | int −80, bool true | Must not be stronger than the unlock threshold |
-| `lockDelay` | `DelayToLock` | int 5000 | |
+| `unlockRSSI` | `BackRssiThreshold`, `UnlockWhenBack` | int −60, bool true | macOS stores "Disabled" as a threshold value; Windows has a separate flag |
+| `lockRSSI` | `AwayRssiThreshold`, `LockWhenAway` | int −80, bool true | Must not be stronger than `BackRssiThreshold` |
+| `lockDelay` | `AwayAfter` | int 5000 | |
 | `timeout` | `SignalTimeout` | int 60000 | No-Signal Timeout |
 | `lockOnSignalLoss` | `LockOnSignalLoss` | bool true | Off is "Do Not Lock" |
-| `preventLockWhileActive` | `PreventLockWhileActive` | bool false | |
-| `unlockDeviceLogic` (`multiDeviceLogic` before it) | `UnlockDeviceLogic` | `AnyClose` | `AnyClose`, `AllClose` |
-| `lockDeviceLogic` | `LockDeviceLogic` | `AllAway` | `AllAway`, `AnyAway` |
-| `wakeOnProximity` | `WakeOnProximity` | bool false | |
-| `wakeWithoutUnlocking` | `WakeWithoutUnlocking` | bool false | Pairs with Windows Hello face sign-in |
+| `preventLockWhileActive` | `PreventLockWhileInUse` | bool true | Off by default on the Mac |
+| `unlockDeviceLogic` (`multiDeviceLogic` before it) | `BackDeviceRule` | `AnyClose` | `AnyClose`, `AllClose` |
+| `lockDeviceLogic` | `AwayDeviceRule` | `AllAway` | `AllAway`, `AnyAway` |
+| `wakeOnProximity` | `WakeDisplayWhenBack` | bool true | Menu: Wake the Display. Off by default on the Mac |
+| `wakeWithoutUnlocking` | — | | `UnlockWhenBack` off with `WakeDisplayWhenBack` on; pairs with Windows Hello face sign-in |
 | `thresholdRSSI` | `MinimumRssi` | int? −70 | null lists every device |
-| `sleepDisplay` | `TurnOffScreenOnLock` | bool false | |
-| `screensaver` | `UseScreensaverToLock` | bool false | |
+| `sleepDisplay` | `TurnOffDisplayWhenAway` | bool false | Works without `LockWhenAway` too: then only the display goes off |
+| `screensaver` | — | | Left out (PLAN §6 decision 17) |
 | `pauseItunes` | `PauseMediaWhileLocked` | bool false | Through Windows' media sessions (SMTC) |
-| `devices` (`device` before it) | `MonitoringUuids` | `HashSet<Guid>` | |
+| `devices` (`device` before it) | `MonitoredDevices` | `HashSet<Guid>` | |
 | `launchAtLogin` | — | | The registry Run key, through `ILaunchAtLogin` |
 | `passiveMode` | — | | Windows always scans (PLAN §4 Risk 3) |
 | `triggerWatchUnlock` | — | | No Apple Watch unlock on Windows |
-| — | `UnlockStrategy` | `LockWorkstation` | Or `BlankScreen` (PLAN §4 Risk 1) |
-| — | `OtherLockUnlock` | `AwayAndBack` | When a Win+L or idle lock is undone (PLAN §6 decisions 10, 15) |
+| — | `OtherLockUnlock` | `AwayAndBack` | When a lock the app didn't make is undone: `AwayAndBack`, `ScreenWake`, `Never` (PLAN §6 decision 15) |
+| — | `UnlockWithDevicesFollowedByName` | bool false | Off, a device followed by name only locks (PLAN §6 decision 16) |
 | — | `NotifyOnLock` | bool true | The macOS app always notifies |
+| — | `LogDetail` | `Normal` | `Off`, `Normal`, `Detailed` |
 | — | `AutoCheckUpdates`, `LastUpdateCheck`, `PendingUpdate` | true, null, null | Update checks (off while the repository is private) |
 | — | `PairedDevices` | `List<PairedDevice>` | Identity address, name and DPAPI-encrypted key |
 | — | `FollowedDevices` | `List<FollowedDevice>` | Name, company ID and model of devices followed by name |
@@ -75,25 +78,39 @@ A source that by design reports to one listener offers `IDisposable Listen(...)`
 
 ### IAutomationReaction and AutomationReactions
 
-The parts that react to automation and unlocking (`AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript`, `AutomaticUpdateChecks`) implement `IAutomationReaction`, overriding only what they care about; every method does nothing by default:
+The parts that react to automation and unlocking (`AutomationLog`, `AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript`, `AutomaticUpdateChecks`) implement `IAutomationReaction`, overriding only what they care about; every method does nothing by default:
 
 ```csharp
 public interface IAutomationReaction
 {
-    void AutomaticallyLocked(AutomaticLock locked) { }
-    void UserReturned(PresenceUpdate update) { }
-    void ManuallyLocked(LockOutcome outcome) { }           // Lock Screen Now
-    void SessionLocked(LockKind kind) { }                  // Windows locked the session, for whatever reason
+    void AutomaticallyLocked(AwayAction locked) { }
+    void LockDelayed(DelayedAwayAction delayed) { }        // due, but the PC is in use or Windows refused; once, with why it is due
+    void UserReturned(PresenceUpdate update, bool wokeDisplay) { }
+    void SessionLocked(bool byApp) { }                     // Windows locked the session, for whatever reason
+    void UnlockHeldBack(UnlockObstacle why) { }            // a device is close, but the PC stays locked; once per lock for each reason
+    void LockedDisplayWoken() { }                          // the app woke the locked PC's display
     void SessionUnlocked() { }                             // by anyone, after Unlocked or Intruded
     void UnlockRequested(UnlockRequest request) { }
-    void Unlocked(UnlockRequest request) { }      // script "unlocked"
+    void UnlockNotSent(UnlockRequestResult why) { }        // the plug-in didn't take it; once per lock for each reason
+    void Unlocked(UnlockRequest request) { }               // script "unlocked"
     void Intruded() { }                                    // script "intruded"
     void PasswordMissing() { }
     void PasswordRejected() { }
 }
 ```
 
-`AutomationReactions(IEnumerable<IAutomationReaction> parts, Action<Exception>? failed = null)` is itself an `IAutomationReaction`: it tells each part in the given order (`Parts`), and a part that throws is passed to `failed` (the debug log by default) while the others still hear the news. The engine and the unlocker report to it once they have acted; `AutomationReactions.None` is for an engine or unlocker that nothing reacts to.
+`AutomationReactions(IEnumerable<IAutomationReaction> parts, Action<Exception> failed)` is itself an `IAutomationReaction`: it tells each part in the given order (`Parts`), and a part that throws is passed to `failed` (the app's log) while the others still hear the news. The engine and the unlocker report to it once they have acted; `AutomationReactions.None` is for an engine or unlocker that nothing reacts to.
+
+### ILog
+
+```csharp
+public interface ILog
+{
+    void Write(LogDetail detail, string message);          // Normal or Detailed; never throws, any thread
+}
+```
+
+Use the extension methods `Info`, `Detail`, `Problem` and `UnexpectedError`. They take interpolated strings and write numbers the same way in every language. Log text is English and never names a device: `DeviceNumbers.Of(id)` gives "device 1".
 
 ### IBleService (Bluetooth)
 
@@ -129,14 +146,14 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
 
     void SetPairedDevices(IEnumerable<PairedIdentity> devices);
     void SetFollowedDevices(IEnumerable<FollowedIdentity> devices);
-    Task<IdentifiedName?> ReadDeviceNameAsync(Guid id);   // name, company ID and model over a brief connection
+    Task<IdentifiedName?> ReadDeviceNameAsync(Guid id, CancellationToken token = default);   // name, company ID and model over a brief connection
 }
 
 public sealed class BleService : IBleService, IDisposable
 {
     // The source: real Bluetooth, or SimulatedAdvertisementSource (--simulate and most tests).
-    public BleService(IAdvertisementSource source, Func<TimeSpan>? clock = null,
-        IDeviceNameReader? nameReader = null);
+    public BleService(IAdvertisementSource source, ILog log, Func<TimeSpan>? clock = null,
+        IDeviceNameReader? nameReader = null, IPairedDeviceNames? pairedNames = null);
 
     bool IsSimulated { get; }
     bool IsMonitoring(Guid deviceId);
@@ -146,7 +163,7 @@ public sealed class BleService : IBleService, IDisposable
 }
 ```
 
-The settings (`MonitoringUuids`) are the single source of truth for "is this device monitored"; `SettingsBinding` hands the set to `BleService`, at startup and after each change. To monitor a device, change the settings.
+The settings (`MonitoredDevices`) are the single source of truth for "is this device monitored"; `SettingsBinding` hands the set to `BleService`, at startup and after each change. To monitor a device, change the settings.
 
 ### IAdvertisementSource (scanning)
 
@@ -181,6 +198,17 @@ public interface IDeviceNameReader
 
 `WinRtDeviceNameReader` connects with `BluetoothLEDevice.FromBluetoothAddressAsync` and releases the connection after the read.
 
+### IPairedDeviceNames (the names Windows keeps)
+
+```csharp
+public interface IPairedDeviceNames
+{
+    IReadOnlyDictionary<ulong, string> Names { get; }   // by fixed address; a snapshot
+}
+```
+
+`WindowsPairedDeviceNames` keeps it current with a `DeviceWatcher` over the paired LE devices, without connecting. `BleService` uses it for a device with a fixed address that advertises no real name, and for a paired device not heard yet.
+
 ### ISettingsService (settings)
 
 ```csharp
@@ -195,9 +223,9 @@ public interface ISettingsService
 }
 ```
 
-For example, `Change(s => s.MonitoringUuids.Add(id))`, or `Change(s => s.Follow(name, companyId, model))` and `Change(s => s.Unfollow(name))` for a device followed by name.
+For example, `Change(s => s.MonitoredDevices.Add(id))`, or `Change(s => s.Follow(name, companyId, model))` and `Change(s => s.Unfollow(name))` for a device followed by name.
 
-`SettingsService(string filePath, ISecretProtector protector)` is the implementation. It also has `AddPairedDevice(identityAddress, name, irk)`, which encrypts the key, and `RemovePairedDevice(identityAddress)`; both go through `Change`. A missing, unreadable or corrupt file gives the defaults; in a hand-edited file, each value that `Validate()` refuses gets its default (`Settings.ResetInvalidValues`) and the others are kept, so unlocking that was turned off stays off. Saving errors are `IOException` or `UnauthorizedAccessException`.
+`SettingsService(string filePath, ISecretProtector protector, ILog log)` is the implementation; it logs each change, never a secret. It also has `AddPairedDevice(identityAddress, name, irk)`, which encrypts the key, and `RemovePairedDevice(identityAddress)`; both go through `Change`. A missing, unreadable or corrupt file gives the defaults; in a hand-edited file, each value that `Validate()` refuses gets its default (`Settings.ResetInvalidValues`) and the others are kept, so unlocking that was turned off stays off. Damaged entries among the devices are left out and logged. Options that earlier versions saved under another name, or that are gone, are read by `RetiredSettings` and turned into today's. Saving errors are `IOException` or `UnauthorizedAccessException`.
 
 ### IWorkstation and the proximity engine
 
@@ -206,24 +234,22 @@ public interface IWorkstation
 {
     bool IsLocked { get; }
     bool Lock();                 // LockWorkStation(); false if Windows refused
-    bool StartScreensaver();     // false if no screensaver is set
     void TurnOffDisplay();
     void WakeDisplay();
     bool IsSimulated => false;   // the dry run
 }
 ```
 
-`WindowsWorkstation` acts for real; `DryRunWorkstation(Func<bool> isScreensaverSet)` (the default until `--live`) only reports, and like the real one starts no screensaver when none is set in Windows (`WindowsWorkstation.IsScreensaverSet`). Nothing is sent to the phone: it is only a source of RSSI readings (PLAN §4 Risk 1).
+`WindowsWorkstation` acts for real; `DryRunWorkstation` (`--dry-run` and `--simulate`) only reports. Nothing is sent to the phone: it is only a source of RSSI readings (PLAN §4 Risk 1).
 
 | Type | Role (macOS equivalent) |
 |------|-------------------------|
 | `ProximityMonitor` | Presence per monitored device from RSSI samples, combined with the any/all rules; reports each update to its one listener, the engine (`BLE.swift` monitoring timers) |
 | `ProximityAutomationEngine` | Decides to lock; then passes each update, and each lock as it happens, to its one listener, the unlocker (`Listen`); then reports locks and returns to the reactions (`IAutomationReaction`) |
-| `ProximityUnlocker` | Unlocks through the sign-in plug-in (`IUnlockRequester`); listens to the engine, Lock Screen Now and the session; then reports `UnlockRequested`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `ManuallyLocked`, `SessionLocked` and `SessionUnlocked` to the reactions |
+| `ProximityUnlocker` | Unlocks through the sign-in plug-in (`IUnlockRequester`); listens to the engine and the session; then reports `UnlockRequested`, `UnlockNotSent`, `Unlocked`, `Intruded`, `PasswordMissing`, `PasswordRejected`, `SessionLocked` and `SessionUnlocked` to the reactions |
 | `AutomationReactions` | Tells the parts that react, in a written order, each failure isolated (see Interfaces) |
 | `ProximityAutomationHost` | Feeds Bluetooth samples, sleep/wake and Bluetooth availability into the engine |
-| `LockScreen`, `ManualLock` | How the PC is locked (screensaver, or lock then screen off; also locked when no screensaver is set); Lock Screen Now |
-| `LockOutcome` | What locking came to: `SessionLocked`, `ScreensaverStarted` (Windows may lock the session with it, or not), `DisplayOff`, or `None` when Windows refused. `AutomaticLock.Outcome` and `ManuallyLocked` carry it; a lock with `None` is not reported, and the engine tries again each second |
+| `AwayOutcome` | What walking away came to: `SessionLocked` (with the display off too, if ticked), `DisplayOff` alone, or `None` when Windows refused the lock. `AwayAction.Outcome` carries it; a lock with `None` is not reported, and the engine tries again each second |
 
 ### Notifications
 
@@ -247,11 +273,11 @@ public interface IStrings
     string Format(TextKey key, params object?[] args);   // {0}, {1}… filled in, numbers in Culture
 }
 
-public readonly record struct TextKey(string Name);      // Name: the key in Strings.resx, e.g. "lock_now"
-public static class Text { public static readonly TextKey LockNow = new("lock_now"); /* … one per key */ }
+public readonly record struct TextKey(string Name);      // Name: the key in Strings.resx, e.g. "when_away"
+public static class Text { public static readonly TextKey WhenAway = new("when_away"); /* … one per key */ }
 ```
 
-`ResourceStrings` reads `BLEUnlock/Lib/Localization/Strings*.resx` for the Windows display language (macOS: `t("key")` and `Localizable.strings`). Code asks with a typed key, `_strings[Text.LockNow]` or `_strings.Format(Text.UpdateAvailableMessage, version)`, so a misspelt key doesn't compile. See [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md).
+`ResourceStrings` reads `BLEUnlock/Lib/Localization/Strings*.resx` for the Windows display language (macOS: `t("key")` and `Localizable.strings`). Code asks with a typed key, `_strings[Text.WhenAway]` or `_strings.Format(Text.UpdateAvailableMessage, version)`, so a misspelt key doesn't compile. See [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md).
 
 ---
 
@@ -265,16 +291,19 @@ The tray menu (macOS `AppDelegate`'s status menu). `TrayIcon` rebuilds the WinFo
 
 | Member | Behavior |
 |--------|----------|
-| `BuildMenu()` | The whole menu as `TrayMenuItem`s: status, Devices, lock and unlock settings, Minimum RSSI, app items, Quit |
+| `BuildMenu()` | The whole menu as `TrayMenuItem`s: status, then the parts below, About and Quit |
 | `Status` | A `TrayStatus`: `Line` (the status line), `ToolTip` (at most 127 characters) and `IconState` (present, away, paused…) |
 | `ShowDeviceDetails` | Shift held: device entries show their address and ID |
-| `CheckForUpdatesAsync()` | Check for Updates… |
 
-`ITrayHost` holds what only the app shell can do: `LockScreenNow`, `ShowAbout`, `Quit`, `OpenBluetoothSettings`, `ShowSetPassword`, `InstallUnlockSupport`, `RemoveUnlockSupport`, `ShowUpdateResult`. `TrayMenuItem` has `Text`, `IsEnabled`, `IsChecked`, `IsSeparator`, `IsDimmed` (grey but selectable), `ToolTip`, `Children`, `Key` and `Invoke()`.
+It only puts the parts in order. Each is built by its own class from the current state: `DeviceMenu` (Devices, with Identify Nearby Devices and Minimum RSSI), `SignalMenu` (Away Below, Back Above, Away After, No-Signal Timeout), `WhenAwayMenu`, `WhenBackMenu` and `SetupMenu`. They share a `SettingsEditor`, which makes each change and keeps the error of the last one that could not be saved.
+
+What a line shows (PLAN §6 decision 17): a choice with a short value shows it after a colon; any or all is added in brackets, only with two or more monitored devices; a choice with long wording and a group of checkboxes show their name only. Each such line, brackets included, is one text to translate, and has a fixed `Key`.
+
+`ITrayHost` holds what only the app shell can do: `ShowAbout`, `Quit`, `OpenBluetoothSettings`, `ShowSetPassword`, `InstallUnlockSupport`, `RemoveUnlockSupport`, `ShowUpdateResult`. `TrayMenuItem` has `Text`, `IsEnabled`, `IsChecked`, `IsSeparator`, `IsDimmed` (grey but selectable), `StaysOpen` (a click leaves the menu open, as for the checkboxes made by `TrayMenuItem.Checkbox`), `ToolTip`, `Children`, `Key` and `Invoke()`.
 
 ### DeviceViewModel
 
-Constructor: `DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService, IToastNotifier toasts)`. The tray menu's Devices list calls it.
+Constructor: `DeviceViewModel(IBleService bleService, IStrings strings, ISettingsService settingsService, IToastNotifier toasts, ILog log)`. The tray menu's Devices list calls it.
 
 | Member | Behavior |
 |--------|----------|
@@ -289,7 +318,7 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 
 ### AboutViewModel and SetPasswordViewModel
 
-- `AboutViewModel(IStrings, IUrlOpener, string version)`: the About window's text and `IRelayCommand`s that open the homepage, release notes, and the original and forked macOS projects.
+- `AboutViewModel(IStrings, IUrlOpener, ILogFolder, string version)`: the About window's text and `IRelayCommand`s that open the homepage, release notes, the logs' folder, and the original and forked macOS projects.
 - `SetPasswordViewModel(IPasswordStore, IStrings)`: `Save(password)` stores the Windows password for unlocking (returns false and sets `Error` if it can't); `ShouldAskAtLaunch(...)` decides whether to ask at startup.
 
 ---
@@ -301,8 +330,8 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 | Scan for devices | `CBCentralManager.scanForPeripherals()` | `BluetoothLEAdvertisementWatcher` | ✅ |
 | Signal strength | advertisements, or `readRSSI()` on a connection | advertisements only | ✅ (no RSSI on a connection, PLAN §4 Risk 3) |
 | Device name and model | GATT 0x2A00, Device Information 0x180A | the same, through `BluetoothLEDevice` / `GattDeviceService` | ✅ for devices followed by name |
-| Rotating addresses | CoreBluetooth resolves paired devices | IRK resolution when a key is known; following by name otherwise | 🟡 (PLAN §4 Risk 4) |
-| Lock | `SACLockScreenImmediate` or screensaver | `LockWorkStation()`, `SC_SCREENSAVE` | ✅ (dry run by default) |
+| Rotating addresses | CoreBluetooth resolves paired devices | Windows resolves phones with an LE pairing; IRK resolution when a key is known; following by name otherwise | 🟡 (PLAN §4 Risk 4) |
+| Lock | `SACLockScreenImmediate` or screensaver | `LockWorkStation()` | ✅ |
 | Unlock | types the password into the lock screen | the sign-in plug-in (credential provider) over a named pipe | 🟡 built, VM test pending |
 | Display off and on | `IODisplayWrangler` `IORequestIdle`, `IOPMAssertionDeclareUserActivity` | `SC_MONITORPOWER`, a one-pixel simulated mouse move | ✅ |
 | Sleep, wake and session lock | `NSWorkspace` and distributed notifications | `SystemEvents.PowerModeChanged`, `SystemEvents.SessionSwitch` | ✅ |
@@ -315,9 +344,9 @@ What the automation did, for the tray menu: `IsDryRun`, `LastLockText` (the "Las
 
 ## Current Limitations
 
-- **Dry run by default:** locking and unlocking are reported, not performed, until `--live` (PLAN §6).
+- **Locking is real by default:** `--dry-run` (and `--simulate`) reports locking and unlocking instead of performing them.
 - **Following by name** depends on the phone being paired with the PC (an unpaired iPhone only says "iPhone") and hasn't yet been tested with a phone in the app.
-- **Simulated Bluetooth** (`--simulate`, and `new BleService(new SimulatedAdvertisementSource())` in tests): after `StartWatching()`, `GetNearbyDevices()` returns "Simulated Phone" (`00:11:22:33:44:55`, −52 dBm), "Simulated Watch" (`AA:BB:CC:DD:EE:FF`, −67 dBm) and "Simulated Tag" (`12:34:56:78:9A:BC`, −81 dBm).
+- **Simulated Bluetooth** (`--simulate`, and `new BleService(new SimulatedAdvertisementSource(), NoLog.Instance)` in tests): after `StartWatching()`, `GetNearbyDevices()` returns "Simulated Phone" (`00:11:22:33:44:55`, −52 dBm), "Simulated Watch" (`AA:BB:CC:DD:EE:FF`, −67 dBm) and "Simulated Tag" (`12:34:56:78:9A:BC`, −81 dBm).
 
 ---
 

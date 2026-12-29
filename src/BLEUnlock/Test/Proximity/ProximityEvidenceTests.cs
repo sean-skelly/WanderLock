@@ -24,7 +24,7 @@ public class ProximityEvidenceTests
     /// <summary>
     /// The Mac tests' lock(): 10 s away delay, 120 s signal timeout, signal-loss locking off, activity protection on.
     /// </summary>
-    private static ProximityLockReason Lock(ProximityEvidence[] evidence, double at, double idle, bool all = true) =>
+    private static AwayReason Lock(ProximityEvidence[] evidence, double at, double idle, bool all = true) =>
         AutomaticLockSafety.Reason(evidence, requireAllAway: all, now: S(at), idle: S(idle),
             awayDelay: S(10), signalTimeout: S(120), lockOnSignalLoss: false, protectWhileActive: true);
 
@@ -50,17 +50,17 @@ public class ProximityEvidenceTests
         ObserveRange(desk, -64, 0, 5);
 
         Assert.True(desk.IsStablyClose(S(5)), "Sustained nearby phone must qualify for unlock");
-        Assert.True(Lock([desk], 15, 15) == ProximityLockReason.None, "Ten seconds of silence must not lock");
-        Assert.True(Lock([desk], 124, 124) == ProximityLockReason.None, "Brief phone sleep is not departure");
-        Assert.True(Lock([desk], 126, 1) == ProximityLockReason.None, "Typing must suppress even a prolonged dropout");
-        Assert.True(Lock([desk], 126, 120) == ProximityLockReason.None, "Phone screen-off silence must not lock even while the PC is idle");
+        Assert.True(Lock([desk], 15, 15) == AwayReason.None, "Ten seconds of silence must not lock");
+        Assert.True(Lock([desk], 124, 124) == AwayReason.None, "Brief phone sleep is not departure");
+        Assert.True(Lock([desk], 126, 1) == AwayReason.None, "Typing must suppress even a prolonged dropout");
+        Assert.True(Lock([desk], 126, 120) == AwayReason.None, "Phone screen-off silence must not lock even while the PC is idle");
 
         desk.ExpireSignal();
 
-        Assert.True(Lock([desk], 126, 120) == ProximityLockReason.None, "Signal-expiry cleanup must not turn phone sleep into departure");
+        Assert.True(Lock([desk], 126, 120) == AwayReason.None, "Signal-expiry cleanup must not turn phone sleep into departure");
         Assert.False(desk.IsStablyClose(S(126)), "Expired data must never unlock");
         foreach (var time in new[] { 300.0, 1800.0, 86400.0 })
-            Assert.True(Lock([desk], time, time) == ProximityLockReason.None, "Phone silence must never impose a PC lock deadline");
+            Assert.True(Lock([desk], time, time) == AwayReason.None, "Phone silence must never impose a PC lock deadline");
     }
 
     [Fact]
@@ -71,11 +71,11 @@ public class ProximityEvidenceTests
         for (var t = 6; t <= 140; t++)
             sleeping.Observe(0, S(t), UnlockRssi, LockRssi);
 
-        Assert.True(Lock([sleeping], 140, 140) == ProximityLockReason.None, "Invalid readings during phone sleep must not lock");
+        Assert.True(Lock([sleeping], 140, 140) == AwayReason.None, "Invalid readings during phone sleep must not lock");
 
         Observe(sleeping, -64, 150);
 
-        Assert.True(Lock([sleeping], 150, 150) == ProximityLockReason.None, "A nearby wakeup must remain unlocked");
+        Assert.True(Lock([sleeping], 150, 150) == AwayReason.None, "A nearby wakeup must remain unlocked");
         Assert.False(sleeping.IsStablyClose(S(150)), "A wakeup still needs fresh unlock confirmation");
     }
 
@@ -85,19 +85,19 @@ public class ProximityEvidenceTests
         var away = new ProximityEvidence();
         ObserveRange(away, -92, 0, 9);
 
-        Assert.True(Lock([away], 9, 30) == ProximityLockReason.None, "Weak signal must persist for the full delay");
+        Assert.True(Lock([away], 9, 30) == AwayReason.None, "Weak signal must persist for the full delay");
 
         Observe(away, -92, 10);
 
-        Assert.True(Lock([away], 10, 10) == ProximityLockReason.Away, "Confirmed distance should lock after ten seconds");
-        Assert.True(Lock([away], 10, 0) == ProximityLockReason.None, "Working at the PC must suppress distance-based locking");
+        Assert.True(Lock([away], 10, 10) == AwayReason.Away, "Confirmed distance should lock after ten seconds");
+        Assert.True(Lock([away], 10, 0) == AwayReason.None, "Working at the PC must suppress distance-based locking");
 
         Observe(away, -60, 11);
         Assert.False(away.IsStablyClose(S(11)), "A strong outlier must not unlock");
 
         // Recovery into the hysteresis band cancels locking without authorizing unlocking.
         ObserveRange(away, -76, 12, 17);
-        Assert.True(Lock([away], 17, 30) == ProximityLockReason.None, "Recovered signal must cancel pending lock");
+        Assert.True(Lock([away], 17, 30) == AwayReason.None, "Recovered signal must cancel pending lock");
         Assert.False(away.IsStablyClose(S(17)), "Intermediate RSSI must not authorize unlocking");
     }
 
@@ -108,7 +108,7 @@ public class ProximityEvidenceTests
         ObserveRange(weakThenSilent, -92, 0, 3);
 
         Assert.False(weakThenSilent.IsWeak(S(10), S(10)), "Stale weak evidence must cancel the distance timer");
-        Assert.True(Lock([weakThenSilent], 10, 30) == ProximityLockReason.None, "Silence must not be interpreted as continued distance");
+        Assert.True(Lock([weakThenSilent], 10, 30) == AwayReason.None, "Silence must not be interpreted as continued distance");
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class ProximityEvidenceTests
         Observe(nearby, -105, 6);
 
         Assert.Equal(-64, nearby.FilteredRssi); // Median filtering must reject an isolated weak spike
-        Assert.True(Lock([nearby], 6, 60) == ProximityLockReason.None, "Isolated attenuation must not lock");
+        Assert.True(Lock([nearby], 6, 60) == AwayReason.None, "Isolated attenuation must not lock");
         Assert.True(nearby.IsStablyClose(S(6)), "One weak outlier must not cancel confirmed proximity");
 
         ObserveRange(nearby, -64, 7, 10);
@@ -138,8 +138,8 @@ public class ProximityEvidenceTests
         Assert.True(nearby.LastSampleAt == timestamp, "Invalid samples must not refresh the last valid time");
         Assert.False(nearby.IsStablyClose(S(26)), "Delayed unlock must fail after evidence goes stale");
 
-        Assert.True(Lock([new ProximityEvidence()], 500, 500) == ProximityLockReason.None, "Never-seen devices must not manufacture absence");
-        Assert.True(Lock([], 500, 500) == ProximityLockReason.None, "No selected device must not lock");
+        Assert.True(Lock([new ProximityEvidence()], 500, 500) == AwayReason.None, "Never-seen devices must not manufacture absence");
+        Assert.True(Lock([], 500, 500) == AwayReason.None, "No selected device must not lock");
     }
 
     [Fact]
@@ -154,11 +154,11 @@ public class ProximityEvidenceTests
             Observe(close, -64, t);
         }
 
-        Assert.True(Lock([distant, close], 126, 20) == ProximityLockReason.None, "All-away mode must retain a nearby device");
-        Assert.True(Lock([distant, close], 126, 20, all: false) == ProximityLockReason.Away, "Any-away mode must retain its semantics");
-        Assert.True(Lock([distant, desk], 126, 20) == ProximityLockReason.None, "All-away mode needs measured distance for every monitored device");
-        Assert.True(Lock([distant, desk], 126, 120) == ProximityLockReason.None, "A silent device must not count as confirmed departure in all-away mode");
-        Assert.True(Lock([distant, desk], 126, 20, all: false) == ProximityLockReason.Away, "Measured departure is sufficient in any-away mode");
+        Assert.True(Lock([distant, close], 126, 20) == AwayReason.None, "All-away mode must retain a nearby device");
+        Assert.True(Lock([distant, close], 126, 20, all: false) == AwayReason.Away, "Any-away mode must retain its semantics");
+        Assert.True(Lock([distant, desk], 126, 20) == AwayReason.None, "All-away mode needs measured distance for every monitored device");
+        Assert.True(Lock([distant, desk], 126, 120) == AwayReason.None, "A silent device must not count as confirmed departure in all-away mode");
+        Assert.True(Lock([distant, desk], 126, 20, all: false) == AwayReason.Away, "Measured departure is sufficient in any-away mode");
     }
 
     [Fact]
@@ -199,22 +199,22 @@ public class ProximityEvidenceTests
         var desk = DeskPhoneThenExpired();
         var distant = Distant();
 
-        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(0), S(10), S(120)) == ProximityLockReason.Lost,
+        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(0), S(10), S(120)) == AwayReason.Lost,
             "Default policy must preserve existing signal-loss locking");
-        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(0), S(10), S(120), protectWhileActive: true) == ProximityLockReason.None,
+        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(0), S(10), S(120), protectWhileActive: true) == AwayReason.None,
             "Activity protection must be opt-in");
-        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(120), S(10), S(120), protectWhileActive: true) == ProximityLockReason.Lost,
+        Assert.True(AutomaticLockSafety.Reason([desk], true, S(126), S(120), S(10), S(120), protectWhileActive: true) == AwayReason.Lost,
             "Activity protection must eventually allow default loss locking");
-        Assert.True(AutomaticLockSafety.Reason([distant], true, S(126), S(0), S(10), S(120)) == ProximityLockReason.Away,
+        Assert.True(AutomaticLockSafety.Reason([distant], true, S(126), S(0), S(10), S(120)) == AwayReason.Away,
             "Default measured-distance locking must not require keyboard idle");
-        Assert.True(AutomaticLockSafety.Reason([distant, desk], true, S(126), S(0), S(10), S(120)) == ProximityLockReason.Lost,
+        Assert.True(AutomaticLockSafety.Reason([distant, desk], true, S(126), S(0), S(10), S(120)) == AwayReason.Lost,
             "Default all-away policy must retain lost devices as departure evidence");
 
         var neverSeen = new ProximityEvidence(startedAt: S(0));
         Assert.False(neverSeen.IsStablyClose(S(120)), "Startup state must never authorize an unlock");
-        Assert.True(AutomaticLockSafety.Reason([neverSeen], true, S(120), S(0), S(10), S(120)) == ProximityLockReason.Lost,
+        Assert.True(AutomaticLockSafety.Reason([neverSeen], true, S(120), S(0), S(10), S(120)) == AwayReason.Lost,
             "Default timeout must still apply to a monitored device never seen after startup");
-        Assert.True(AutomaticLockSafety.Reason([neverSeen], true, S(120), S(120), S(10), S(120), lockOnSignalLoss: false) == ProximityLockReason.None,
+        Assert.True(AutomaticLockSafety.Reason([neverSeen], true, S(120), S(120), S(10), S(120), lockOnSignalLoss: false) == AwayReason.None,
             "Opting out of signal-loss locking must also cover startup timeouts");
     }
 
@@ -224,7 +224,7 @@ public class ProximityEvidenceTests
         var close = new ProximityEvidence();
         ObserveRange(close, -64, 0, 5);
 
-        Assert.Equal(ProximityLockReason.None, Lock([close, close], 5, 60, all: false));
+        Assert.Equal(AwayReason.None, Lock([close, close], 5, 60, all: false));
     }
 
     [Fact]

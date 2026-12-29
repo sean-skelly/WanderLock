@@ -14,14 +14,17 @@ public sealed partial class WindowsDisplayEvents : IDisplayEvents, IDisposable
     private const int PBT_POWERSETTINGCHANGE = 0x8013;
     private static Guid ConsoleDisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
 
+    private readonly ILog _log;
     private readonly SingleListener<Action> _listener = new();
     private readonly MessageWindow? _window;
     private readonly nint _registration;
     private bool _disposed;
 
+    /// <param name="log">Told when the display goes off or comes on.</param>
     /// <param name="listen">False for tests: no window, states come only from <see cref="HandleDisplayState"/>.</param>
-    public WindowsDisplayEvents(bool listen = true)
+    public WindowsDisplayEvents(ILog log, bool listen = true)
     {
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         if (!listen)
             return;
         _window = new MessageWindow(this);
@@ -40,6 +43,7 @@ public sealed partial class WindowsDisplayEvents : IDisplayEvents, IDisposable
         if (on == IsDisplayOn)
             return;
         IsDisplayOn = on;
+        _log.Info($"Windows reports the display {(on ? "on" : "off")}");
         if (on)
             _listener.Current?.Invoke();
     }

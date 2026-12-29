@@ -9,8 +9,8 @@ public sealed class EventScriptTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
     private readonly Mock<IProcessLauncher> _launcher = new();
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
-    private readonly BleService _ble = new(new SimulatedAdvertisementSource()); // simulated devices
-    private readonly Settings _settings = new() { DelayToLock = 2000, SignalTimeout = 30_000 };
+    private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance); // simulated devices
+    private readonly Settings _settings = new() { AwayAfter = 2000, SignalTimeout = 30_000 };
     private readonly ProximityMonitor _monitor;
 
     public EventScriptTests()
@@ -34,9 +34,9 @@ public sealed class EventScriptTests : IDisposable
     /// <summary>The script, with an engine that reports its locks to it.</summary>
     private EventScript Create(bool isDryRun = false)
     {
-        var script = new EventScript(_monitor, _ble, _launcher.Object, ScriptPath);
+        var script = new EventScript(_monitor, _ble, _launcher.Object, ScriptPath, NoLog.Instance);
         _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock() && w.StartScreensaver()), _settings, script);
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, script);
         return script;
     }
 
@@ -98,6 +98,18 @@ public sealed class EventScriptTests : IDisposable
     }
 
     [Fact]
+    public void ARun_IsLogged_WithoutTheDevice()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        var log = new Mock<ILog>();
+
+        new EventScript(_monitor, _ble, _launcher.Object, ScriptPath, log.Object).Run("away", Tag, -90);
+
+        log.Verify(l => l.Write(LogDetail.Normal, "Started the event script: away"), Times.Once);
+        log.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public void Run_WithoutAScript_DoesNothing()
     {
         var script = Create();
@@ -137,7 +149,7 @@ public sealed class EventScriptTests : IDisposable
     [Fact]
     public void TurningOnlyTheDisplayOff_AlsoRunsAway()
     {
-        _settings.UnlockStrategy = UnlockStrategy.BlankScreen;
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         File.WriteAllText(ScriptPath, "# test");
         Create();
 
@@ -165,7 +177,7 @@ public sealed class EventScriptTests : IDisposable
         var throwing = new Mock<IProcessLauncher>();
         throwing.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
             .Throws(new System.ComponentModel.Win32Exception("not found"));
-        var script = new EventScript(_monitor, _ble, throwing.Object, ScriptPath);
+        var script = new EventScript(_monitor, _ble, throwing.Object, ScriptPath, NoLog.Instance);
 
         script.Run("intruded"); // must not throw
     }
