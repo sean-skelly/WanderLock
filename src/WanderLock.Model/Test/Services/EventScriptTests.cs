@@ -2,7 +2,8 @@ namespace WanderLock.Test.Services;
 
 /// <summary>
 /// The user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), run as the
-/// system needs it (<see cref="EventScriptCommand"/>), with the macOS event names and argument order.
+/// system needs it (<see cref="EventScriptCommand"/>), with the macOS argument order and event names, but for
+/// <c>unlocked-manually</c> (macOS "intruded").
 /// </summary>
 public sealed class EventScriptTests : IDisposable
 {
@@ -29,7 +30,7 @@ public sealed class EventScriptTests : IDisposable
 
     private static readonly Guid Tag = BleService.CreateDeviceGuid("12:34:56:78:9A:BC");
 
-    private string ScriptPath => Path.Combine(_dir, "event.ps1");
+    private string ScriptPath => Path.Combine(_dir, "on-event.ps1");
 
     /// <summary>A command with two arguments of its own, before the event's.</summary>
     private EventScriptCommand Command => new(ScriptPath, "script-host", ["-File", ScriptPath]);
@@ -72,7 +73,7 @@ public sealed class EventScriptTests : IDisposable
     public void Arguments_WithoutDevice()
     {
         Assert.Equal(["unlocked", "-60"], EventScript.BuildArguments("unlocked", -60, null, null, null));
-        Assert.Equal(["intruded"], EventScript.BuildArguments("intruded", null, null, null, null));
+        Assert.Equal(["unlocked-manually"], EventScript.BuildArguments("unlocked-manually", null, null, null, null));
     }
 
     // ----- Running -----
@@ -83,11 +84,11 @@ public sealed class EventScriptTests : IDisposable
         File.WriteAllText(ScriptPath, "# test");
         var script = Create();
 
-        script.Run("intruded");
+        script.Run("unlocked-manually");
 
         var call = Assert.Single(_launcher.Invocations);
         Assert.Equal("script-host", call.Arguments[0]);
-        Assert.Equal(["-File", ScriptPath, "intruded"], actual: Assert.IsType<IReadOnlyList<string>>(call.Arguments[1], exactMatch: false));
+        Assert.Equal(["-File", ScriptPath, "unlocked-manually"], actual: Assert.IsType<IReadOnlyList<string>>(call.Arguments[1], exactMatch: false));
     }
 
     [Fact]
@@ -107,7 +108,7 @@ public sealed class EventScriptTests : IDisposable
     {
         var script = Create();
 
-        script.Run("intruded");
+        script.Run("unlocked-manually");
 
         Assert.Empty(_launcher.Invocations);
     }
@@ -189,7 +190,7 @@ public sealed class EventScriptTests : IDisposable
             .Throws(new System.ComponentModel.Win32Exception("not found"));
         var script = new EventScript(_monitor, _ble, throwing.Object, Command, NoLog.Instance);
 
-        script.Run("intruded"); // must not throw
+        script.Run("unlocked-manually"); // must not throw
     }
 
     // ----- Device address for $4 -----
@@ -215,7 +216,7 @@ public sealed class EventScriptTests : IDisposable
     }
 
     [Fact]
-    public void Intruded_RunsTheIntrudedEvent()
+    public void UnlockedByHand_RunsTheUnlockedManuallyEvent()
     {
         File.WriteAllText(ScriptPath, "# test");
         var script = Create();
@@ -223,6 +224,6 @@ public sealed class EventScriptTests : IDisposable
         script.Intruded();
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
-        Assert.Equal("intruded", args[2]);
+        Assert.Equal("unlocked-manually", args[2]);
     }
 }

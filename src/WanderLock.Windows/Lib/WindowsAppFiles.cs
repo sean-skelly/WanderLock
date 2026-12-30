@@ -20,7 +20,7 @@ public sealed record WindowsAppFiles(string Settings, string Passwords, string E
     public static WindowsAppFiles Beside(string settingsFile)
     {
         var folder = Path.GetDirectoryName(Path.GetFullPath(settingsFile))!;
-        return new WindowsAppFiles(settingsFile, Path.Combine(folder, "data"), Path.Combine(folder, "event.ps1"),
+        return new WindowsAppFiles(settingsFile, Path.Combine(folder, "data"), Path.Combine(folder, "on-event.ps1"),
             Path.Combine(folder, "logs"));
     }
 }

@@ -152,14 +152,14 @@ Windows starts without the plug-in, and **When Back › Unlock the PC** says "(n
 
 ## Run your own script
 
-If there is a PowerShell script at `%APPDATA%\WanderLock\event.ps1`, the app runs it, hidden, each time one of these things happens:
+If there is a PowerShell script at `%APPDATA%\WanderLock\on-event.ps1`, the app runs it, hidden, each time one of these things happens:
 
 | `$args[0]` | What happened |
 |---|---|
 | `away` | You walked away, and the app locked the PC or turned off the display |
 | `lost` | The same, because the signal was lost |
 | `unlocked` | The app unlocked the PC |
-| `intruded` | Someone unlocked the PC by hand while **Unlock the PC** was on. That can be you |
+| `unlocked-manually` | Someone unlocked the PC by hand while **Unlock the PC** was on. That can be you |
 
 | Argument | Value, or empty if there is none |
 |---|---|

@@ -20,7 +20,8 @@ public sealed record EventScriptCommand(string ScriptPath, string Program, IRead
 
 /// <summary>
 /// Runs the user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), called with the macOS
-/// event names (<c>away</c>, <c>lost</c>, <c>unlocked</c> and <c>intruded</c>) and argument order.
+/// argument order and event names (<c>away</c>, <c>lost</c>, <c>unlocked</c>), but <c>unlocked-manually</c> instead of
+/// <c>intruded</c> (DECISIONS.md 2).
 /// </summary>
 public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher,
     EventScriptCommand command, ILog log) : IAutomationReaction
@@ -90,5 +91,5 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
             Run("unlocked", request.Device, request.Rssi);
     }
 
-    public void Intruded() => Run("intruded");
+    public void Intruded() => Run("unlocked-manually");
 }

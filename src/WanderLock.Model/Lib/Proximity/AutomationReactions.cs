@@ -63,7 +63,7 @@ public interface IAutomationReaction
     /// <summary>The session unlocked right after a request (the macOS <c>unlocked</c> script event).</summary>
     void Unlocked(UnlockRequest request) { }
 
-    /// <summary>The session was unlocked by hand while unlocking is on (the macOS <c>intruded</c> script event).</summary>
+    /// <summary>The session was unlocked by hand while unlocking is on (the <c>unlocked-manually</c> script event).</summary>
     void Intruded() { }
 
     /// <summary>The app should unlock but no password is stored (once per lock).</summary>
