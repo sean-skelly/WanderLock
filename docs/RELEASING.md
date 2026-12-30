@@ -1,6 +1,6 @@
 # Releasing
 
-How a release of WanderLock is numbered, built, checked and published. The reasons are in [`DECISIONS.md`](./DECISIONS.md): GitHub releases (11), one exe with no installer (13), code signing (14). What still has to be done before the first release is in the [issues](https://github.com/sean-skelly/WanderLock/issues).
+How a release of WanderLock is numbered, built, checked and published. The reasons are in [`DECISIONS.md`](./DECISIONS.md): GitHub releases (11), one exe with no installer (13), code signing (14). What users can expect from updates and version numbers is in the [update rules](./requirements/functional/updates.md). What still has to be done before the first release is in the [issues](https://github.com/sean-skelly/WanderLock/issues).
 
 Releases are built by hand; GitHub Actions only runs the tests.
 
@@ -14,9 +14,9 @@ Releases are built by hand; GitHub Actions only runs the tests.
 - **Pre-releases** are tagged `vMAJOR.MINOR.PATCH-beta.N` and published as **pre-releases** on GitHub. The app asks GitHub for the latest release, which leaves pre-releases out, so nobody is offered a beta automatically. Build them with the suffix (`-p:Version=1.3.0-beta.2`); the app reports the number alone (1.3.0).
 - **The app compares only the number at the start of a tag** (`UpdateChecker.IsNewer`): `v1.3.0-beta` is not newer than 1.3.0, and a tag without a number is never an update. So:
   - a beta must have a higher number than the release before it, and the final release a number of its own or the same one;
-  - someone running `1.3.0-beta.2` is **not** offered the final `1.3.0`, since both report 1.3.0. Tell beta users directly.
+  - someone running `1.3.0-beta.2` is **not** offered the final `1.3.0`, since both report 1.3.0. Tell beta users directly. The [update rules](./requirements/functional/updates.md) (UPD-11) change this for 0.1.0, but that isn't built yet.
 - **Never reuse or move a tag** once it has been pushed: the update check and anyone's download refer to it.
-- **What the parts mean,** for the app: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
+- **What the parts mean,** for the app, which doesn't follow SemVer: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
 
 ### The sign-in plug-in's own version
 
@@ -78,8 +78,14 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 
 Put them in `notes.md`, outside the repository:
 
-1. **What changed:** this version's section of [`CHANGELOG.md`](../CHANGELOG.md), copied without its heading. For a beta, copy "Unreleased". If something is missing, add it to the changelog first, not only here.
-2. **About this exe:** its SHA-256, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
+1. **The line for important updates,** at the top, if this release or an earlier one fixes a security problem: `**Important if you have a version before 1.2.1.**` The [update rules](./requirements/functional/updates.md#marking-a-release-as-important) give its exact words.
+   - If this release fixes a security problem, the line gets this release's number.
+   - Otherwise, copy the line unchanged from the latest release's notes. If they have none, leave it out:
+     ```bash
+     gh release view --json body --jq .body
+     ```
+2. **What changed:** this version's section of [`CHANGELOG.md`](../CHANGELOG.md), copied without its heading. For a beta, copy "Unreleased". If something is missing, add it to the changelog first, not only here.
+3. **About this exe:** its SHA-256, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
 
 ### 5. Tag (locally)
 
