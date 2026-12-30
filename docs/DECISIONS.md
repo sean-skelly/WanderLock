@@ -79,6 +79,11 @@ Replaced by 15.
 ### 15. After Win+L or an idle lock
 The device must have gone away and come back before the app unlocks; otherwise a phone on the desk would undo every Win+L. *If Locked Another Way* offers two other choices: unlock when someone wakes the screen, or never. Nothing wakes the display for a lock that may not be undone yet.
 
+### 24. Preventing false locks while the PC is in use
+*Prevent Locking While PC Is in Use* keeps the PC from locking at random while someone sits at it with a weak signal. It isn't meant to decide how fast the PC locks after they leave; *Away After* does that. So its longest choice is 1 minute, and both are 15 seconds by default. *Away After* is 5 seconds on the Mac; at 15, a short dip in the signal doesn't lock the PC.
+
+With a weak signal, the PC must have been unused for the longer of the two times. A shorter in-use time therefore acts like *Away After*, but it still protects someone who is typing. Graying out those choices was turned down: it would look as if they didn't protect, and a longer *Away After* could gray out the one that is ticked.
+
 ### 18. The sign-in plug-in keeps the password
 Only SYSTEM and administrators can read it. The aim: a program without administrator rights must not be able to read the password and use it to become administrator. The app only sends "please unlock". Setting or removing the password takes an administrator prompt.
 
