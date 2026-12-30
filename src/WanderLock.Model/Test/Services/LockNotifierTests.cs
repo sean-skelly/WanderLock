@@ -180,7 +180,7 @@ public class LockNotifierTests
         notifier.PasswordMissing();
         Assert.Equal(("WanderLock", "Password is not set."), _toasts.Shown[LockNotifier.PasswordTag]);
 
-        notifier.Intruded(); // unlocked by hand
+        notifier.UnlockedManually();
         Assert.False(_toasts.Shown.ContainsKey(LockNotifier.PasswordTag));
     }
 
@@ -193,7 +193,7 @@ public class LockNotifierTests
         Assert.Equal(("WanderLock", "The stored password didn't work. If your Windows password changed, use Set Password…"),
             _toasts.Shown[LockNotifier.PasswordTag]);
 
-        notifier.Intruded();
+        notifier.UnlockedManually();
         Assert.False(_toasts.Shown.ContainsKey(LockNotifier.PasswordTag));
     }
 

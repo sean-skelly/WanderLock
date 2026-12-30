@@ -90,7 +90,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
 
     public void Unlocked(UnlockRequest request) => _log.Info($"The app's request unlocked the PC");
 
-    public void Intruded()
+    public void UnlockedManually()
     {
         var limit = _settings().BackRssiThreshold;
         var signals = _monitor.Readings.Select(r => $"{_devices.Of(r.Device)} {Signal(r.Rssi, limit)}");

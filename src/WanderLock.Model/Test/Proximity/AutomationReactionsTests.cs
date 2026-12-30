@@ -20,7 +20,7 @@ public class AutomationReactionsTests
     private Mock<IAutomationReaction> Part(string name)
     {
         var part = new Mock<IAutomationReaction>();
-        part.Setup(p => p.Intruded()).Callback(() => _calls.Add(name));
+        part.Setup(p => p.UnlockedManually()).Callback(() => _calls.Add(name));
         return part;
     }
 
@@ -30,7 +30,7 @@ public class AutomationReactionsTests
         var parts = new[] { Part("status"), Part("notifier"), Part("media") };
         var reactions = new AutomationReactions(parts.Select(p => p.Object), _failures.Add);
 
-        reactions.Intruded();
+        reactions.UnlockedManually();
 
         Assert.Equal(["status", "notifier", "media"], _calls);
     }
@@ -51,7 +51,7 @@ public class AutomationReactionsTests
         reactions.UnlockRequested(Request);
         reactions.UnlockNotSent(UnlockRequestResult.NoAnswer);
         reactions.Unlocked(Request);
-        reactions.Intruded();
+        reactions.UnlockedManually();
         reactions.PasswordMissing();
         reactions.PasswordRejected();
 
@@ -65,7 +65,7 @@ public class AutomationReactionsTests
         part.Verify(p => p.UnlockRequested(Request), Times.Once);
         part.Verify(p => p.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
         part.Verify(p => p.Unlocked(Request), Times.Once);
-        part.Verify(p => p.Intruded(), Times.Once);
+        part.Verify(p => p.UnlockedManually(), Times.Once);
         part.Verify(p => p.PasswordMissing(), Times.Once);
         part.Verify(p => p.PasswordRejected(), Times.Once);
         part.VerifyNoOtherCalls();
@@ -106,11 +106,11 @@ public class AutomationReactionsTests
     {
         var failing = Part("notifier");
         var problem = new InvalidOperationException("toast service gone");
-        failing.Setup(p => p.Intruded()).Throws(problem);
+        failing.Setup(p => p.UnlockedManually()).Throws(problem);
         var parts = new[] { Part("status"), failing, Part("media") };
         var reactions = new AutomationReactions(parts.Select(p => p.Object), _failures.Add);
 
-        reactions.Intruded();
+        reactions.UnlockedManually();
 
         Assert.Equal(["status", "media"], _calls);
         Assert.Same(problem, Assert.Single(_failures));
@@ -132,7 +132,7 @@ public class AutomationReactionsTests
     {
         var none = Assert.IsType<AutomationReactions>(AutomationReactions.None);
 
-        none.Intruded();
+        none.UnlockedManually();
 
         Assert.Empty(none.Parts);
     }

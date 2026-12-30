@@ -5,7 +5,7 @@ public class WindowsEventScriptTests
     [Fact]
     public void TheScript_RunsInWindowsPowerShell_Hidden()
     {
-        const string Script = @"C:\Scripts\event.ps1";
+        const string Script = @"C:\Scripts\event-actions.ps1";
 
         var command = WindowsEventScript.CommandFor(Script);
 
