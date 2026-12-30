@@ -35,12 +35,42 @@ public sealed class SettingsFileTests : IDisposable
     }
 
     [Fact]
-    public void AFileThatAnotherProgramHolds_CantBeRead()
+    public void AFileThatAnotherProgramHoldsForAMoment_IsReadOnceItIsFree()
     {
         File.WriteAllText(FilePath, "{ }");
         using var held = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+        var waits = 0;
+        var file = new SettingsFile(FilePath, wait: _ =>
+        {
+            if (++waits == 2)
+                held.Dispose();
+        });
 
-        Assert.Throws<IOException>(() => new SettingsFile(FilePath).Read());
+        Assert.Equal("{ }", file.Read());
+        Assert.Equal(2, waits);
+    }
+
+    [Fact]
+    public void AFileThatAnotherProgramKeeps_CantBeRead_AndTheStartIsHeldUpForLessThanASecond()
+    {
+        File.WriteAllText(FilePath, "{ }");
+        using var held = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
+        var waited = TimeSpan.Zero;
+
+        Assert.Throws<IOException>(() => new SettingsFile(FilePath, wait: time => waited += time).Read());
+
+        Assert.Equal(TimeSpan.FromMilliseconds(800), waited);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("damaged")]
+    public void AFileThatIsFree_OrMissing_IsReadWithoutWaiting(string? content)
+    {
+        if (content is not null)
+            File.WriteAllText(FilePath, content);
+
+        Assert.Equal(content, new SettingsFile(FilePath, wait: _ => Assert.Fail("It waited.")).Read());
     }
 
     [Fact]

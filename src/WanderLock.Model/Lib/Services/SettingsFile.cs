@@ -8,18 +8,38 @@ namespace WanderLock.Services;
 /// </summary>
 /// <param name="path">The file, which depends on the system, so the front end chooses it (<c>WindowsAppFiles</c>). Its
 /// folder is made when the settings are first saved.</param>
-public sealed class SettingsFile(string path) : ISettingsStore
+/// <param name="wait">Waits between the tries to read a file that another program holds; <see cref="Thread.Sleep(TimeSpan)"/>
+/// by default.</param>
+public sealed class SettingsFile(string path, Action<TimeSpan>? wait = null) : ISettingsStore
 {
+    private const int ReadTries = 5;
+    private static readonly TimeSpan BetweenReads = TimeSpan.FromMilliseconds(200);
+
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
     private readonly string _newPath = path + ".new";
     private readonly string _backupPath = Path.ChangeExtension(path, ".unreadable" + Path.GetExtension(path));
+    private readonly Action<TimeSpan> _wait = wait ?? Thread.Sleep;
     private readonly Lock _lock = new();
 
+    /// <summary>
+    /// Read the file; tried again for a moment if another program holds it, as a backup or a virus scan may when the user
+    /// signs in. Without that, the app would run on its defaults, with no devices.
+    /// </summary>
     public string? Read()
     {
         lock (_lock)
         {
-            return File.Exists(_path) ? File.ReadAllText(_path) : null;
+            for (var tries = 1; ; tries++)
+            {
+                try
+                {
+                    return File.Exists(_path) ? File.ReadAllText(_path) : null;
+                }
+                catch (IOException) when (tries < ReadTries)
+                {
+                    _wait(BetweenReads);
+                }
+            }
         }
     }
 
