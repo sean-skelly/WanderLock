@@ -55,8 +55,12 @@ Tests go in the project's `Test` folder, beside its `Lib` folder.
 | Edit `.csproj` files: package references or major configuration | **Ask first** |
 | Edit `.gitignore` or `.github/` | **Ask first** |
 | Add NuGet packages, global tools, scripts, automation or CI | **Ask first** |
+| Correct details in an existing issue: typos, links, file names, outdated facts | Not needed; say what changed |
+| Comment on an issue, or change its ordinary labels | Not needed; say what changed |
+| Create, close or reopen an issue, change its goal, scope or milestone, or tick a test box | **Ask first** |
 | `git add`, `git commit`, `git push` | **Only when the user says so** |
-| Anything on GitHub: pull requests, issues, releases, settings, visibility | **Only when the user says so** |
+| Open, change or merge a pull request; add the `requirements-approved` label | **Only when the user says so** |
+| Releases, tags, repository settings, visibility | **Only when the user says so** |
 | Delete `TestResults/` | The user does it |
 
 - An approval covers only what it names. "Commit and push" doesn't include opening a pull request, and opening one doesn't include merging it.
