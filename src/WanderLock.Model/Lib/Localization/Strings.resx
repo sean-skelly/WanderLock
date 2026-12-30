@@ -636,4 +636,8 @@
     <value>Open Logs</value>
     <comment>Button in the About window: opens the folder with the log files.</comment>
   </data>
+  <data name="third_party_notices" xml:space="preserve">
+    <value>Third-Party Notices</value>
+    <comment>About window: heading above the licenses of other people's work in the app (the text itself stays in English).</comment>
+  </data>
 </root>

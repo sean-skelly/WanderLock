@@ -17,12 +17,14 @@ public sealed class AboutViewModel
     private readonly IStrings _strings;
 
     /// <param name="version">This build's version, e.g. "1.0.0".</param>
-    public AboutViewModel(IStrings strings, IUrlOpener opener, ILogFolder logs, string version)
+    /// <param name="notices">The licenses of the work of others in this front end's app.</param>
+    public AboutViewModel(IStrings strings, IUrlOpener opener, ILogFolder logs, string version, string notices)
     {
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         ArgumentNullException.ThrowIfNull(opener);
         ArgumentNullException.ThrowIfNull(logs);
         Version = version ?? throw new ArgumentNullException(nameof(version));
+        NoticesText = notices ?? throw new ArgumentNullException(nameof(notices));
 
         OpenHomepageCommand = new RelayCommand(() => opener.Open(HomepageUrl));
         OpenReleaseNotesCommand = new RelayCommand(() => opener.Open(ReleaseNotesUrl));
@@ -48,6 +50,10 @@ public sealed class AboutViewModel
 
     /// <summary>The repository's LICENSE: the MIT notice of the macOS authors and of this port, kept with every copy.</summary>
     public string LicenseText => AppInfo.License;
+
+    public string NoticesHeading => _strings[Text.ThirdPartyNotices];
+    /// <summary>The licenses of the work of others in the app. They differ per front end, so it gives them; always in English.</summary>
+    public string NoticesText { get; }
 
     public IRelayCommand OpenHomepageCommand { get; }
     public IRelayCommand OpenReleaseNotesCommand { get; }

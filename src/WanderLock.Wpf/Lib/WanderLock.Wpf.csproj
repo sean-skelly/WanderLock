@@ -49,6 +49,11 @@
     <ProjectReference Include="..\..\WanderLock.Windows.CredentialProvider\Lib\WanderLock.Windows.CredentialProvider.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The licenses of the work of others in the exe, for the About window (ThirdPartyNotices.cs) -->
+    <EmbeddedResource Include="..\..\..\THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
   <!--
     Release as one self-contained exe (DECISIONS.md 13):
       dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64

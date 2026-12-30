@@ -46,6 +46,9 @@ The numbers say only what works together, not how urgent an update is. When `Req
    ```
 3. If the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes, with the build being released.
 4. The README's **Download** section fits this release, and the milestone has no open issues left.
+5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
+   - part 1 with `THIRD-PARTY-NOTICES.TXT` in the NuGet package `Microsoft.NETCore.App.Runtime.win-x64`;
+   - part 2 with [.NET's list of files under other terms](https://github.com/dotnet/core/blob/main/license-information-windows.md).
 
 ### 2. Tag (locally)
 

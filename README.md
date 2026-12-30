@@ -59,4 +59,6 @@ WanderLock is available under the [MIT License](./LICENSE). It builds on the wor
 - Some of the translations come from there too, by [peiit](https://github.com/peiit) (Chinese), [cyberclaus](https://github.com/cyberclaus) (Danish, German, Norwegian, and Swedish), and [alonewolfx2](https://github.com/alonewolfx2) (Turkish), with fixes by [tokfrans03](https://github.com/tokfrans03).
 - The padlock icons are based on Google's Material icons, under the Apache License 2.0.
 - The names of newer Apple devices come from [AppleDB](https://github.com/littlebyteorg/appledb), under the MIT License.
-- The app includes [.NET](https://github.com/dotnet) and the [.NET Community Toolkit](https://github.com/CommunityToolkit/dotnet), both under the MIT License.
+- The app includes [.NET](https://github.com/dotnet) and the [.NET Community Toolkit](https://github.com/CommunityToolkit/dotnet), under the MIT License, and a few Microsoft files under Microsoft's own terms.
+
+The license texts are in [`THIRD-PARTY-NOTICES.txt`](./THIRD-PARTY-NOTICES.txt), and in the app under **About › Third-Party Notices**.

@@ -10,7 +10,7 @@ public class AboutViewModelTests
     private readonly Mock<ILogFolder> _logs = new();
 
     private AboutViewModel Create(IStrings? strings = null) =>
-        new(strings ?? TestStrings.English, _opener.Object, _logs.Object, "1.2.3");
+        new(strings ?? TestStrings.English, _opener.Object, _logs.Object, "1.2.3", "Notices of others");
 
     [Fact]
     public void ShowsTheNameAndVersion()
@@ -69,6 +69,15 @@ public class AboutViewModelTests
     }
 
     [Fact]
+    public void ThirdPartyNotices_AreTheFrontEnds()
+    {
+        var about = Create();
+
+        Assert.Equal("Third-Party Notices", about.NoticesHeading);
+        Assert.Equal("Notices of others", about.NoticesText);
+    }
+
+    [Fact]
     public void ButtonsAndHeadings_AreText()
     {
         var about = Create();
@@ -91,10 +100,11 @@ public class AboutViewModelTests
     [Fact]
     public void Constructor_RequiresItsDependencies()
     {
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(null!, _opener.Object, _logs.Object, "1.0.0"));
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, null!, _logs.Object, "1.0.0"));
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, null!, "1.0.0"));
-        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, _logs.Object, null!));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(null!, _opener.Object, _logs.Object, "1.0.0", ""));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, null!, _logs.Object, "1.0.0", ""));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, null!, "1.0.0", ""));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, _logs.Object, null!, ""));
+        Assert.Throws<ArgumentNullException>(() => new AboutViewModel(TestStrings.English, _opener.Object, _logs.Object, "1.0.0", null!));
     }
 
     private static string Normalize(string text) => text.TrimStart('﻿').ReplaceLineEndings("\n").Trim();

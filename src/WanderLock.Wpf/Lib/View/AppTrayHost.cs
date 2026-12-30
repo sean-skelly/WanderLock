@@ -30,7 +30,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
     {
         if (_about is null)
         {
-            _about = new AboutWindow(new AboutViewModel(_strings, _urls, _logs, BuildInfo.Version));
+            _about = new AboutWindow(new AboutViewModel(_strings, _urls, _logs, BuildInfo.Version, ThirdPartyNotices.Read()));
             _about.Closed += (_, _) => _about = null;
         }
         _about.Show();

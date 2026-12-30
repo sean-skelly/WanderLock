@@ -21,20 +21,20 @@ How the app's text is organised, and how to add or update a language.
 
 ### Status (2026-12-29)
 
-Every language has all 156 strings. Two kinds of translation:
+Every language has all 157 strings. Two kinds of translation:
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
 - **Draft:** AI translations of everything else, not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
 | Language | Done | Draft | Of |
 |----------|-----:|------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 39 | 117 | 156 |
-| Japanese (`ja`) | 32 | 124 | 156 |
-| Danish (`da`) | 23 | 133 | 156 |
-| Swedish (`sv`) | 20 | 136 | 156 |
-| Norwegian Bokmål (`nb`) | 19 | 137 | 156 |
-| German (`de`) | 17 | 139 | 156 |
-| Turkish (`tr`) | 16 | 140 | 156 |
+| Chinese, Simplified (`zh-Hans`) | 39 | 118 | 157 |
+| Japanese (`ja`) | 32 | 125 | 157 |
+| Danish (`da`) | 23 | 134 | 157 |
+| Swedish (`sv`) | 20 | 137 | 157 |
+| Norwegian Bokmål (`nb`) | 19 | 138 | 157 |
+| German (`de`) | 17 | 140 | 157 |
+| Turkish (`tr`) | 16 | 141 | 157 |
 
 On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 

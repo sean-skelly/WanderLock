@@ -159,6 +159,7 @@ public static class Text
     public static readonly TextKey OtherLockAwayAndBack = new("other_lock_away_and_back");
     public static readonly TextKey OtherLockScreenWake = new("other_lock_screen_wake");
     public static readonly TextKey OtherLockNever = new("other_lock_never");
+    public static readonly TextKey ThirdPartyNotices = new("third_party_notices");
     public static readonly TextKey WhenAway = new("when_away");
     public static readonly TextKey WhenAwayLock = new("when_away_lock");
     public static readonly TextKey WhenBack = new("when_back");

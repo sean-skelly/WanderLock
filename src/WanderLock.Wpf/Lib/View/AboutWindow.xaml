@@ -6,7 +6,7 @@
         xmlns:vm="clr-namespace:WanderLock.ViewModel;assembly=WanderLock.ViewModel"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:AboutViewModel}"
-        Title="{Binding Title}" Width="560" SizeToContent="Height"
+        Title="{Binding Title}" Width="600" SizeToContent="Height"
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
     <!-- macOS AboutBox: icon, name, version, credits with links, Visit Homepage / Release Notes; plus the licence notice
          and Open Logs -->
@@ -31,6 +31,11 @@
 
         <Expander Header="{Binding LicenseHeading}" Margin="0,14,0,0">
             <TextBox Text="{Binding LicenseText, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto" Height="180" Margin="0,6,0,0"
+                     FontFamily="Consolas" FontSize="11"/>
+        </Expander>
+        <Expander Header="{Binding NoticesHeading}" Margin="0,8,0,0">
+            <TextBox Text="{Binding NoticesText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto" Height="180" Margin="0,6,0,0"
                      FontFamily="Consolas" FontSize="11"/>
         </Expander>

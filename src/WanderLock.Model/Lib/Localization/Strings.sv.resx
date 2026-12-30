@@ -772,4 +772,9 @@
     <comment>en: Open Logs
 [draft]</comment>
   </data>
+  <data name="third_party_notices" xml:space="preserve">
+    <value>Meddelanden från tredje part</value>
+    <comment>en: Third-Party Notices
+[draft]</comment>
+  </data>
 </root>
