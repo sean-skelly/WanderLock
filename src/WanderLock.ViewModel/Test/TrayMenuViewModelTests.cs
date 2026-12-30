@@ -139,7 +139,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
             "---",
             "Away Below: -80 dBm",
             "Back Above: -60 dBm",
-            "Away After: 5 seconds",
+            "Away After: 15 seconds",
             "No-Signal Timeout: 1 minute",
             "---",
             "When Away",
@@ -213,7 +213,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         MonitorViaMenu("Simulated Tag");
         _devices.SetMonitoring(Guid.NewGuid(), true, out _); // also listed as "not detected"
-        RunSeconds(8); // adds the last-lock line
+        RunSeconds(18); // adds the last-lock line
 
         AssertUniqueKeys(_tray.BuildMenu());
 
@@ -268,7 +268,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Submenu("Away Below", "-85 dBm").Invoke();
         Submenu("Back Above", "-65 dBm").Invoke();
-        Submenu("Away After", "15 seconds").Invoke();
+        Submenu("Away After", "30 seconds").Invoke();
         Submenu("No-Signal Timeout", "Do Not Lock").Invoke();
         Find(Submenu("Devices", "Minimum RSSI").Children, "-90 dBm").Invoke();
         MonitorViaMenu("Simulated Phone");
@@ -304,7 +304,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void DeviceAway_ShowsAway()
     {
         MonitorViaMenu("Simulated Tag");
-        RunSeconds(8);
+        RunSeconds(18);
 
         Assert.Equal("Simulated Tag: -81 dBm · Away", _tray.Status.Line);
         Assert.Equal(TrayIconState.Away, _tray.Status.IconState);
@@ -396,7 +396,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _settings.Change(s => s.BackDeviceRule = BackDeviceRule.AllClose);
         MonitorViaMenu("Simulated Phone");
         MonitorViaMenu("Simulated Tag");
-        RunSeconds(8); // the tag (-81 dBm) is away, the phone close: neither rule holds with "all away"
+        RunSeconds(18); // the tag (-81 dBm) is away, the phone close: neither rule holds with "all away"
 
         Assert.Equal("Detected 2/2, strongest -52 dBm · Not all present", _tray.Status.Line);
         Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
@@ -416,7 +416,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void LastLock_IsShownAfterTheDryRunLock_WithTimeAndReason()
     {
         MonitorViaMenu("Simulated Tag");
-        RunSeconds(8);
+        RunSeconds(18);
 
         var line = Assert.Single(Menu("Setup").Children, i => i.Key == "last-lock");
         Assert.Equal($"Last lock (dry run): {_wallClock:t}, away (Simulated Tag, -81 dBm)", line.Text);
@@ -430,7 +430,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void WhatHappenedLast_IsShownBelowLogDetail()
     {
         MonitorViaMenu("Simulated Tag");
-        RunSeconds(8);
+        RunSeconds(18);
 
         _automation.UnlockRequested(new UnlockRequest(SimulatedTag, -55, IsSimulated: true));
         Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock"], LogEntries().Select(i => i.Key));
@@ -461,7 +461,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         [
             "Lock the PC", "Turn Off the Display", "Pause Media While Locked", "Show a Notification",
             "---",
-            "Prevent Locking While PC Is in Use: 30 seconds",
+            "Prevent Locking While PC Is in Use: 15 seconds",
         ], texts);
     }
 
@@ -1228,7 +1228,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Submenu("Away Below", "-65 dBm").Invoke();
         MonitorViaMenu("Simulated Watch"); // -67 dBm: now weaker than the lock threshold
 
-        RunSeconds(8);
+        RunSeconds(18);
 
         Assert.Equal(-65, _settings.Settings.AwayRssiThreshold);
         Assert.Equal(TrayIconState.Away, _tray.Status.IconState);
@@ -1251,15 +1251,15 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void AwayAfter_OffersDurations_AndShowsTheOneChosen()
     {
-        Assert.True(Submenu("Away After", "5 seconds").IsChecked);
+        Assert.True(Submenu("Away After", "15 seconds").IsChecked);
         Assert.Equal(["2 seconds", "5 seconds", "15 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes"],
             Menu("Away After").Children.Select(i => i.Text));
 
-        Submenu("Away After", "15 seconds").Invoke();
+        Submenu("Away After", "30 seconds").Invoke();
 
-        Assert.Equal(15000, _settings.Settings.AwayAfter);
-        Assert.Equal("Away After: 15 seconds", Menu("Away After").Text);
-        Assert.True(Submenu("Away After", "15 seconds").IsChecked);
+        Assert.Equal(30000, _settings.Settings.AwayAfter);
+        Assert.Equal("Away After: 30 seconds", Menu("Away After").Text);
+        Assert.True(Submenu("Away After", "30 seconds").IsChecked);
     }
 
     [Theory]
@@ -1297,19 +1297,19 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         TrayMenuItem InUse() => Assert.Single(Menu("When Away").Children, i => i.Key == "in-use");
         TrayMenuItem Choice(string text) => Assert.Single(InUse().Children, i => i.Text == text);
-        Assert.Equal(["Off", "5 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes"], InUse().Children.Select(i => i.Text));
-        Assert.Equal("30 seconds", Assert.Single(InUse().Children, i => i.IsChecked).Text);
+        Assert.Equal(["Off", "5 seconds", "10 seconds", "15 seconds", "30 seconds", "1 minute"], InUse().Children.Select(i => i.Text));
+        Assert.Equal("15 seconds", Assert.Single(InUse().Children, i => i.IsChecked).Text);
 
         Choice("Off").Invoke();
         Assert.False(_settings.Settings.PreventLockWhileInUse);
         Assert.Equal("Prevent Locking While PC Is in Use: Off", InUse().Text);
         Assert.Equal("Off", Assert.Single(InUse().Children, i => i.IsChecked).Text);
 
-        Choice("2 minutes").Invoke();
+        Choice("1 minute").Invoke();
         Assert.True(_settings.Settings.PreventLockWhileInUse);
-        Assert.Equal(120_000, _settings.Settings.InUseFor);
-        Assert.Equal("Prevent Locking While PC Is in Use: 2 minutes", InUse().Text);
-        Assert.Equal("2 minutes", Assert.Single(InUse().Children, i => i.IsChecked).Text);
+        Assert.Equal(60_000, _settings.Settings.InUseFor);
+        Assert.Equal("Prevent Locking While PC Is in Use: 1 minute", InUse().Text);
+        Assert.Equal("1 minute", Assert.Single(InUse().Children, i => i.IsChecked).Text);
     }
 
     [Fact]

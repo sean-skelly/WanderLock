@@ -22,7 +22,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     public ProximityAutomationHostBluetoothTests()
     {
         _ble = new BleService(_source, NoLog.Instance, () => _now);
-        var settings = new Settings();
+        var settings = new Settings { AwayAfter = 5_000 };
         _monitor = new ProximityMonitor(() => _now, settings);
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         _power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))

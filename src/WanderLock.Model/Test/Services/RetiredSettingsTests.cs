@@ -81,7 +81,7 @@ public sealed class RetiredSettingsTests : IDisposable
         var device = Guid.NewGuid();
         var service = Load($$"""
             {
-              "DelayToLock": 15000, "LockEnabled": false, "UnlockEnabled": false, "WakeOnProximity": false, "UnlockDeviceLogic": 1,
+              "DelayToLock": 30000, "LockEnabled": false, "UnlockEnabled": false, "WakeOnProximity": false, "UnlockDeviceLogic": 1,
               "LockDeviceLogic": 1, "PreventLockWhileActive": false, "MonitoringUuids": ["{{device}}"]
             }
             """);
@@ -93,13 +93,28 @@ public sealed class RetiredSettingsTests : IDisposable
 
         void Check(Settings settings)
         {
-            Assert.Equal(15_000, settings.AwayAfter);
+            Assert.Equal(30_000, settings.AwayAfter);
             Assert.False(settings.LockWhenAway || settings.UnlockWhenBack);
             Assert.False(settings.WakeDisplayWhenBack || settings.PreventLockWhileInUse); // on by default
             Assert.Equal(BackDeviceRule.AllClose, settings.BackDeviceRule);
             Assert.Equal(AwayDeviceRule.AnyAway, settings.AwayDeviceRule);
             Assert.Equal([device], settings.MonitoredDevices);
         }
+    }
+
+    [Theory]
+    [InlineData(300_000, 60_000)] // 2 and 5 minutes were choices until 2026-12-30
+    [InlineData(120_000, 60_000)]
+    [InlineData(60_000, 60_000)]
+    [InlineData(30_000, 30_000)] // the default until then: kept, as it may have been chosen
+    [InlineData(5_000, 5_000)]
+    public void AnInUseTimeAboveAMinute_BecomesAMinute(int saved, int expected)
+    {
+        var service = Load($$"""{ "InUseFor": {{saved}}, "PreventLockWhileInUse": false, "AwayAfter": 300000 }""");
+
+        Assert.Equal(expected, service.Settings.InUseFor);
+        Assert.False(service.Settings.PreventLockWhileInUse); // off stays off
+        Assert.Equal(300_000, service.Settings.AwayAfter); // this one still offers 5 minutes
     }
 
     [Fact]

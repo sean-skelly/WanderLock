@@ -147,7 +147,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void ReadingWithAWeakSignal_DoesNotLock_BeforeTheInUseTime()
     {
-        _engine.Configure(new Settings { AwayAfter = 5_000, SignalTimeout = 60_000 }); // the default: in use for 30 s
+        _engine.Configure(new Settings { AwayAfter = 5_000, SignalTimeout = 60_000, InUseFor = 30_000 });
         for (var t = 0; t <= 29; t++)
         {
             _idle.Idle = TimeSpan.FromSeconds(t); // the last key was pressed at 0
@@ -158,6 +158,28 @@ public class ProximityAutomationEngineTests
 
         _idle.Idle = TimeSpan.FromSeconds(30);
         TickAt(30);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void WalkingAway_LocksAfterAwayAfter_WithTheDefaultTimes()
+    {
+        _engine.Configure(new Settings());
+        for (var t = 0; t <= 19; t++)
+        {
+            _idle.Idle = TimeSpan.FromSeconds(t); // the last key was pressed at 0
+            Samples(t < 5 ? -50 : -90, t, t);
+            TickAt(t);
+        }
+        Assert.Equal(0, _workstation.LockCount);
+
+        for (var t = 20; t <= 23; t++) // the signal counts as weak from 7: it is smoothed
+        {
+            _idle.Idle = TimeSpan.FromSeconds(t);
+            Samples(-90, t, t);
+            TickAt(t);
+        }
 
         Assert.Equal(1, _workstation.LockCount);
     }

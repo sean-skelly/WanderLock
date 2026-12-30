@@ -10,6 +10,9 @@ internal sealed class RetiredSettings
     /// <summary>The value of the old "Turn Off the Display Only"; any other value locked.</summary>
     private const int BlankScreen = 1;
 
+    /// <summary>The longest choice under Prevent Locking While PC Is in Use (ms); 2 and 5 minutes were choices too.</summary>
+    private const int LongestInUseFor = 60_000;
+
     /// <summary>When Away: lock the PC, or only turn the display off.</summary>
     public int UnlockStrategy { get; set; }
 
@@ -53,6 +56,8 @@ internal sealed class RetiredSettings
 
         if (WakeWithoutUnlocking)
             settings.UnlockWhenBack = false;
+
+        settings.InUseFor = Math.Min(settings.InUseFor, LongestInUseFor);
     }
 
     private void RenameTo(Settings settings)

@@ -3,7 +3,7 @@ namespace WanderLock.ViewModel;
 /// <summary>The tray menu's When Away submenu: what the app does when the user walks away.</summary>
 public sealed class WhenAwayMenu(SettingsEditor settings, IStrings strings)
 {
-    private static readonly int[] InUseSeconds = [5, 30, 60, 120, 300];
+    private static readonly int[] InUseSeconds = [5, 10, 15, 30, 60];
 
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
