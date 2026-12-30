@@ -49,8 +49,8 @@ The app isn't code-signed yet, so [Windows may warn about it or block it](./docs
 ## Help and contributing
 
 - **Something doesn't work, or you have an idea?** Look in the [user guide](./docs/USER_GUIDE.md) first, then open an [issue](https://github.com/sean-skelly/WanderLock/issues).
-- **Do you speak one of the languages?** Most translations are drafts that nobody has checked yet. [Corrections are welcome](./src/WanderLock.Model/Docs/LOCALIZATION.md#translating).
-- **Do you want to work on the code?** Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+- **Do you speak one of the languages?** Most translations are drafts that nobody has checked yet. If a text is wrong or sounds odd, open an issue and suggest a better one.
+- **Do you have a fix for the code?** Describe it in an issue. For now, only the maintainer opens pull requests. [`CONTRIBUTING.md`](./CONTRIBUTING.md) says how to build the app, and how changes are made.
 - **Coming from the Mac app?** See [what is different](./docs/FEATURE_COMPARISON.md).
 
 ## License and credits

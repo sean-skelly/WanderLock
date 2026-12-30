@@ -1,5 +1,7 @@
 # Contributing
 
+**For now, only the maintainer opens pull requests,** because the app is still at an early stage. Problems, ideas and better translations are welcome: open an [issue](https://github.com/sean-skelly/WanderLock/issues). The rest of this page says how changes are made, and how to build the app yourself.
+
 ## Issues
 
 Work is tracked in [GitHub Issues](https://github.com/sean-skelly/WanderLock/issues). Search before opening a new one. Every pull request refers to an issue; only a small fix, such as a typo, can go without one.
