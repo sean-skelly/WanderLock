@@ -55,7 +55,10 @@ public sealed partial class UnlockSupportInstaller
     /// <summary>Registered, and the registered DLL is there.</summary>
     public bool IsInstalled => InstalledDll.Length > 0;
 
-    /// <summary>The registered DLL's path, if the plug-in is registered and the DLL is there; otherwise "".</summary>
+    /// <summary>
+    /// The installed DLL's path, if it is registered and there; otherwise "". Another file registered in its place
+    /// doesn't count: the installer always puts the DLL in the same folder.
+    /// </summary>
     public string InstalledDll
     {
         get
@@ -64,7 +67,8 @@ public sealed partial class UnlockSupportInstaller
             {
                 using var provider = _hive.OpenSubKey(ProviderKey);
                 using var server = _hive.OpenSubKey($@"{ClassKey}\InprocServer32");
-                return provider is not null && server?.GetValue("") is string path && File.Exists(path) ? path : "";
+                return provider is not null && server?.GetValue("") is string path
+                    && path.Equals(TargetDll, StringComparison.OrdinalIgnoreCase) && File.Exists(TargetDll) ? TargetDll : "";
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
             {

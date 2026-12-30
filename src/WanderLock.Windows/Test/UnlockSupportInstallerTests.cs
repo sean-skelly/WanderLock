@@ -121,6 +121,17 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     }
 
     [Fact]
+    public void NotInstalled_WhenAnotherFileIsRegistered()
+    {
+        _installer.Install(NativeDll());
+        using (var server = Registry.CurrentUser.OpenSubKey($@"{_root}\{ClassKey}\InprocServer32", writable: true)!)
+            server.SetValue("", NativeDll()); // it exists, but isn't where the installer puts the plug-in
+
+        Assert.False(_installer.IsInstalled);
+        Assert.Equal("", _installer.InstalledDll);
+    }
+
+    [Fact]
     public void Install_RefusesAMissingFile_OrTheManagedBuild()
     {
         Assert.Throws<FileNotFoundException>(() => _installer.Install(Path.Combine(_dir, "nope.dll")));
