@@ -68,7 +68,7 @@ internal static class Program
         var ble = new BleService(source, log);
         ble.StartWatching();
 
-        var settings = new SettingsService(settingsFile, log);
+        var settings = new SettingsService(new SettingsFile(settingsFile), log);
         var monitor = new ProximityMonitor(() => now, settings.Settings);
         var automation = new AutomationViewModel(workstation, ble, strings, () => DateTime.Today);
         var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(), workstation, settings.Settings, automation);

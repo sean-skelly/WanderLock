@@ -4,21 +4,14 @@ namespace WanderLock.Test.Services;
 /// <see cref="SettingsService.Change"/> is the one way to change settings: it validates, replaces the settings
 /// as a whole, reports the change to its listener (<see cref="SettingsService.Listen"/>) and saves.
 /// </summary>
-public sealed class SettingsChangeTests : IDisposable
+public sealed class SettingsChangeTests
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
-    private string SettingsPath => Path.Combine(_dir, "settings.json");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
-    }
+    private readonly InMemorySettingsStore _store = new();
 
     [Fact]
     public void Change_AppliesRaisesAndSaves()
     {
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() =>
         {
@@ -29,14 +22,14 @@ public sealed class SettingsChangeTests : IDisposable
         service.Change(s => s.AwayRssiThreshold = -85);
 
         Assert.Equal(1, raised);
-        var reloaded = new SettingsService(SettingsPath, NoLog.Instance);
+        var reloaded = new SettingsService(_store, NoLog.Instance);
         Assert.Equal(-85, reloaded.Settings.AwayRssiThreshold);
     }
 
     [Fact]
     public void Change_ReplacesTheSettingsObject()
     {
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
         var before = service.Settings;
 
         service.Change(s => s.NotifyOnLock = false);
@@ -48,7 +41,7 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_KeepsEverySetting()
     {
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
         service.Change(s => s.MonitoredDevices.Add(Guid.NewGuid()));
 
         service.Change(s =>
@@ -59,7 +52,7 @@ public sealed class SettingsChangeTests : IDisposable
             s.LockWhenAway = false;
         });
 
-        var reloaded = new SettingsService(SettingsPath, NoLog.Instance);
+        var reloaded = new SettingsService(_store, NoLog.Instance);
         var r = reloaded.Settings;
         Assert.Equal(1234, r.AwayAfter);
         Assert.True(r.TurnOffDisplayWhenAway);
@@ -71,7 +64,7 @@ public sealed class SettingsChangeTests : IDisposable
     [Fact]
     public void Change_Invalid_ThrowsAndChangesNothing()
     {
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
@@ -79,19 +72,18 @@ public sealed class SettingsChangeTests : IDisposable
 
         Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
         Assert.Equal(0, raised);
-        Assert.False(File.Exists(SettingsPath));
+        Assert.Null(_store.Json);
     }
 
     [Fact]
     public void Change_WhenSavingFails_StillAppliesAndRaises_ThenThrows()
     {
-        Directory.CreateDirectory(SettingsPath); // a folder where the file should be: writing it fails
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        _store.WriteError = new UnauthorizedAccessException("Not allowed.");
+        var service = new SettingsService(_store, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
-        var error = Record.Exception(() => service.Change(s => s.NotifyOnLock = false));
-        Assert.True(error is IOException or UnauthorizedAccessException, error?.GetType().Name);
+        Assert.Throws<UnauthorizedAccessException>(() => service.Change(s => s.NotifyOnLock = false));
 
         Assert.False(service.Settings.NotifyOnLock);
         Assert.Equal(1, raised);
@@ -101,11 +93,9 @@ public sealed class SettingsChangeTests : IDisposable
     public void Load_InvalidValues_FallBackToDefaults_KeepingDevices()
     {
         var device = Guid.NewGuid();
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(SettingsPath,
-            $$"""{ "BackRssiThreshold": -90, "AwayRssiThreshold": -50, "MonitoredDevices": ["{{device}}"] }""");
+        _store.Json = $$"""{ "BackRssiThreshold": -90, "AwayRssiThreshold": -50, "MonitoredDevices": ["{{device}}"] }""";
 
-        var service = new SettingsService(SettingsPath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal(new Settings().BackRssiThreshold, service.Settings.BackRssiThreshold);
         Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
@@ -116,11 +106,9 @@ public sealed class SettingsChangeTests : IDisposable
     public void Load_AnInvalidValue_ResetsOnlyThatValue()
     {
         // Resetting everything would turn unlocking back on for a user who turned it off.
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(SettingsPath,
-            /*lang=json,strict*/ """{ "UnlockWhenBack": false, "PauseMediaWhileLocked": true, "AwayAfter": 9000, "MinimumRssi": 5 }""");
+        _store.Json = /*lang=json,strict*/ """{ "UnlockWhenBack": false, "PauseMediaWhileLocked": true, "AwayAfter": 9000, "MinimumRssi": 5 }""";
 
-        var settings = new SettingsService(SettingsPath, NoLog.Instance).Settings;
+        var settings = new SettingsService(_store, NoLog.Instance).Settings;
 
         Assert.Equal(new Settings().MinimumRssi, settings.MinimumRssi);
         Assert.False(settings.UnlockWhenBack);

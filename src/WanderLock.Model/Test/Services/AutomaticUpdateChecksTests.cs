@@ -6,7 +6,6 @@ namespace WanderLock.Test.Services;
 /// </summary>
 public sealed class AutomaticUpdateChecksTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
     private readonly SettingsService _settings;
     private readonly Mock<IReleaseSource> _source = new();
     private readonly List<TimeSpan> _delays = [];
@@ -15,7 +14,7 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
 
     public AutomaticUpdateChecksTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        _settings = new SettingsService(new InMemorySettingsStore(), NoLog.Instance);
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(/*lang=json,strict*/ """{"tag_name":"v1.2.0","html_url":"https://github.com/owner/repo/r"}""");
         var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", [".exe", ".msi"], () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
@@ -29,8 +28,6 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
     public void Dispose()
     {
         _checks.Dispose();
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
     }
 
     private void VerifyChecks(int times) =>

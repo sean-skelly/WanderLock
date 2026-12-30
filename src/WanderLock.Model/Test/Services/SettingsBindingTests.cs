@@ -4,22 +4,12 @@ namespace WanderLock.Test.Services;
 /// <see cref="SettingsBinding"/> applies the saved settings to Bluetooth and the automation engine at startup
 /// and after every change, as the macOS AppDelegate applies its preferences.
 /// </summary>
-public sealed class SettingsBindingTests : IDisposable
+public sealed class SettingsBindingTests
 {
     private static readonly Guid Followed = DeviceIdentity.IdForName("MyPhone");
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
-    private string SettingsPath => Path.Combine(_dir, "settings.json");
     private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
-    private readonly SettingsService _settings;
-
-    public SettingsBindingTests() => _settings = new SettingsService(SettingsPath, NoLog.Instance);
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
-    }
+    private readonly SettingsService _settings = new SettingsService(new InMemorySettingsStore(), NoLog.Instance);
 
     [Fact]
     public void Constructor_RegistersSavedMonitoredAndFollowedDevices()
