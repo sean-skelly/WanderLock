@@ -53,7 +53,7 @@ With two or more devices, **Away Below** and **Back Above** also let you choose 
 | **Wake the Display** | | On |
 | **Unlock the PC** | Needs unlock support, see below | On |
 | **If Locked Another Way** | What happens after Win+L, or when Windows locked the PC by itself | Unlock after you leave and come back |
-| **Unlock with Devices Recognised by Name** | Anyone can give a device the same name, so this is less safe | Off |
+| **Unlock with Devices Recognized by Name** | Anyone can give a device the same name, so this is less safe | Off |
 
 **Setup** has **Start with Windows**, unlock support, the log, and when the PC was last locked and unlocked.
 

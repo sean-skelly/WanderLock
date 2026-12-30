@@ -531,12 +531,12 @@
   </data>
   <data name="unlock_with_name_devices" xml:space="preserve">
     <value>Lås opp med enheter gjenkjent på navn</value>
-    <comment>en: Unlock with Devices Recognised by Name
+    <comment>en: Unlock with Devices Recognized by Name
 [draft]</comment>
   </data>
   <data name="unlock_with_name_devices_help" xml:space="preserve">
     <value>Hvem som helst kan gi en enhet det samme navnet. Når dette er av, låser en enhet som gjenkjennes på navnet, bare PC-en.</value>
-    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognized by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">

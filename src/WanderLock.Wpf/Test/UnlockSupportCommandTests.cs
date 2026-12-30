@@ -295,7 +295,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     [InlineData(2, "failed, there was no plug-in to install")]
     [InlineData(3, "failed, Windows denied access")]
     [InlineData(4, "failed, a file couldn't be read, written or deleted")]
-    [InlineData(5, "cancelled")]
+    [InlineData(5, "canceled")]
     [InlineData(-532462766, "ended unexpectedly, exit code -532462766")]
     public void TheExitCode_SaysInTheLogHowItWent(int exitCode, string expected)
     {

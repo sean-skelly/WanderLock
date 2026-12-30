@@ -534,12 +534,12 @@
   </data>
   <data name="unlock_with_name_devices" xml:space="preserve">
     <value>Adından tanınan cihazlarla kilidi aç</value>
-    <comment>en: Unlock with Devices Recognised by Name
+    <comment>en: Unlock with Devices Recognized by Name
 [draft]</comment>
   </data>
   <data name="unlock_with_name_devices_help" xml:space="preserve">
     <value>Herkes bir cihaza aynı adı verebilir. Bu kapalıyken, adından tanınan bir cihaz bilgisayarı yalnızca kilitler.</value>
-    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognized by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">

@@ -51,7 +51,7 @@ Phones advertise from random addresses that change. The requirement: it has to w
 A connection takes about 3 to 8 seconds, and the phone's advertisements pause for up to 15. That is why names are read only when needed.
 
 ### 16. A device recognised only by its name doesn't unlock by default
-A name is no secret: anyone can call their phone "MyPhone". Such a device therefore only locks the PC, unless the user turns on *Unlock with Devices Recognised by Name*. Devices with a fixed address unlock, as on the Mac.
+A name is no secret: anyone can call their phone "MyPhone". Such a device therefore only locks the PC, unless the user turns on *Unlock with Devices Recognized by Name*. Devices with a fixed address unlock, as on the Mac.
 
 ### 21. Gaps between weak readings count as away
 This differs from the macOS app, which starts over after a gap of 5 seconds. From far away only an odd advertisement gets through, 5 to 40 seconds apart, so with that rule a PC never locked although the phone was gone. Now a gap between two weak readings counts as weak. Close readings are still discarded after a gap, so unlocking is as strict as before. A recorded walk is kept as a test (`RecordedWalkTests`).
