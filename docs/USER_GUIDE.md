@@ -7,6 +7,7 @@ For a first setup, see the [README](../README.md#set-it-up). Everything here is 
 - [Settings](#settings)
 - [Unlocking](#unlocking)
 - [If something isn't right](#if-something-isnt-right)
+- [If the lock screen stops working](#if-the-lock-screen-stops-working)
 - [Run your own script](#run-your-own-script)
 - [Files, and removing the app](#files-and-removing-the-app)
 
@@ -58,7 +59,7 @@ With two or more devices, **Away Below** and **Back Above** also let you choose 
 
 ## Unlocking
 
-Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to your PC.
+Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to your PC. Unlock support adds a plug-in to Windows' lock screen, so also open [If the lock screen stops working](#if-the-lock-screen-stops-working) on your phone before you install it, just in case.
 
 1. Choose **Setup › Install Unlock Support…** and approve the administrator prompt.
 2. Enter your **Windows password, not your PIN**. If you sign in with a Microsoft account, it is that account's password.
@@ -106,6 +107,48 @@ The app isn't code-signed yet, so Windows doesn't know who made it.
 Choose **About WanderLock › Open Logs**. The log says why the PC was locked, or why it stayed locked. If that doesn't explain it, set **Setup › Log Detail** to **Detailed**, let it happen again, and attach that day's log to an [issue](https://github.com/sean-skelly/WanderLock/issues). The log contains no passwords, device names, or addresses, but have a look before you share it.
 
 You can also start the app with `--dry-run`. It then only shows what it would do, without locking anything.
+
+## If the lock screen stops working
+
+Unlock support is a plug-in for Windows' lock screen, and it stays there after a restart. If the plug-in ever broke the lock screen, these steps would take it out again. You need one of the two ways, not both.
+
+**Have ready:** your PIN and your Windows password, and the recovery key if your drive is encrypted (**Settings › Privacy & security › Device encryption**, or BitLocker). For a Microsoft account, the key is usually at [aka.ms/myrecoverykey](https://aka.ms/myrecoverykey).
+
+### Open the recovery menu
+
+On the lock or sign-in screen, hold **Shift** and choose **Power › Restart**. Keep holding Shift until a blue menu appears.
+
+If you can't use that screen at all, hold the PC's power button until it turns off, and turn it on again. When the Windows logo appears, turn it off the same way, and do that once more. The next start shows **Automatic Repair**; choose **Advanced options** there.
+
+### Way 1: in Safe Mode
+
+Windows doesn't use the plug-in in Safe Mode.
+
+1. Choose **Troubleshoot › Advanced options › Startup Settings › Restart**, then press **4**.
+2. Sign in. If your PIN doesn't work there, use your password.
+3. Press Win+R, type `powershell`, press **Ctrl+Shift+Enter**, and approve the prompt.
+4. Run this line. It shows nothing if it worked:
+   ```powershell
+   Remove-Item 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{BE90E997-BF1B-434F-B174-792A82582517}' -Recurse
+   ```
+5. Restart the PC.
+
+### Way 2: without signing in
+
+1. Choose **Troubleshoot › Advanced options › Command Prompt**. That isn't the "Safe Mode with Command Prompt" in the Startup Settings, where you have to sign in.
+2. Type this line. It shows nothing if it worked. If it can't find the path, try `D:` or `E:` instead of `C:`.
+   ```bat
+   ren "C:\Program Files\WanderLock\WanderLock.CredentialProvider.dll" off.dll
+   ```
+3. Type `exit`, and choose **Continue**.
+
+### Afterwards
+
+Windows starts without the plug-in, and **When Back › Unlock the PC** says "(needs setup)".
+
+- Choose **Setup › Remove Unlock Support…** to delete the rest, with the stored password.
+- After way 2, also delete `off.dll` in `C:\Program Files\WanderLock`. The app leaves it there.
+- Please [report it](https://github.com/sean-skelly/WanderLock/issues), with that day's log from **About WanderLock › Open Logs**.
 
 ## Run your own script
 
