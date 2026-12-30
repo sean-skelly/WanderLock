@@ -22,7 +22,7 @@ WanderLock works with your phone or another Bluetooth device, and judges how nea
 
 This is an early version. It has been tried with an iPhone, on Windows 11. Android phones, watches, and tags may work, but haven't been tried.
 
-You need Windows 11, or Windows 10 version 2004 or later, and a PC with Bluetooth LE.
+You need a PC with Windows 11 and Bluetooth LE. Windows 10 (version 2004 or later) may work too, but hasn't been tried.
 
 ## Set it up
 
