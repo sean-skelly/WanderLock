@@ -66,7 +66,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | Switch | Effect |
 |---|---|
 | `--dry-run` | Real Bluetooth, but the menu only shows what the app would do ("Last lock (dry run)") |
-| `--simulate` | Three made-up devices instead of Bluetooth: Phone (−52 dBm), Watch (−67) and Tag (−81). A dry run too, and without a log. Monitoring the Tag shows a lock after about 5 seconds; choose **Minimum RSSI › No Minimum** first to list it |
+| `--simulate` | Three made-up devices instead of Bluetooth: Phone (−52 dBm), Watch (−67) and Tag (−81). A dry run too, and without a log. Monitoring the Tag shows a lock after about 15 seconds; choose **Minimum RSSI › No Minimum** first to list it |
 | `--simulate --live` | Debug builds only: really locks and unlocks, with the made-up devices. Monitor the Phone only; the Tag would lock the PC again at once |
 
 ### WanderLock.Bluetooth
@@ -199,10 +199,10 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 |---|---|---|---|
 | `BackRssiThreshold` | −60 dBm | `LockWhenAway` / `UnlockWhenBack` | on |
 | `AwayRssiThreshold` | −80 dBm | `MinimumRssi` | −70 dBm (null: none) |
-| `AwayAfter` | 5000 ms | `TurnOffDisplayWhenAway` | off |
+| `AwayAfter` | 15000 ms | `TurnOffDisplayWhenAway` | off |
 | `SignalTimeout` | 60000 ms | `WakeDisplayWhenBack` | on |
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
-| `PreventLockWhileInUse`, `InUseFor` | on, 30000 ms | `NotifyOnLock` | on |
+| `PreventLockWhileInUse`, `InUseFor` | on, 15000 ms | `NotifyOnLock` | on |
 | `BackDeviceRule` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
 | `AwayDeviceRule` | all away | `MonitoredDevices`, `FollowedDevices` | empty |
 | `OtherLockUnlock` | away and back | `LastUpdateCheck`, `PendingUpdate` | none |

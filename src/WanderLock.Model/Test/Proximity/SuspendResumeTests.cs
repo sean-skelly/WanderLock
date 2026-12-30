@@ -17,7 +17,7 @@ public class SuspendResumeTests
 
     public SuspendResumeTests()
     {
-        var settings = new Settings(); // 5 s delay, 60 s signal timeout
+        var settings = new Settings { AwayAfter = 5_000 }; // 5 s delay, 60 s signal timeout
         _workstation.Setup(w => w.Lock()).Returns(true);
         _monitor = new ProximityMonitor(() => _now, settings);
         _engine = new ProximityAutomationEngine(_monitor,
@@ -117,7 +117,7 @@ public class SuspendResumeTests
 
     private void MonitorPhoneAndWatch(AwayDeviceRule lockLogic, BackDeviceRule unlockLogic = BackDeviceRule.AnyClose)
     {
-        _engine.Configure(new Settings { AwayDeviceRule = lockLogic, BackDeviceRule = unlockLogic });
+        _engine.Configure(new Settings { AwayAfter = 5_000, AwayDeviceRule = lockLogic, BackDeviceRule = unlockLogic });
         _monitor.SetMonitoredDevices([Phone, Watch]);
     }
 
@@ -206,7 +206,7 @@ public class SuspendResumeTests
     [Fact]
     public void ADeviceAddedWhileSuspended_IsNotAway()
     {
-        _engine.Configure(new Settings { AwayDeviceRule = AwayDeviceRule.AnyAway });
+        _engine.Configure(new Settings { AwayAfter = 5_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.Suspend();
         _monitor.SetMonitoredDevices([Phone, Watch]);
         _monitor.Resume();
@@ -238,7 +238,7 @@ public class SuspendResumeTests
         var idleTime = TimeSpan.Zero;
         var idle = new Mock<IIdleTimeSource>();
         idle.Setup(i => i.GetIdleTime()).Returns(() => idleTime);
-        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { PreventLockWhileInUse = true },
+        using var engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, new Settings { AwayAfter = 5_000, PreventLockWhileInUse = true },
             AutomationReactions.None);
         for (var i = 0; i < 6; i++)
         {

@@ -70,9 +70,10 @@ public class Settings
     public int AwayRssiThreshold { get; set; } = -80;
 
     /// <summary>
-    /// Away After: how long a device must measure weaker than <see cref="AwayRssiThreshold"/> before it counts as away (ms)
+    /// Away After: how long a device must measure weaker than <see cref="AwayRssiThreshold"/> before it counts as away (ms).
+    /// Longer than the Mac's 5 seconds, so that a short dip in the signal doesn't lock the PC (DECISIONS.md 24)
     /// </summary>
-    public int AwayAfter { get; set; } = 5000;
+    public int AwayAfter { get; set; } = 15_000;
 
     /// <summary>
     /// No-Signal Timeout: how long without a valid reading before a device counts as lost (ms)
@@ -92,9 +93,10 @@ public class Settings
 
     /// <summary>
     /// With <see cref="PreventLockWhileInUse"/>: how long after the last keyboard or mouse input the PC still counts as in
-    /// use (ms). The Mac uses Away After for this, which locks out someone who is only reading
+    /// use (ms). The Mac uses Away After for this, which locks out someone who is only reading.
+    /// Not longer than <see cref="AwayAfter"/> by default, so that it doesn't delay the lock after the user left (DECISIONS.md 24)
     /// </summary>
-    public int InUseFor { get; set; } = 30_000;
+    public int InUseFor { get; set; } = 15_000;
 
     /// <summary>
     /// Which monitored devices must be close to count as present

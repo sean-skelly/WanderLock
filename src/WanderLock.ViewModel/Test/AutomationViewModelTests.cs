@@ -12,7 +12,7 @@ public class AutomationViewModelTests
 
     public AutomationViewModelTests()
     {
-        _monitor = new ProximityMonitor(() => _now, new Settings());
+        _monitor = new ProximityMonitor(() => _now, new Settings { AwayAfter = 5_000 });
         _ble.StartWatching(); // the simulated devices, with their names
     }
 
@@ -23,14 +23,14 @@ public class AutomationViewModelTests
     {
         var vm = new AutomationViewModel(workstation, _ble, TestStrings.English, () => _wallClock);
         var engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            workstation, settings ?? new Settings(), vm);
+            workstation, settings ?? new Settings { AwayAfter = 5_000 }, vm);
         if (settings is not null)
             _monitor.Configure(settings);
         return (vm, engine);
     }
 
     private static Settings OnlyTheDisplay(bool wakes = true) =>
-        new() { LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = wakes };
+        new() { AwayAfter = 5_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = wakes };
 
     /// <summary>Feed the device one sample per second for the given number of seconds.</summary>
     private void Samples(Guid device, int rssi, int seconds)

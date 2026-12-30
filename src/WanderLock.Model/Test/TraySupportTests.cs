@@ -56,7 +56,7 @@ public class TraySupportTests
     [Fact]
     public void LockDisabled_NeverLocks()
     {
-        var (monitor, engine, workstation, advance) = CreateEngine(new Settings { LockWhenAway = false });
+        var (monitor, engine, workstation, advance) = CreateEngine(new Settings { AwayAfter = 5_000, LockWhenAway = false });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 
@@ -69,13 +69,13 @@ public class TraySupportTests
     [Fact]
     public void ReenablingLock_LocksOnTheNextAwayEvidence()
     {
-        var settings = new Settings { LockWhenAway = false };
+        var settings = new Settings { AwayAfter = 5_000, LockWhenAway = false };
         var (monitor, engine, workstation, advance) = CreateEngine(settings);
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
         Samples(monitor, engine, advance, phone, -55, 3);
 
-        engine.Configure(new Settings());
+        engine.Configure(new Settings { AwayAfter = 5_000 });
         Samples(monitor, engine, advance, phone, -90, 10);
 
         Assert.Equal(["lock"], workstation.Actions);
@@ -85,7 +85,7 @@ public class TraySupportTests
     public void WithoutWakeTheDisplay_TheDisplayStaysOff()
     {
         var (monitor, engine, workstation, advance) = CreateEngine(
-            new Settings { LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = false });
+            new Settings { AwayAfter = 5_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = false });
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);
 

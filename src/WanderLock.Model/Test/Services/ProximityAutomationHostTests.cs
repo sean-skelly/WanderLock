@@ -14,7 +14,7 @@ public sealed class ProximityAutomationHostTests : IDisposable
 
     public ProximityAutomationHostTests()
     {
-        var settings = new Settings(); // macOS defaults: lock below −80 dBm after 5 s
+        var settings = new Settings { AwayAfter = 5_000 }; // lock below −80 dBm
         _monitor = new ProximityMonitor(() => _now, settings);
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation, settings, AutomationReactions.None);
         _host = new ProximityAutomationHost(_ble, _monitor, _engine, TestSignalLog.For(_monitor), Mock.Of<ISystemPowerEvents>(), NoLog.Instance);

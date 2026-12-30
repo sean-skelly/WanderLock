@@ -14,7 +14,6 @@ public class SettingsTests
 
         Assert.Equal(-60, settings.BackRssiThreshold);
         Assert.Equal(-80, settings.AwayRssiThreshold);
-        Assert.Equal(5000, settings.AwayAfter);
         Assert.Equal(60000, settings.SignalTimeout);
         Assert.True(settings.LockOnSignalLoss);
         Assert.Equal(BackDeviceRule.AnyClose, settings.BackDeviceRule);
@@ -37,7 +36,16 @@ public class SettingsTests
     public void LockingWhileInUse_IsPrevented_ByDefault() // "preventLockWhileActive" is off on the Mac
     {
         Assert.True(new Settings().PreventLockWhileInUse);
-        Assert.Equal(30_000, new Settings().InUseFor); // the Mac has no time of its own for it: it takes Away After
+        Assert.Equal(15_000, new Settings().InUseFor); // the Mac has no time of its own for it: it takes Away After
+    }
+
+    [Fact]
+    public void AwayAfter_DecidesWhenToLock_ByDefault() // DECISIONS.md 24; it is 5 seconds on the Mac
+    {
+        var settings = new Settings();
+
+        Assert.Equal(15_000, settings.AwayAfter);
+        Assert.True(settings.InUseFor <= settings.AwayAfter);
     }
 
     [Theory]
@@ -48,7 +56,7 @@ public class SettingsTests
         var settings = JsonSerializer.Deserialize<Settings>(json)!;
 
         Assert.Equal(prevents, settings.PreventLockWhileInUse);
-        Assert.Equal(30_000, settings.InUseFor);
+        Assert.Equal(15_000, settings.InUseFor);
     }
 
     [Theory]
@@ -61,7 +69,7 @@ public class SettingsTests
 
         settings.ResetInvalidValues();
 
-        Assert.Equal(30_000, settings.InUseFor);
+        Assert.Equal(15_000, settings.InUseFor);
     }
 
     [Fact]
