@@ -342,6 +342,32 @@ public sealed class UpdateCheckerTests
         _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Never());
     }
 
+    // --- Settings that can't be saved: only logged, by the settings service ---
+
+    [Fact]
+    public async Task AtStartup_AnInstalledUpdateIsForgotten_EvenIfThatCantBeSaved()
+    {
+        await Create("1.2.0").CheckNowAsync(TestContext.Current.CancellationToken);
+        _store.WriteError = new UnauthorizedAccessException("The file is read-only.");
+
+        var upgraded = Create("1.3.0"); // must not throw: the app would not start
+
+        Assert.Null(upgraded.PendingUpdate);
+        Assert.Null(_settings.Settings.PendingUpdate);
+    }
+
+    [Fact]
+    public async Task CheckIfDue_NotifiesOfAnUpdate_EvenIfThatCantBeSaved()
+    {
+        _store.WriteError = new IOException("The disk is full.");
+        var checker = Create();
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
+        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", "Update is available."), Times.Once());
+    }
+
     // --- The pending update ---
 
     [Fact]

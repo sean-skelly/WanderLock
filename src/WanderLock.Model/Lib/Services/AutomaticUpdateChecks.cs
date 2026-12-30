@@ -52,7 +52,7 @@ public sealed class AutomaticUpdateChecks(UpdateChecker checker, Func<TimeSpan, 
                 await _delay(delay, token);
             await _checker.CheckIfDueAsync(token);
         }
-        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
         }
     }

@@ -99,16 +99,6 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
     /// </summary>
     private async Task CheckForUpdatesAsync()
     {
-        UpdateCheckResult result;
-        try
-        {
-            result = await _updates.CheckNowAsync();
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // The check worked but its result couldn't be saved.
-            result = new UpdateCheckResult(UpdateCheckStatus.Failed, Error: ex.Message);
-        }
-        _host.ShowUpdateResult(result);
+        _host.ShowUpdateResult(await _updates.CheckNowAsync());
     }
 }

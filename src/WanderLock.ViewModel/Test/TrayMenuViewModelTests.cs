@@ -1459,7 +1459,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     [Fact]
-    public void CheckForUpdates_WhenTheResultCantBeSaved_ShowsAFailure()
+    public void CheckForUpdates_ShowsTheResult_EvenIfItCantBeSaved()
     {
         UseUpdates();
         _store.WriteError = new IOException("The disk is full.");
@@ -1468,8 +1468,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Find(Updates().Children, "Check for Updates…").Invoke();
 
-        Assert.Equal(UpdateCheckStatus.Failed, shown?.Status);
-        Assert.False(string.IsNullOrEmpty(shown?.Error));
+        Assert.Equal(UpdateCheckStatus.Available, shown?.Status);
+        Assert.Equal("v1.3.0", shown?.Version);
     }
 
     [Fact]

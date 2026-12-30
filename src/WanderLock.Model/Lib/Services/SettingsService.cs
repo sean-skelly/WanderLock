@@ -110,10 +110,9 @@ public sealed class SettingsService : ISettingsService
     /// Change settings: <paramref name="change"/> edits a copy, which is validated, replaces <see cref="Settings"/>,
     /// reports the change and is saved.
     /// </summary>
+    /// <returns>Why it couldn't be saved, or empty. The change applies either way, until the app stops, and the log has the error.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The result is invalid; nothing changed.</exception>
-    /// <exception cref="IOException">Saving failed; the change is applied but not saved.</exception>
-    /// <exception cref="UnauthorizedAccessException">Saving failed; the change is applied but not saved.</exception>
-    public void Change(Action<Settings> change)
+    public string Change(Action<Settings> change)
     {
         ArgumentNullException.ThrowIfNull(change);
         var updated = Settings.Clone();
@@ -128,11 +127,12 @@ public sealed class SettingsService : ISettingsService
         try
         {
             Save();
+            return "";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _log.Problem("Saving the settings failed, so they apply only until the app stops", ex);
-            throw;
+            return ex.Message;
         }
     }
 }
