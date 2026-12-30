@@ -12,7 +12,7 @@ public sealed class SettingsFile(string path) : ISettingsStore
 {
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
     private readonly string _newPath = path + ".new";
-    private readonly string _copyPath = Path.ChangeExtension(path, ".unreadable" + Path.GetExtension(path));
+    private readonly string _backupPath = Path.ChangeExtension(path, ".unreadable" + Path.GetExtension(path));
     private readonly Lock _lock = new();
 
     public string? Read()
@@ -23,13 +23,13 @@ public sealed class SettingsFile(string path) : ISettingsStore
         }
     }
 
-    /// <summary>Kept beside the file, as <c>settings.unreadable.json</c>.</summary>
-    public void KeepCopy()
+    /// <summary>The backup is beside the file, called <c>settings.unreadable.json</c>.</summary>
+    public void MakeBackup()
     {
         lock (_lock)
         {
             if (File.Exists(_path))
-                File.Copy(_path, _copyPath, overwrite: true);
+                File.Copy(_path, _backupPath, overwrite: true);
         }
     }
 

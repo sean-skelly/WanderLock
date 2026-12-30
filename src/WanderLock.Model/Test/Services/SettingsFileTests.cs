@@ -100,42 +100,42 @@ public sealed class SettingsFileTests : IDisposable
         Assert.Single(_dir.GetFiles());
     }
 
-    // ----- Keeping a copy -----
+    // ----- Backing up -----
 
     [Fact]
-    public void ACopy_IsKeptBesideTheFile_AndReplacesAnEarlierOne()
+    public void ABackup_IsBesideTheFile_AndReplacesAnEarlierOne()
     {
         var file = new SettingsFile(FilePath);
-        var copy = Path.Combine(_dir.FullName, "settings.unreadable.json");
+        var backup = Path.Combine(_dir.FullName, "settings.unreadable.json");
 
         foreach (var content in new[] { "damaged", "damaged again" })
         {
             File.WriteAllText(FilePath, content);
-            file.KeepCopy();
-            Assert.Equal(content, File.ReadAllText(copy));
+            file.MakeBackup();
+            Assert.Equal(content, File.ReadAllText(backup));
             Assert.Equal(content, file.Read()); // still there
         }
     }
 
     [Fact]
-    public void WithoutAFile_ThereIsNothingToKeep()
+    public void WithoutAFile_ThereIsNothingToBackUp()
     {
-        new SettingsFile(FilePath).KeepCopy();
+        new SettingsFile(FilePath).MakeBackup();
 
         Assert.Empty(_dir.GetFiles());
     }
 
     [Fact]
-    public void AFileThatAnotherProgramHolds_CantBeKept()
+    public void AFileThatAnotherProgramHolds_CantBeBackedUp()
     {
         File.WriteAllText(FilePath, "{ }");
         using var held = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        Assert.Throws<IOException>(() => new SettingsFile(FilePath).KeepCopy());
+        Assert.Throws<IOException>(() => new SettingsFile(FilePath).MakeBackup());
     }
 
     [Fact]
-    public void ADamagedFile_IsKept_WhenTheSettingsServiceSaves()
+    public void ADamagedFile_IsBackedUp_WhenTheSettingsServiceSaves()
     {
         File.WriteAllText(FilePath, "\0\0\0\0");
 

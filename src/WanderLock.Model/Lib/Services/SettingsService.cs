@@ -92,16 +92,16 @@ public sealed class SettingsService : ISettingsService
     }
 
     /// <summary>
-    /// Save the current settings. What couldn't be read is kept first, since it may hold the user's devices; if that fails,
-    /// it isn't replaced either.
+    /// Save the current settings. What couldn't be read is backed up first, since it may hold the user's devices; if that
+    /// fails, it isn't replaced either.
     /// </summary>
     private void Save()
     {
         if (_savedIsUnreadable)
         {
-            _store.KeepCopy();
+            _store.MakeBackup();
             _savedIsUnreadable = false;
-            _log.Info($"Kept a copy of the settings file that couldn't be read");
+            _log.Info($"Backed up the settings file that couldn't be read");
         }
         _store.Write(JsonSerializer.Serialize(Settings, WriteOptions));
     }

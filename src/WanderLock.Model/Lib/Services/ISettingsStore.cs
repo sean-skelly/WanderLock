@@ -12,12 +12,12 @@ public interface ISettingsStore
     string? Read();
 
     /// <summary>
-    /// Keep a copy of what is saved, because it couldn't be read and the next <see cref="Write"/> replaces it. A copy kept
-    /// earlier is replaced; with nothing saved, there is nothing to keep.
+    /// Back up what is saved, because it couldn't be read and the next <see cref="Write"/> replaces it. An earlier backup
+    /// is replaced; with nothing saved, there is nothing to back up.
     /// </summary>
-    /// <exception cref="IOException">It can't be copied.</exception>
-    /// <exception cref="UnauthorizedAccessException">It can't be copied.</exception>
-    void KeepCopy();
+    /// <exception cref="IOException">It can't be backed up.</exception>
+    /// <exception cref="UnauthorizedAccessException">It can't be backed up.</exception>
+    void MakeBackup();
 
     /// <summary>Save this instead of what was saved before.</summary>
     /// <exception cref="IOException">Saving failed.</exception>
