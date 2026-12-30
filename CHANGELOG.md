@@ -12,6 +12,7 @@ The first public release. It is an early version that has been tried with an iPh
 - **Wakes the display when you come back.**
 - **Can unlock the PC too.** This is optional, and has to be set up first. It makes your phone a key to your PC, so read [Is it safe?](https://github.com/sean-skelly/WanderLock#is-it-safe) before you turn it on.
 - **Can run your own PowerShell script** when it locks or unlocks the PC.
+- **Can tell you about new versions,** and says when one is important. Automatic checks are off until you turn them on under **Setup › Updates**, and nothing is installed by itself.
 - **Stays next to the clock,** with every setting in its menu, in eight languages. Most of the translations are drafts.
 
 The [user guide](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md) explains the settings, and what to do if something isn't right.

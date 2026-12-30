@@ -19,10 +19,9 @@ public sealed class AppServices : IDisposable
     public const string ReleasesRepository = "sean-skelly/WanderLock";
 
     /// <summary>
-    /// Update checks are built but off while the repository is private: GitHub's unauthenticated API can't see
-    /// its releases (DECISIONS.md 11). Set to true once it is public; the Updates submenu then appears.
+    /// Whether the menu has the Updates submenu. The automatic checks in it are a setting, off until the user turns them on.
     /// </summary>
-    public const bool UpdateChecksEnabled = false;
+    public const bool UpdateChecksEnabled = true;
 
     /// <summary>What an update can be downloaded as, the best first: the single exe (DECISIONS.md 13).</summary>
     private static readonly string[] DownloadTypes = [".exe", ".msi", ".zip"];

@@ -56,6 +56,16 @@ public sealed class AppTrayHostTests
         Assert.Equal([UpdateChoice.OpenReleases, UpdateChoice.Cancel], UpdatePrompt.Choices(withoutDownload));
     }
 
+    [Theory]
+    [InlineData(false, "Update Available")]
+    [InlineData(true, "Important Update Available")]
+    public void TheUpdateDialog_SaysWhenAnUpdateIsImportant(bool isImportant, string expected) // UPD-12
+    {
+        var result = new UpdateCheckResult(UpdateCheckStatus.Available, "2.0", Download, Releases, IsImportant: isImportant);
+
+        Assert.Equal(expected, TestStrings.English[UpdatePrompt.Heading(result)]);
+    }
+
     [Fact]
     public void EachUpdateChoice_OpensItsOwnPage_AndCancelOpensNothing()
     {

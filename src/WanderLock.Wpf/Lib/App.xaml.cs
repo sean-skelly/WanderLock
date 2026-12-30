@@ -95,7 +95,7 @@ public partial class App : Application
         var status = services.Automation;
         var identifyLog = services.IdentifyLog;
         host.Start();
-        // Startup check now, then two seconds after each unlock (does nothing while update checks are off).
+        // Startup check now, then two seconds after each unlock (does nothing unless the user turned automatic checks on).
         _ = services.UpdateChecks.StartAsync();
 
         _automationTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };

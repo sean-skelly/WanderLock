@@ -33,6 +33,17 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
+    public void Updates_AreInTheMenu_WithAutomaticChecksOff() // UPD-1, UPD-2
+    {
+        var english = _services.Strings;
+        var setup = _services.TrayMenu.BuildMenu().Single(i => i.Text == english[Text.Setup]);
+        var updates = setup.Children.Single(i => i.Key == "updates");
+
+        Assert.Equal([english[Text.AutomaticallyCheckForUpdates], english[Text.CheckForUpdates]], updates.Children.Select(i => i.Text));
+        Assert.False(updates.Children[0].IsChecked);
+    }
+
+    [Fact]
     public void ThePassword_IsBesideTheGivenSettings()
     {
         Assert.False(_services.Passwords.HasPassword);

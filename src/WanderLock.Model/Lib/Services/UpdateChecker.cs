@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 namespace WanderLock.Services;
 
@@ -14,7 +13,8 @@ public interface IReleaseSource
 
 public sealed record ReleaseAsset(string Name, Uri DownloadUrl);
 
-public sealed record ReleaseInfo(string Version, Uri ReleaseUrl, IReadOnlyList<ReleaseAsset> Assets);
+/// <param name="ImportantBefore">The versions it is important for, as <see cref="ImportantUpdateLine.Read"/> gives them.</param>
+public sealed record ReleaseInfo(string Version, Uri ReleaseUrl, IReadOnlyList<ReleaseAsset> Assets, string ImportantBefore = "");
 
 public enum UpdateCheckStatus
 {
@@ -24,13 +24,15 @@ public enum UpdateCheckStatus
 }
 
 /// <summary>The outcome of a check (macOS <c>UpdateCheckResult</c>).</summary>
+/// <param name="IsImportant">Whether the update shouldn't wait: it fixes a security problem of this version, or this is a beta.</param>
 public sealed record UpdateCheckResult(
-    UpdateCheckStatus Status, string? Version = null, Uri? DownloadUrl = null, Uri? ReleaseUrl = null, string? Error = null);
+    UpdateCheckStatus Status, string? Version = null, Uri? DownloadUrl = null, Uri? ReleaseUrl = null, string? Error = null, bool IsImportant = false);
 
 /// <summary>
 /// Checks GitHub for a newer release, a port of the macOS <c>checkUpdate.swift</c>: automatic checks at most once
 /// a day (at startup and after unlock, while "Automatically Check for Updates" is on), a forced check from the
-/// menu, one notification per run, and a pending update remembered until that version is installed.
+/// menu, one notification per run, and a pending update remembered until that version is installed. New here: an important
+/// update is called that, and gets a notification of its own. The rules are in docs/requirements/functional/updates.md.
 /// </summary>
 public sealed class UpdateChecker
 {
@@ -47,11 +49,12 @@ public sealed class UpdateChecker
     private readonly IStrings _strings;
     private readonly ILog _log;
     private bool _notified;
+    private string? _importantNotified; // the important update the user has been told about in this run
 
-    /// <param name="currentVersion">This app's version, e.g. "1.2.0".</param>
+    /// <param name="currentVersion">This app's full version, e.g. "1.2.0" or "1.2.0-beta.1".</param>
     /// <param name="downloadTypes">The files this system can install, the best first: ".exe", ".msi".</param>
     /// <param name="log">Told about a check that failed: an automatic one shows nothing.</param>
-    /// <param name="enabled">False while the releases can't be read (DECISIONS.md 11: the repository is private).</param>
+    /// <param name="enabled">False for an app without update checks.</param>
     public UpdateChecker(IReleaseSource source, ISettingsService settings, string currentVersion,
         IReadOnlyList<string> downloadTypes, Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
     {
@@ -77,54 +80,19 @@ public sealed class UpdateChecker
 
     /// <summary>A newer release found earlier, while automatic checks are on (macOS <c>pendingUpdate()</c>).</summary>
     public PendingUpdate? PendingUpdate =>
-        _settings.Settings.AutoCheckUpdates && _settings.Settings.PendingUpdate is { } pending
+        _settings.Settings.CheckForUpdatesAutomatically && _settings.Settings.PendingUpdate is { } pending
             && IsNewer(pending.Version, CurrentVersion)
             ? pending
             : null;
+
+    /// <summary>Whether <see cref="PendingUpdate"/> is there, and important for this version.</summary>
+    public bool PendingUpdateIsImportant => PendingUpdate is { } pending && IsImportant(pending.ImportantBefore);
 
     /// <summary>
     /// The menu's Check for Updates…: always contacts GitHub, remembers or clears the pending update, and
     /// doesn't notify (the caller shows the result).
     /// </summary>
     public async Task<UpdateCheckResult> CheckNowAsync(CancellationToken cancellationToken = default)
-    {
-        var result = await CheckAsync(cancellationToken);
-        if (result.Status == UpdateCheckStatus.Available)
-            SetPending(new PendingUpdate(result.Version!, result.DownloadUrl?.OriginalString, result.ReleaseUrl!.OriginalString));
-        else if (result.Status == UpdateCheckStatus.UpToDate)
-            SetPending(null);
-        return result;
-    }
-
-    /// <summary>
-    /// An automatic check (macOS <c>runAutomaticUpdateCheck</c>): only while automatic checks are on, at most
-    /// once a day and until one notification has been shown in this run; failures are silent.
-    /// </summary>
-    public async Task CheckIfDueAsync(CancellationToken cancellationToken = default)
-    {
-        if (!IsEnabled)
-            return;
-        if (!_settings.Settings.AutoCheckUpdates)
-        {
-            SetPending(null);
-            return;
-        }
-        if (_notified)
-            return;
-        // A last check in the future means the clock was ahead then: it doesn't count.
-        if (_settings.Settings.LastUpdateCheck is { } last && _now() - last is var since
-            && since >= TimeSpan.Zero && since < Interval)
-            return;
-
-        var result = await CheckNowAsync(cancellationToken);
-        if (result.Status == UpdateCheckStatus.Available && !_notified)
-        {
-            _notified = true;
-            _toasts.Show(ToastTag, AppInfo.Name, _strings[Text.NotificationUpdateAvailable]);
-        }
-    }
-
-    private async Task<UpdateCheckResult> CheckAsync(CancellationToken cancellationToken)
     {
         string json;
         try
@@ -144,13 +112,58 @@ public sealed class UpdateChecker
             return new UpdateCheckResult(UpdateCheckStatus.Failed, Error: _strings[Text.UpdateInvalidResponse]);
         }
 
-        _settings.Change(s => s.LastUpdateCheck = _now());
         var isNewer = IsNewer(release.Version, CurrentVersion);
-        _log.Info($"Update check: {(isNewer ? $"{release.Version} is available" : "this version is up to date")}");
+        var isImportant = isNewer && IsImportant(release.ImportantBefore);
+        var download = PickDownload(release.Assets, _downloadTypes);
+        _settings.Change(s =>
+        {
+            s.LastUpdateCheck = _now();
+            s.PendingUpdate = isNewer
+                ? new PendingUpdate(release.Version, download?.OriginalString, release.ReleaseUrl.OriginalString, release.ImportantBefore)
+                : null;
+        }); // if it can't be saved, it still applies until the app stops
+        _log.Info($"Update check: {(isNewer ? $"{release.Version} is available{(isImportant ? ", and important" : "")}" : "this version is up to date")}");
         return isNewer
-            ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, PickDownload(release.Assets, _downloadTypes), release.ReleaseUrl)
+            ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, download, release.ReleaseUrl, IsImportant: isImportant)
             : new UpdateCheckResult(UpdateCheckStatus.UpToDate, release.Version, ReleaseUrl: release.ReleaseUrl);
     }
+
+    /// <summary>
+    /// An automatic check (macOS <c>runAutomaticUpdateCheck</c>): only while automatic checks are on, and at most once a
+    /// day; failures are silent. It notifies once in this run, and once more for each important update. So it goes on
+    /// checking after a notification, unlike the macOS app.
+    /// </summary>
+    public async Task CheckIfDueAsync(CancellationToken cancellationToken = default)
+    {
+        if (!IsEnabled)
+            return;
+        if (!_settings.Settings.CheckForUpdatesAutomatically)
+        {
+            SetPending(null);
+            return;
+        }
+        // A last check in the future means the clock was ahead then: it doesn't count.
+        if (_settings.Settings.LastUpdateCheck is { } last && _now() - last is var since
+            && since >= TimeSpan.Zero && since < Interval)
+            return;
+
+        var result = await CheckNowAsync(cancellationToken);
+        if (result.Status != UpdateCheckStatus.Available || (result.IsImportant ? _importantNotified == result.Version : _notified))
+            return;
+        _notified = true;
+        if (result.IsImportant)
+            _importantNotified = result.Version;
+        _toasts.Show(ToastTag, AppInfo.Name,
+            _strings[result.IsImportant ? Text.NotificationImportantUpdateAvailable : Text.NotificationUpdateAvailable]);
+    }
+
+    /// <summary>
+    /// Whether an update shouldn't wait: this version has a security problem that it fixes, or is a beta that a final release
+    /// replaces (every release offered is a final one).
+    /// </summary>
+    private bool IsImportant(string importantBefore) =>
+        ImportantUpdateLine.AppliesTo(importantBefore, CurrentVersion)
+        || (AppVersion.TryParse(CurrentVersion, out var current) && !current.IsFinal);
 
     private void SetPending(PendingUpdate? pending)
     {
@@ -200,36 +213,25 @@ public sealed class UpdateChecker
                         assets.Add(new ReleaseAsset(name, downloadUrl));
                 }
             }
-            return new ReleaseInfo(version, releaseUrl, assets);
+            var importantBefore = TryGetString(root, "body", out var notes) ? ImportantUpdateLine.Read(notes) : "";
+            return new ReleaseInfo(version, releaseUrl, assets, importantBefore);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException) // or a text with half a character
         {
             return null;
         }
     }
 
     /// <summary>
-    /// Whether <paramref name="release"/> is newer than <paramref name="current"/>, comparing only the version
-    /// number at the start (after an optional "v"): a pre-release or build suffix such as "-beta.2" or "+abc123"
-    /// is ignored, so "v1.3.0-beta" is not newer than 1.3.0. A tag without a number is never an update. macOS
-    /// treats any different version as an update; here an older one isn't.
+    /// Whether to offer <paramref name="release"/> to someone who has <paramref name="current"/>: a final release that is
+    /// newer, also than a beta with the same number. A beta is never offered, nor is a tag without a number. macOS treats
+    /// any different version as an update; here an older one isn't.
     /// </summary>
     public static bool IsNewer(string release, string current) =>
-        TryParseVersion(release, out var releaseVersion)
-        && TryParseVersion(current, out var currentVersion)
-        && releaseVersion > currentVersion;
-
-    private static readonly Regex LeadingVersion = new(@"^[vV]?(\d+(?:\.\d+){0,3})", RegexOptions.CultureInvariant);
-
-    private static bool TryParseVersion(string text, out Version version)
-    {
-        version = new Version();
-        var match = LeadingVersion.Match(text.Trim());
-        if (!match.Success || !Version.TryParse(Pad(match.Groups[1].Value), out var parsed))
-            return false;
-        version = parsed;
-        return true;
-    }
+        AppVersion.TryParse(release, out var releaseVersion)
+        && AppVersion.TryParse(current, out var currentVersion)
+        && releaseVersion.IsFinal
+        && currentVersion.IsOlderThan(releaseVersion);
 
     /// <summary>
     /// The asset to download (the macOS app picks the .dmg): one of the first type there is, or null.
@@ -244,14 +246,6 @@ public sealed class UpdateChecker
         }
         return null;
     }
-
-    // "1.2" and "1.2.0" are the same version.
-    private static string Pad(string version) => version.Count(ch => ch == '.') switch
-    {
-        0 => version + ".0.0",
-        1 => version + ".0",
-        _ => version,
-    };
 
     private static bool TryGetString(JsonElement element, string name, out string value)
     {

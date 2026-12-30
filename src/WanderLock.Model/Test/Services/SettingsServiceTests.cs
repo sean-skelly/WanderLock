@@ -40,12 +40,12 @@ public sealed class SettingsServiceTests
     [Fact]
     public void Settings_ReflectsValuesLoadedFromFile()
     {
-        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -55, "AutoCheckUpdates": false }""";
+        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -55, "NotifyOnLock": false }""";
 
         var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal(-55, service.Settings.BackRssiThreshold);
-        Assert.False(service.Settings.AutoCheckUpdates);
+        Assert.False(service.Settings.NotifyOnLock);
     }
 
     // ----- A damaged file: the bad entries go, everything else stays -----
@@ -226,7 +226,7 @@ public sealed class SettingsServiceTests
         {
             s.BackRssiThreshold = -50;
             s.AwayRssiThreshold = -80;
-            s.AutoCheckUpdates = false;
+            s.CheckForUpdatesAutomatically = true;
             s.SignalTimeout = 9000;
         });
 
@@ -235,7 +235,7 @@ public sealed class SettingsServiceTests
 
         Assert.Equal(-50, s.BackRssiThreshold);
         Assert.Equal(-80, s.AwayRssiThreshold);
-        Assert.False(s.AutoCheckUpdates);
+        Assert.True(s.CheckForUpdatesAutomatically);
         Assert.Equal(9000, s.SignalTimeout);
     }
 

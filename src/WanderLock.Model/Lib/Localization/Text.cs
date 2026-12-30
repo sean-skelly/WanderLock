@@ -57,6 +57,7 @@ public static class Text
     public static readonly TextKey EnterPassword = new("enter_password");
     public static readonly TextKey Farther = new("farther");
     public static readonly TextKey IdentifyNearby = new("identify_nearby");
+    public static readonly TextKey ImportantUpdateAvailableTitle = new("important_update_available_title");
     public static readonly TextKey InstallUnlockSupport = new("install_unlock_support");
     public static readonly TextKey LastLock = new("last_lock");
     public static readonly TextKey LastUnlock = new("last_unlock");
@@ -81,6 +82,7 @@ public static class Text
     public static readonly TextKey NotificationDisplayOff = new("notification_display_off");
     public static readonly TextKey NotificationLocked = new("notification_locked");
     public static readonly TextKey NotificationLostSignal = new("notification_lost_signal");
+    public static readonly TextKey NotificationImportantUpdateAvailable = new("notification_important_update_available");
     public static readonly TextKey NotificationUpdateAvailable = new("notification_update_available");
     public static readonly TextKey Ok = new("ok");
     public static readonly TextKey OpenLogs = new("open_logs");
@@ -153,6 +155,7 @@ public static class Text
     public static readonly TextKey UpdateUpToDate = new("update_up_to_date");
     public static readonly TextKey Updates = new("updates");
     public static readonly TextKey UpdatesAvailable = new("updates_available");
+    public static readonly TextKey UpdatesImportant = new("updates_important");
     public static readonly TextKey VisitHomepage = new("visit_homepage");
     public static readonly TextKey WakeDisplay = new("wake_display");
     public static readonly TextKey OtherLockUnlock = new("other_lock_unlock");

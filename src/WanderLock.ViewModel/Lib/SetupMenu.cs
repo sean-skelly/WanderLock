@@ -85,14 +85,23 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
         if (!_updates.IsEnabled)
             yield break;
         yield return TrayMenuItem.Separator("separator-updates");
-        yield return new TrayMenuItem(_updates.PendingUpdate is null ? _strings[Text.Updates] : _strings[Text.UpdatesAvailable],
+        yield return new TrayMenuItem(_strings[NameOfUpdates()],
             key: "updates", children:
             [
                 new TrayMenuItem(_strings[Text.AutomaticallyCheckForUpdates],
-                    () => _settings.Change(s => s.AutoCheckUpdates = !s.AutoCheckUpdates), isChecked: _settings.Current.AutoCheckUpdates),
+                    () => _settings.Change(s => s.CheckForUpdatesAutomatically = !s.CheckForUpdatesAutomatically),
+                    isChecked: _settings.Current.CheckForUpdatesAutomatically),
                 new TrayMenuItem(_strings[Text.CheckForUpdates], () => _ = CheckForUpdatesAsync()),
             ]);
     }
+
+    /// <summary>The submenu's name, which says whether an automatic check found an update.</summary>
+    private TextKey NameOfUpdates() => _updates switch
+    {
+        { PendingUpdateIsImportant: true } => Text.UpdatesImportant,
+        { PendingUpdate: not null } => Text.UpdatesAvailable,
+        _ => Text.Updates,
+    };
 
     /// <summary>
     /// Check for Updates… (macOS <c>checkForUpdates</c>): always asks GitHub, then shows the result.

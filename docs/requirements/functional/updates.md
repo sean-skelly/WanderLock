@@ -2,7 +2,7 @@
 
 How people hear about a new version of WanderLock, and what its number tells them. How a release is made is in [`RELEASING.md`](../../RELEASING.md).
 
-**Not all of this is built yet.** These are the rules for 0.1.0. The update check exists, but it is switched off, and some of the rules are new: UPD-1, UPD-10 to UPD-14, UPD-16, UPD-22 and UPD-23.
+These rules apply from 0.1.0 on. The first betas, up to 0.1.0-beta.2, had no update checks.
 
 A rule's number is never changed or used again. Tests name the rule they check; "manual" means that a person checks it.
 

@@ -19,6 +19,7 @@ public sealed class UpdateCheckerTests
     public UpdateCheckerTests()
     {
         _settings = new SettingsService(_store, NoLog.Instance);
+        _settings.Change(s => s.CheckForUpdatesAutomatically = true); // off by default
         Release("v1.3.0");
     }
 
@@ -32,6 +33,14 @@ public sealed class UpdateCheckerTests
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync($$"""{"tag_name":"{{tag}}","html_url":"{{ReleaseUrl}}","assets":[{{assetJson}}]}""");
     }
+
+    /// <summary>A release without downloads, with these notes.</summary>
+    private void ReleaseWithNotes(string tag, string notes) =>
+        _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(System.Text.Json.JsonSerializer.Serialize(new { tag_name = tag, html_url = ReleaseUrl, body = notes }));
+
+    private void VerifyToasts(string text, int times) =>
+        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", text), Times.Exactly(times));
 
     // --- The log ---
 
@@ -116,6 +125,7 @@ public sealed class UpdateCheckerTests
     [InlineData(/*lang=json,strict*/ """{"tag_name":"v2.0"}""")]
     [InlineData(/*lang=json,strict*/ """{"tag_name":"v2.0","html_url":"not a url"}""")]
     [InlineData(/*lang=json,strict*/ """{"message":"Not Found"}""")]
+    [InlineData("""{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","body":"\ud800"}""")] // half a character
     public void ParseRelease_InvalidResponse_ReturnsNull(string json)
     {
         Assert.Null(UpdateChecker.ParseRelease(json));
@@ -139,13 +149,16 @@ public sealed class UpdateCheckerTests
     [InlineData("v1.2", "1.2.0", false)]
     [InlineData("1.1.0", "1.2.0", false)] // an older release is not an update
     [InlineData(" 1.2.0 ", "1.2.0", false)]
-    // Only the number at the start counts: a pre-release or build suffix is ignored.
-    [InlineData("v1.3.0-beta.2", "1.2.0", true)]
+    // What follows the number: "-beta.2" makes it a beta, "+abc123" makes no difference.
+    [InlineData("v1.3.0-beta.2", "1.2.0", false)] // UPD-6: a beta is never offered
+    [InlineData("v1.3.0-beta.3", "1.3.0-beta.2", false)] // not even to someone who has one
+    [InlineData("v1.3.0", "1.3.0-beta.2", true)] // UPD-11: the final release of the beta
+    [InlineData("v1.2.9", "1.3.0-beta.2", false)]
     [InlineData("v1.3.0-beta.2", "1.3.0", false)] // the beta of the version already installed
     [InlineData("v1.2.0-rc1", "1.3.0", false)] // an older pre-release
     [InlineData("v1.3.0+abc123", "1.3.0", false)]
     [InlineData("1.3beta", "1.3.0", false)]
-    [InlineData("v2.0-beta", "1.9.9", true)]
+    [InlineData("v2.0-beta", "1.9.9", false)]
     // A tag without a number is never an update (macOS counts any difference).
     [InlineData("nightly", "1.2.0", false)]
     [InlineData("", "1.2.0", false)]
@@ -216,7 +229,7 @@ public sealed class UpdateCheckerTests
     [Fact]
     public async Task CheckNow_RunsEvenWhenAutomaticChecksAreOffOrRecent()
     {
-        _settings.Change(s => { s.AutoCheckUpdates = false; s.LastUpdateCheck = _now; });
+        _settings.Change(s => { s.CheckForUpdatesAutomatically = false; s.LastUpdateCheck = _now; });
 
         var result = await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
@@ -257,18 +270,142 @@ public sealed class UpdateCheckerTests
     // --- Automatic checks ---
 
     [Fact]
-    public async Task CheckIfDue_FirstTime_ChecksSavesAndNotifiesOnce()
+    public async Task CheckIfDue_NotifiesOnce_AndGoesOnChecking() // UPD-7
     {
         var checker = Create();
 
         await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
         _now += TimeSpan.FromDays(2);
+        Release("v1.4.0");
         await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
-        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", "Update is available."), Times.Once());
-        // After notifying, later automatic checks wait for the next app start, as on macOS.
-        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Once());
+        Assert.Equal("v1.4.0", checker.PendingUpdate?.Version);
+        VerifyToasts("Update is available.", 1);
+        // The macOS app stops checking here; this one goes on, as the next update may be important.
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task CheckIfDue_ByDefault_NeverContactsGitHub() // UPD-1
+    {
+        var settings = new SettingsService(new InMemorySettingsStore(), NoLog.Instance);
+        var checker = new UpdateChecker(_source.Object, settings, "1.2.0", DownloadTypes, () => _now, _toasts.Object, TestStrings.English, _log.Object);
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Never());
+    }
+
+    // --- Important updates ---
+
+    private const string Before130 = "**Important if you have a version before 1.3.0.**\r\n\r\n- A fix";
+
+    [Theory]
+    [InlineData(Before130, "1.2.0", true)] // UPD-10
+    [InlineData("Important if you have a version before 1.2.0.", "1.1.0", true)] // the fix came in a version they skipped
+    [InlineData("Important if you have a version before 1.2.0.", "1.2.0", false)]
+    [InlineData("Important if you have a version before soon.", "1.2.0", true)]
+    [InlineData("- Something new", "1.2.0", false)]
+    [InlineData("- Something new", "1.3.0-beta.2", true)] // UPD-11
+    [InlineData("- Something new", "1.2.0-beta.1", true)]
+    [InlineData("Important if you have a version before 1.1.0.", "1.3.0-beta.2", true)]
+    public async Task CheckNow_SaysWhetherTheUpdateIsImportant(string notes, string currentVersion, bool expected)
+    {
+        ReleaseWithNotes("v1.3.0", notes);
+        var checker = Create(currentVersion);
+
+        var result = await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.Available, result.Status);
+        Assert.Equal(expected, result.IsImportant);
+        Assert.Equal(expected, checker.PendingUpdateIsImportant);
+    }
+
+    [Fact]
+    public async Task CheckNow_WithoutAnUpdate_IsNotImportant()
+    {
+        ReleaseWithNotes("v1.3.0", "Important if you have a version before 9.9.9.");
+        var checker = Create("1.3.0");
+
+        var result = await checker.CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(UpdateCheckStatus.UpToDate, result.Status);
+        Assert.False(result.IsImportant);
+        Assert.False(checker.PendingUpdateIsImportant);
+    }
+
+    [Fact]
+    public async Task TheNotes_AreNeitherSavedNorLogged() // UPD-24
+    {
+        ReleaseWithNotes("v1.3.0", "Important if you have a version before SECRET.\nSECRET");
+
+        await Create().CheckNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("SECRET", _store.Json);
+        _log.Verify(l => l.Write(It.IsAny<LogDetail>(), It.Is<string>(m => m.Contains("SECRET"))), Times.Never());
+    }
+
+    [Fact]
+    public async Task CheckIfDue_NotifiesOfAnImportantUpdate_InItsOwnWords() // UPD-12
+    {
+        ReleaseWithNotes("v1.3.0", Before130);
+
+        await Create().CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        VerifyToasts("An important update is available.", 1);
+        _toasts.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task CheckIfDue_AnImportantUpdate_GetsItsOwnNotification_AfterAnOrdinaryOne() // UPD-13
+    {
+        var checker = Create();
+        await CheckADayLater("v1.3.0", "- Something new");
+        VerifyToasts("Update is available.", 1);
+
+        await CheckADayLater("v1.3.1", "Important if you have a version before 1.3.1.");
+        await CheckADayLater("v1.3.1", "Important if you have a version before 1.3.1."); // not repeated
+        VerifyToasts("An important update is available.", 1);
+
+        await CheckADayLater("v1.3.2", "Important if you have a version before 1.3.2."); // another one
+        await CheckADayLater("v1.4.0", "- Something new"); // ordinary: said already
+        VerifyToasts("An important update is available.", 2);
+        VerifyToasts("Update is available.", 1);
+
+        async Task CheckADayLater(string tag, string notes)
+        {
+            _now += TimeSpan.FromDays(1);
+            ReleaseWithNotes(tag, notes);
+            await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task CheckIfDue_ALineAddedLater_IsNoticed() // the notes can still be corrected after publishing
+    {
+        var checker = Create();
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+        _now += TimeSpan.FromDays(1);
+        ReleaseWithNotes("v1.3.0", Before130);
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(checker.PendingUpdateIsImportant);
+        VerifyToasts("An important update is available.", 1);
+    }
+
+    [Theory]
+    [InlineData("1.2.0", true)] // the same version, started again
+    [InlineData("1.2.5", false)] // a version with the fix, but not the newest
+    public async Task PendingUpdate_AfterARestart_IsImportantForTheVersionThatRuns(string versionNow, bool expected)
+    {
+        ReleaseWithNotes("v1.3.0", "Important if you have a version before 1.2.5.");
+        await Create("1.2.0").CheckNowAsync(TestContext.Current.CancellationToken);
+
+        var restarted = Create(versionNow);
+
+        Assert.Equal("v1.3.0", restarted.PendingUpdate?.Version);
+        Assert.Equal(expected, restarted.PendingUpdateIsImportant);
     }
 
     [Fact]
@@ -308,7 +445,7 @@ public sealed class UpdateCheckerTests
     {
         var checker = Create();
         await checker.CheckNowAsync(TestContext.Current.CancellationToken);
-        _settings.Change(s => s.AutoCheckUpdates = false);
+        _settings.Change(s => s.CheckForUpdatesAutomatically = false);
 
         await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
 
@@ -387,7 +524,7 @@ public sealed class UpdateCheckerTests
         var checker = Create();
         await checker.CheckNowAsync(TestContext.Current.CancellationToken);
 
-        _settings.Change(s => s.AutoCheckUpdates = false);
+        _settings.Change(s => s.CheckForUpdatesAutomatically = false);
 
         Assert.Null(checker.PendingUpdate);
     }

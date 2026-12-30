@@ -262,6 +262,11 @@
     <value>⬇Uzak</value>
     <comment>en: ⬇Farther</comment>
   </data>
+  <data name="important_update_available_title" xml:space="preserve">
+    <value>Önemli güncelleştirme var</value>
+    <comment>en: Important Update Available
+[draft]</comment>
+  </data>
   <data name="install_unlock_support" xml:space="preserve">
     <value>Kilit açma desteğini yükle…</value>
     <comment>en: Install Unlock Support…
@@ -341,6 +346,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>Sinyal kayboldu</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_important_update_available" xml:space="preserve">
+    <value>Önemli bir güncelleştirme var</value>
+    <comment>en: An important update is available.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Güncelleştirme var</value>
@@ -580,6 +590,11 @@
   <data name="updates_available" xml:space="preserve">
     <value>Güncelleştirmeler (yeni sürüm var)</value>
     <comment>en: Updates (Available)
+[draft]</comment>
+  </data>
+  <data name="updates_important" xml:space="preserve">
+    <value>Güncelleştirmeler (önemli)</value>
+    <comment>en: Updates (Important)
 [draft]</comment>
   </data>
   <data name="visit_homepage" xml:space="preserve">

@@ -11,10 +11,10 @@ Releases are built by hand; GitHub Actions only runs the tests.
 ## Version numbers and tags
 
 - **Tags are `vMAJOR.MINOR.PATCH`**, for example `v1.3.0`. The version given to the build is the same number without the `v`: `-p:Version=1.3.0`. A `v` there fails the build.
-- **Pre-releases** are tagged `vMAJOR.MINOR.PATCH-beta.N` and published as **pre-releases** on GitHub. The app asks GitHub for the latest release, which leaves pre-releases out, so nobody is offered a beta automatically. Build them with the suffix (`-p:Version=1.3.0-beta.2`); the app reports the number alone (1.3.0).
-- **The app compares only the number at the start of a tag** (`UpdateChecker.IsNewer`): `v1.3.0-beta` is not newer than 1.3.0, and a tag without a number is never an update. So:
+- **Pre-releases** are tagged `vMAJOR.MINOR.PATCH-beta.N` and published as **pre-releases** on GitHub. The app asks GitHub for the latest release, which leaves pre-releases out, so nobody is offered a beta automatically. Build them with the suffix (`-p:Version=1.3.0-beta.2`); **About** shows it, and the app needs it to know that it is a beta.
+- **The app compares the numbers, and knows a beta from a final release** (`UpdateChecker.IsNewer`). A tag without a number is never an update. So:
   - a beta must have a higher number than the release before it, and the final release a number of its own or the same one;
-  - someone running `1.3.0-beta.2` is **not** offered the final `1.3.0`, since both report 1.3.0. Tell beta users directly. The [update rules](./requirements/functional/updates.md) (UPD-11) change this for 0.1.0, but that isn't built yet.
+  - someone running `1.3.0-beta.2` is offered the final `1.3.0`, as an important update, but never `1.3.0-beta.3`: tell beta users about the next beta directly.
 - **Never reuse or move a tag** once it has been pushed: the update check and anyone's download refer to it.
 - **What the parts mean,** for the app, which doesn't follow SemVer: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
 
@@ -68,7 +68,7 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 
 ### 3. Check the exe
 
-1. **The version:** the exe's Properties › Details show 1.3.0.0, and **About** shows 1.3.0. The product version ends with the commit it was built from, which has to be on `main`. Step 5 tags that commit:
+1. **The version:** the exe's Properties › Details show 1.3.0.0, and **About** shows 1.3.0 (for a beta the full version, 1.3.0-beta.2). The product version ends with the commit it was built from, which has to be on `main`. Step 5 tags that commit:
    ```powershell
    (Get-Item .\WanderLock.exe).VersionInfo.ProductVersion   # 1.3.0+<commit>
    ```
@@ -113,4 +113,4 @@ Push it only in step 6.
    gh release create v1.3.0 WanderLock.exe --title "WanderLock 1.3.0" --notes-file notes.md
    ```
    Add `--prerelease` for a beta. The asset must end in `.exe`: the update check offers the first `.exe` asset as the download (`UpdateChecker.PickDownload`).
-3. Once update checks are on: an older build's **Check for Updates…** offers the new release, and Download opens the exe's link.
+3. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. For 0.1.0, the last beta is the older build, if it has the Updates menu.

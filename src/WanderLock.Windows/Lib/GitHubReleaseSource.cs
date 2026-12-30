@@ -3,8 +3,8 @@ using System.Net.Http.Headers;
 namespace WanderLock.Windows;
 
 /// <summary>
-/// The latest release from GitHub's REST API, unauthenticated, as the macOS app reads it. A private repository
-/// answers 404 here, so checks stay off until the repository is public (DECISIONS.md 11).
+/// The latest release from GitHub's REST API, unauthenticated, as the macOS app reads it. Without a release, GitHub answers
+/// 404, and so the check fails; betas don't count, as they are published as pre-releases.
 /// </summary>
 public sealed class GitHubReleaseSource : IReleaseSource
 {
