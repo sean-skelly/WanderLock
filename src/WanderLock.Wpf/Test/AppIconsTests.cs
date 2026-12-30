@@ -119,20 +119,15 @@ public class AppIconsTests
     }
 
     [Fact]
-    public void SavePng_WritesTheAppIcon()
+    public void WritePng_WritesTheAppIcon()
     {
-        var path = Path.Combine(Path.GetTempPath(), $"WanderLock.Tests.{Guid.NewGuid():N}", "icon.png");
-        try
-        {
-            AppIcons.SavePng(path, 64);
+        using var stream = new MemoryStream();
 
-            using var png = new Bitmap(path);
-            Assert.Equal(new Size(64, 64), png.Size);
-        }
-        finally
-        {
-            Directory.Delete(Path.GetDirectoryName(path)!, recursive: true);
-        }
+        AppIcons.WritePng(stream, 64);
+
+        stream.Position = 0;
+        using var png = new Bitmap(stream);
+        Assert.Equal(new Size(64, 64), png.Size);
     }
 
     [Theory]
