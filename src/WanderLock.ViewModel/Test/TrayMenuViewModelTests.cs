@@ -5,7 +5,7 @@ namespace WanderLock.ViewModel.Test;
 /// </summary>
 public sealed class TrayMenuViewModelTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
+    private readonly InMemorySettingsStore _store = new();
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly DateTime _wallClock = new(2026, 12, 12, 14, 32, 0);
     private readonly FakeLaunchAtLogin _launch = new();
@@ -29,7 +29,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         _ble = ble;
         _ble.StartWatching(); // as in the app: the host starts scanning at launch
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        _settings = new SettingsService(_store, NoLog.Instance);
         // The simulated tag (-81 dBm) is weaker than the macOS default minimum of -70 dBm; most tests need it listed.
         _settings.Settings.MinimumRssi = null;
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
@@ -58,8 +58,6 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Dispose()
     {
         _binding?.Dispose();
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
     }
 
     private sealed class FakeLaunchAtLogin : ILaunchAtLogin
@@ -1028,7 +1026,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Assert.True(_ble.IsMonitoring(SimulatedWatch));
         Assert.True(DeviceItems().Single(d => d.Text.StartsWith("Simulated Watch")).IsChecked);
-        Assert.True(File.Exists(Path.Combine(_dir, "settings.json")));
+        Assert.Contains(SimulatedWatch.ToString(), _store.Json);
 
         MonitorViaMenu("Simulated Watch");
 
@@ -1326,9 +1324,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void SaveFailure_IsShownInTheMenu()
     {
-        Directory.CreateDirectory(_dir);
-        var blocker = Path.Combine(_dir, "settings.json");
-        Directory.CreateDirectory(blocker); // a folder where the file should be: saving fails
+        _store.WriteError = new IOException("The disk is full.");
 
         Submenu("Away After", "30 seconds").Invoke();
 
@@ -1341,12 +1337,11 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void SaveFailure_GoesAway_OnceASettingIsSaved()
     {
-        var blocker = Path.Combine(_dir, "settings.json");
-        Directory.CreateDirectory(blocker);
+        _store.WriteError = new IOException("The disk is full.");
         Submenu("Away After", "30 seconds").Invoke();
         Assert.True(ShowsASaveError());
 
-        Directory.Delete(blocker);
+        _store.WriteError = null;
         Submenu("Away After", "15 seconds").Invoke();
 
         Assert.False(ShowsASaveError());
@@ -1467,7 +1462,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void CheckForUpdates_WhenTheResultCantBeSaved_ShowsAFailure()
     {
         UseUpdates();
-        Directory.CreateDirectory(Path.Combine(_dir, "settings.json")); // saving fails
+        _store.WriteError = new IOException("The disk is full.");
         UpdateCheckResult? shown = null;
         _host.Setup(h => h.ShowUpdateResult(It.IsAny<UpdateCheckResult>())).Callback<UpdateCheckResult>(r => shown = r);
 

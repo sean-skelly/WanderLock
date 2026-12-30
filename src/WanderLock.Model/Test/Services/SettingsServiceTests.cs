@@ -1,34 +1,17 @@
 namespace WanderLock.Test.Services;
 
-public sealed class SettingsServiceTests : IDisposable
+public sealed class SettingsServiceTests
 {
-    // Each test gets its own directory so tests never share (or clobber) a settings file.
-    private readonly string _testDir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
-    private readonly string _testFilePath;
+    private readonly InMemorySettingsStore _store = new();
     private readonly SettingsService _settingsService;
 
-    public SettingsServiceTests()
-    {
-        _testFilePath = Path.Combine(_testDir, "settings.json");
-        _settingsService = new SettingsService(_testFilePath, NoLog.Instance);
-    }
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_testDir))
-            Directory.Delete(_testDir, recursive: true);
-    }
-
-    private void WriteSettingsFile(string json)
-    {
-        Directory.CreateDirectory(_testDir);
-        File.WriteAllText(_testFilePath, json);
-    }
+    public SettingsServiceTests() => _settingsService = new SettingsService(_store, NoLog.Instance);
 
     [Fact]
-    public void Constructor_UsesCorrectFilePath()
+    public void Constructor_RejectsNullArguments()
     {
-        Assert.NotNull(_settingsService);
+        Assert.Throws<ArgumentNullException>(() => new SettingsService(null!, NoLog.Instance));
+        Assert.Throws<ArgumentNullException>(() => new SettingsService(_store, null!));
     }
 
     [Fact]
@@ -41,10 +24,15 @@ public sealed class SettingsServiceTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_CreatesNewService()
+    public void WithNothingSaved_TheDefaultsApply_AndNothingIsLogged()
     {
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
-        Assert.NotNull(service);
+        var log = new Mock<ILog>();
+
+        var service = new SettingsService(_store, log.Object);
+
+        Assert.Equal(new Settings().AwayRssiThreshold, service.Settings.AwayRssiThreshold);
+        Assert.Null(_store.Json); // saved only once something changes
+        log.VerifyNoOtherCalls();
     }
 
     // ----- Loading -----
@@ -52,9 +40,9 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void Settings_ReflectsValuesLoadedFromFile()
     {
-        WriteSettingsFile(/*lang=json,strict*/ """{ "BackRssiThreshold": -55, "AutoCheckUpdates": false }""");
+        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -55, "AutoCheckUpdates": false }""";
 
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal(-55, service.Settings.BackRssiThreshold);
         Assert.False(service.Settings.AutoCheckUpdates);
@@ -68,9 +56,9 @@ public sealed class SettingsServiceTests : IDisposable
     [InlineData("""{ "Name": " " }""")]
     public void ADamagedFollowedDevice_IsLeftOut_AndTheRestKept(string entry)
     {
-        WriteSettingsFile($$"""{ "AwayRssiThreshold": -85, "FollowedDevices": [{{entry}}, { "Name": "MyPhone" }] }""");
+        _store.Json = $$"""{ "AwayRssiThreshold": -85, "FollowedDevices": [{{entry}}, { "Name": "MyPhone" }] }""";
 
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal("MyPhone", Assert.Single(service.GetFollowedIdentities()).Name);
         Assert.Equal(-85, service.Settings.AwayRssiThreshold);
@@ -82,9 +70,9 @@ public sealed class SettingsServiceTests : IDisposable
     [InlineData("""{ "ReleaseUrl": "https://github.com/owner/repo/r" }""")]
     public void ADamagedPendingUpdate_IsForgotten(string update)
     {
-        WriteSettingsFile($$"""{ "AwayRssiThreshold": -85, "PendingUpdate": {{update}} }""");
+        _store.Json = $$"""{ "AwayRssiThreshold": -85, "PendingUpdate": {{update}} }""";
 
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Null(service.Settings.PendingUpdate);
         Assert.Equal(-85, service.Settings.AwayRssiThreshold);
@@ -93,10 +81,10 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void DamagedEntries_AreLogged_WithTheirNumber()
     {
-        WriteSettingsFile("""{ "FollowedDevices": [null, { "Name": "MyPhone" }], "PendingUpdate": { } }""");
+        _store.Json = """{ "FollowedDevices": [null, { "Name": "MyPhone" }], "PendingUpdate": { } }""";
         var log = new Mock<ILog>();
 
-        _ = new SettingsService(_testFilePath, log.Object);
+        _ = new SettingsService(_store, log.Object);
 
         log.Verify(l => l.Write(LogDetail.Normal, "Damaged entries in the settings file, left out: 2"), Times.Once);
         log.VerifyNoOtherCalls();
@@ -105,10 +93,10 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void AnUndamagedFile_IsNotAProblem()
     {
-        WriteSettingsFile("""{ "FollowedDevices": [{ "Name": "MyPhone" }] }""");
+        _store.Json = """{ "FollowedDevices": [{ "Name": "MyPhone" }] }""";
         var log = new Mock<ILog>();
 
-        _ = new SettingsService(_testFilePath, log.Object);
+        _ = new SettingsService(_store, log.Object);
 
         log.VerifyNoOtherCalls();
     }
@@ -117,7 +105,7 @@ public sealed class SettingsServiceTests : IDisposable
     public void EachChange_IsLogged()
     {
         var log = new Mock<ILog>();
-        var service = new SettingsService(_testFilePath, log.Object);
+        var service = new SettingsService(_store, log.Object);
 
         service.Change(s => s.AwayRssiThreshold = -85);
         service.Change(s => s.AwayRssiThreshold = -90);
@@ -130,12 +118,11 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void AFailedSave_IsLogged_AndStillThrown()
     {
-        WriteSettingsFile("{}");
         var log = new Mock<ILog>();
-        // The "folder" is a file, so it can't be created.
-        var service = new SettingsService(Path.Combine(_testFilePath, "settings.json"), log.Object);
+        var service = new SettingsService(_store, log.Object);
+        _store.WriteError = new IOException("The disk is full.");
 
-        Assert.ThrowsAny<IOException>(() => service.Change(s => s.AwayRssiThreshold = -85));
+        Assert.Throws<IOException>(() => service.Change(s => s.AwayRssiThreshold = -85));
 
         log.Verify(l => l.Write(LogDetail.Normal, It.Is<string>(m => m.StartsWith("Saving the settings failed, so they apply only until the app stops: "))), Times.Once);
     }
@@ -143,10 +130,10 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void AFileThatCantBeRead_IsLogged()
     {
-        WriteSettingsFile("this is not json");
+        _store.Json = "this is not json";
         var log = new Mock<ILog>();
 
-        _ = new SettingsService(_testFilePath, log.Object);
+        _ = new SettingsService(_store, log.Object);
 
         log.Verify(l => l.Write(LogDetail.Normal, It.Is<string>(m => m.StartsWith("The settings file can't be read, so the defaults apply: JsonException"))), Times.Once);
     }
@@ -154,9 +141,9 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void Constructor_CorruptFile_FallsBackToDefaults()
     {
-        WriteSettingsFile("this is not json");
+        _store.Json = "this is not json";
 
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         var defaults = SettingsService.GetDefaultSettings();
         Assert.Equal(defaults.BackRssiThreshold, service.Settings.BackRssiThreshold);
@@ -166,25 +153,15 @@ public sealed class SettingsServiceTests : IDisposable
     [Fact]
     public void Constructor_AFileThatCantBeOpened_FallsBackToDefaults()
     {
-        WriteSettingsFile("""{ "BackRssiThreshold": -50 }""");
-        using var held = new FileStream(_testFilePath, FileMode.Open, FileAccess.Read, FileShare.None); // another program has it
+        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.ReadError = new IOException("Another program has it.");
 
-        var service = new SettingsService(_testFilePath, NoLog.Instance);
+        var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal(SettingsService.GetDefaultSettings().BackRssiThreshold, service.Settings.BackRssiThreshold);
     }
 
     // ----- Saving -----
-
-    [Fact]
-    public void Change_CreatesMissingDirectory()
-    {
-        Assert.False(Directory.Exists(_testDir));
-
-        _settingsService.Change(s => s.NotifyOnLock = false);
-
-        Assert.True(File.Exists(_testFilePath));
-    }
 
     [Fact]
     public void Change_RoundTripsTheSettings()
@@ -197,7 +174,7 @@ public sealed class SettingsServiceTests : IDisposable
             s.SignalTimeout = 9000;
         });
 
-        var reloaded = new SettingsService(_testFilePath, NoLog.Instance);
+        var reloaded = new SettingsService(_store, NoLog.Instance);
         var s = reloaded.Settings;
 
         Assert.Equal(-50, s.BackRssiThreshold);
@@ -214,9 +191,9 @@ public sealed class SettingsServiceTests : IDisposable
         var uuid = Guid.NewGuid();
 
         _settingsService.Change(s => s.MonitoredDevices.Add(uuid));
-        Assert.Contains(uuid, new SettingsService(_testFilePath, NoLog.Instance).Settings.MonitoredDevices);
+        Assert.Contains(uuid, new SettingsService(_store, NoLog.Instance).Settings.MonitoredDevices);
 
         _settingsService.Change(s => s.MonitoredDevices.Remove(uuid));
-        Assert.DoesNotContain(uuid, new SettingsService(_testFilePath, NoLog.Instance).Settings.MonitoredDevices);
+        Assert.DoesNotContain(uuid, new SettingsService(_store, NoLog.Instance).Settings.MonitoredDevices);
     }
 }

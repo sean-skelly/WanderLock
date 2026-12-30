@@ -4,16 +4,16 @@ namespace WanderLock.ViewModel.Test;
 /// <see cref="DeviceViewModel.SetMonitoring"/>: the single path for starting and stopping monitoring,
 /// used by the tray menu. It changes only the settings; <see cref="SettingsBinding"/> hands them to Bluetooth.
 /// </summary>
-public sealed class DeviceViewModelSetMonitoringTests : IDisposable
+public sealed class DeviceViewModelSetMonitoringTests
 {
-    private readonly string _path = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"), "settings.json");
+    private readonly InMemorySettingsStore _store = new();
     private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
     private readonly SettingsService _settings;
     private readonly DeviceViewModel _vm;
 
     public DeviceViewModelSetMonitoringTests()
     {
-        _settings = new SettingsService(_path, NoLog.Instance);
+        _settings = new SettingsService(_store, NoLog.Instance);
         _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
     }
 
@@ -24,12 +24,6 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
         _vm.SetMonitoring(Guid.Parse("1a2b3c4d-0000-0000-0000-000000000001"), true, out _);
 
         Assert.Equal("Monitoring Device 1a2b3c4d", _vm.StatusText);
-    }
-
-    public void Dispose()
-    {
-        if (Directory.Exists(Path.GetDirectoryName(_path)))
-            Directory.Delete(Path.GetDirectoryName(_path)!, recursive: true);
     }
 
     [Fact]
@@ -51,7 +45,7 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
         _vm.SetMonitoring(phone, true, out _);
 
         Assert.Contains(phone, _settings.Settings.MonitoredDevices);
-        Assert.Contains(phone.ToString(), File.ReadAllText(_path));
+        Assert.Contains(phone.ToString(), _store.Json);
         Assert.StartsWith("Monitoring ", _vm.StatusText);
 
         _vm.SetMonitoring(phone, false, out _);
@@ -95,8 +89,7 @@ public sealed class DeviceViewModelSetMonitoringTests : IDisposable
         Assert.True(_vm.SetMonitoring(id, true, out var error));
         Assert.Equal("", error);
 
-        File.Delete(_path);
-        Directory.CreateDirectory(_path); // a folder where the file should be: saving fails
+        _store.WriteError = new IOException("The disk is full.");
 
         Assert.False(_vm.SetMonitoring(id, false, out error));
         Assert.NotEqual("", error);

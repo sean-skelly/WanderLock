@@ -4,22 +4,14 @@ namespace WanderLock.Test.Services;
 /// Settings files saved before the menu was regrouped (<see cref="RetiredSettings"/>): the options that are gone are
 /// turned into the ones that replaced them, so the app goes on doing what the user chose.
 /// </summary>
-public sealed class RetiredSettingsTests : IDisposable
+public sealed class RetiredSettingsTests
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
-    private string SettingsPath => Path.Combine(_dir, "settings.json");
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
-    }
+    private readonly InMemorySettingsStore _store = new();
 
     private SettingsService Load(string json)
     {
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(SettingsPath, json);
-        return new SettingsService(SettingsPath, NoLog.Instance);
+        _store.Json = json;
+        return new SettingsService(_store, NoLog.Instance);
     }
 
     [Theory]
@@ -70,8 +62,8 @@ public sealed class RetiredSettingsTests : IDisposable
         Assert.Equal(away, service.Settings.AwayRssiThreshold);
 
         service.Change(s => s.AwayAfter = 15_000);
-        Assert.DoesNotContain("LockRssiThreshold", File.ReadAllText(SettingsPath), StringComparison.OrdinalIgnoreCase);
-        var reloaded = new SettingsService(SettingsPath, NoLog.Instance).Settings;
+        Assert.DoesNotContain("LockRssiThreshold", _store.Json, StringComparison.OrdinalIgnoreCase);
+        var reloaded = new SettingsService(_store, NoLog.Instance).Settings;
         Assert.Equal((back, away), (reloaded.BackRssiThreshold, reloaded.AwayRssiThreshold));
     }
 
@@ -88,8 +80,8 @@ public sealed class RetiredSettingsTests : IDisposable
 
         Check(service.Settings);
         service.Change(s => s.LogDetail = LogDetail.Detailed); // saved under the new names, and read again
-        Assert.DoesNotContain("DelayToLock", File.ReadAllText(SettingsPath));
-        Check(new SettingsService(SettingsPath, NoLog.Instance).Settings);
+        Assert.DoesNotContain("DelayToLock", _store.Json);
+        Check(new SettingsService(_store, NoLog.Instance).Settings);
 
         void Check(Settings settings)
         {
@@ -135,7 +127,7 @@ public sealed class RetiredSettingsTests : IDisposable
 
         service.Change(s => s.AwayAfter = 15_000);
 
-        Assert.DoesNotContain("PairedDevices", File.ReadAllText(SettingsPath));
+        Assert.DoesNotContain("PairedDevices", _store.Json);
         Assert.Equal(-85, service.Settings.AwayRssiThreshold);
     }
 
@@ -151,10 +143,10 @@ public sealed class RetiredSettingsTests : IDisposable
             s.WakeDisplayWhenBack = false;
         });
 
-        var json = File.ReadAllText(SettingsPath);
+        var json = _store.Json;
         Assert.DoesNotContain("UnlockStrategy", json);
         Assert.DoesNotContain("WakeWithoutUnlocking", json);
-        var reloaded = new SettingsService(SettingsPath, NoLog.Instance).Settings;
+        var reloaded = new SettingsService(_store, NoLog.Instance).Settings;
         Assert.True(reloaded.LockWhenAway && reloaded.TurnOffDisplayWhenAway && reloaded.UnlockWhenBack);
         Assert.False(reloaded.WakeDisplayWhenBack);
     }

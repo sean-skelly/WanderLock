@@ -4,12 +4,12 @@ namespace WanderLock.Test.Services;
 /// <see cref="UpdateChecker"/> ports the macOS <c>checkUpdate.swift</c>: a daily automatic check against the
 /// latest GitHub release, a forced check from the menu, and a pending update remembered until it is installed.
 /// </summary>
-public sealed class UpdateCheckerTests : IDisposable
+public sealed class UpdateCheckerTests
 {
     private static readonly string[] DownloadTypes = [".exe", ".msi", ".zip"];
     private const string ReleaseUrl = "https://github.com/owner/repo/releases/tag/v1.3.0";
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
+    private readonly InMemorySettingsStore _store = new();
     private readonly SettingsService _settings;
     private readonly Mock<IReleaseSource> _source = new();
     private readonly Mock<IToastNotifier> _toasts = new();
@@ -18,14 +18,8 @@ public sealed class UpdateCheckerTests : IDisposable
 
     public UpdateCheckerTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        _settings = new SettingsService(_store, NoLog.Instance);
         Release("v1.3.0");
-    }
-
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
     }
 
     private UpdateChecker Create(string currentVersion = "1.2.0", bool enabled = true) =>
@@ -378,7 +372,7 @@ public sealed class UpdateCheckerTests : IDisposable
         Release("v1.3.0", ("WanderLock.msi", "https://github.com/owner/repo/setup.msi"));
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        var reloaded = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        var reloaded = new SettingsService(_store, NoLog.Instance);
         var pending = new UpdateChecker(_source.Object, reloaded, "1.2.0", [".exe", ".msi"], () => _now, _toasts.Object, TestStrings.English, NoLog.Instance).PendingUpdate;
 
         Assert.Equal(new PendingUpdate("v1.3.0", "https://github.com/owner/repo/setup.msi", ReleaseUrl), pending);

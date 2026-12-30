@@ -4,11 +4,11 @@ namespace WanderLock.ViewModel.Test;
 /// The Devices submenu on its own (<see cref="DeviceMenu"/>): what its entries do. What it lists, and how devices
 /// are named, is tested through the whole menu in <see cref="TrayMenuViewModelTests"/>.
 /// </summary>
-public sealed class DeviceMenuTests : IDisposable
+public sealed class DeviceMenuTests
 {
     private static readonly Guid Phone = BleService.CreateDeviceGuid("00:11:22:33:44:55");
 
-    private readonly string _dir = Directory.CreateTempSubdirectory("WanderLockTests").FullName;
+    private readonly InMemorySettingsStore _store = new();
     private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance); // the simulated devices
     private readonly SettingsService _settings;
     private readonly SettingsEditor _editor;
@@ -19,13 +19,11 @@ public sealed class DeviceMenuTests : IDisposable
 
     public DeviceMenuTests()
     {
-        _settings = new SettingsService(Path.Combine(_dir, "settings.json"), NoLog.Instance);
+        _settings = new SettingsService(_store, NoLog.Instance);
         _editor = new SettingsEditor(_settings);
         _devices = new DeviceViewModel(_ble, TestStrings.English, _settings, Mock.Of<IToastNotifier>(), NoLog.Instance);
         _menu = new DeviceMenu(_ble, _monitor, _devices, new NearbyIdentifier(_ble), _editor, TestStrings.English, _host.Object);
     }
-
-    public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     private TrayMenuItem Entry(Guid device, bool showDetails = false) =>
         _menu.Build(showDetails).Children.Single(i => i.Key == $"device:{device}");
@@ -58,13 +56,12 @@ public sealed class DeviceMenuTests : IDisposable
     public void AClickThatCannotBeSaved_IsReported_UntilOneWorks()
     {
         _ble.StartWatching();
-        var file = Path.Combine(_dir, "settings.json");
-        Directory.CreateDirectory(file); // a folder in the file's place: saving fails
+        _store.WriteError = new IOException("The disk is full.");
 
         Entry(Phone).Invoke();
         Assert.NotEmpty(_editor.Error);
 
-        Directory.Delete(file);
+        _store.WriteError = null;
         Entry(Phone).Invoke();
         Assert.Empty(_editor.Error);
     }
