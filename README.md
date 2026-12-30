@@ -10,7 +10,7 @@ WanderLock works with your phone or another Bluetooth device, and judges how nea
 
 ## What it does
 
-- **Locks your PC when you leave.** It can also turn off the display, pause your media, or run your own script.
+- **Locks your PC when you leave.** It can also turn off the display, pause your media, or [run your own script](./docs/USER_GUIDE.md#run-your-own-script).
 - **Wakes the display when you return,** and unlocks the PC if you set that up. Unlocking is optional.
 - **Stays out of the way.** It is an icon next to the clock, with every setting in its menu.
 - **Leaves you alone while you work.** The PC doesn't lock while you are using it, even if the signal gets weak.

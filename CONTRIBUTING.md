@@ -61,6 +61,13 @@ dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64
 
 The exe is then in `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/`.
 
+## Code style
+
+[`.editorconfig`](./.editorconfig) has most of it, and the build shows where code differs. What it can't say:
+
+- **Null checks:** `x is null` and `x is not null`, not `== null`. Raw pointers in the sign-in plug-in are the exception.
+- **Nullable only if null means something of its own.** Otherwise use an empty string, or a `None` value in the enum.
+
 ## Technical documentation
 
 | | |
