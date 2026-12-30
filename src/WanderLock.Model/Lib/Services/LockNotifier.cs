@@ -91,5 +91,5 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
 
     public void Unlocked(UnlockRequest request) => _toasts.Remove(PasswordTag);
 
-    public void Intruded() => _toasts.Remove(PasswordTag);
+    public void UnlockedManually() => _toasts.Remove(PasswordTag);
 }

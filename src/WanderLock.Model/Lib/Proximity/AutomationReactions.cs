@@ -51,7 +51,7 @@ public interface IAutomationReaction
     /// <summary>The app woke the display of the locked PC because a device is close; not told again for a retry.</summary>
     void LockedDisplayWoken() { }
 
-    /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="Intruded"/>.</summary>
+    /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="UnlockedManually"/>.</summary>
     void SessionUnlocked() { }
 
     /// <summary>The sign-in plug-in was asked to unlock, or in a dry run would have been.</summary>
@@ -64,7 +64,7 @@ public interface IAutomationReaction
     void Unlocked(UnlockRequest request) { }
 
     /// <summary>The session was unlocked by hand while unlocking is on (the <c>unlocked-manually</c> script event).</summary>
-    void Intruded() { }
+    void UnlockedManually() { }
 
     /// <summary>The app should unlock but no password is stored (once per lock).</summary>
     void PasswordMissing() { }
@@ -121,7 +121,7 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void Unlocked(UnlockRequest request) => Tell(part => part.Unlocked(request));
 
-    public void Intruded() => Tell(part => part.Intruded());
+    public void UnlockedManually() => Tell(part => part.UnlockedManually());
 
     public void PasswordMissing() => Tell(part => part.PasswordMissing());
 

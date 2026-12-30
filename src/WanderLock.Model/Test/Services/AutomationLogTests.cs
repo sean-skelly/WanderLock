@@ -131,7 +131,7 @@ public class AutomationLogTests
         _monitor.SetMonitoredDevices([Phone, Tag]);
         _monitor.OnSample(Phone, -68);
 
-        _automation.Intruded();
+        _automation.UnlockedManually();
 
         Assert.Equal("Unlocked by hand; signal: device 1 -68 dBm (limit -65 dBm), device 2 no signal", Line());
     }
@@ -171,7 +171,7 @@ public class AutomationLogTests
         _automation.UnlockRequested(new UnlockRequest(Phone, -58, IsSimulated: false));
         _automation.UnlockRequested(new UnlockRequest(Phone, -58, IsSimulated: true));
         _automation.Unlocked(new UnlockRequest(Phone, -58, IsSimulated: false));
-        _automation.Intruded();
+        _automation.UnlockedManually();
         _automation.PasswordMissing();
         _automation.PasswordRejected();
 

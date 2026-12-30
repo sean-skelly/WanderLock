@@ -27,7 +27,7 @@ public class ProximityUnlockerTests
     private readonly List<UnlockRequest> _unlocked = [];
     private readonly List<UnlockObstacle> _heldBack = [];
     private readonly List<bool> _lockedByApp = [];
-    private int _intruded, _passwordMissing, _passwordRejected;
+    private int _unlockedManually, _passwordMissing, _passwordRejected;
 
     public ProximityUnlockerTests()
     {
@@ -37,7 +37,7 @@ public class ProximityUnlockerTests
         _passwords.SetupGet(p => p.HasPassword).Returns(true);
         _reactions.Setup(r => r.UnlockRequested(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _requested.Add(request));
         _reactions.Setup(r => r.Unlocked(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _unlocked.Add(request));
-        _reactions.Setup(r => r.Intruded()).Callback(() => _intruded++);
+        _reactions.Setup(r => r.UnlockedManually()).Callback(() => _unlockedManually++);
         _reactions.Setup(r => r.UnlockHeldBack(It.IsAny<UnlockObstacle>())).Callback((UnlockObstacle why) => _heldBack.Add(why));
         _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>())).Callback((bool byApp) => _lockedByApp.Add(byApp));
         _reactions.Setup(r => r.PasswordMissing()).Callback(() => _passwordMissing++);
@@ -266,7 +266,7 @@ public class ProximityUnlockerTests
         UserUnlocks();
 
         Assert.Equal(Phone, Assert.Single(_unlocked).Device);
-        Assert.Equal(0, _intruded);
+        Assert.Equal(0, _unlockedManually);
     }
 
     [Fact]
@@ -670,7 +670,7 @@ public class ProximityUnlockerTests
 
         Assert.Empty(_requested);
         Assert.Empty(_unlocked);
-        Assert.Equal(1, _intruded);
+        Assert.Equal(1, _unlockedManually);
     }
 
     [Fact]
@@ -686,7 +686,7 @@ public class ProximityUnlockerTests
         Assert.Single(_requested);
         UserUnlocks();
         Assert.Single(_unlocked);
-        Assert.Equal(0, _intruded);
+        Assert.Equal(0, _unlockedManually);
     }
 
     [Fact]
@@ -727,7 +727,7 @@ public class ProximityUnlockerTests
 
         Assert.Single(_requested);
         Assert.Single(_unlocked);
-        Assert.Equal(0, _intruded);
+        Assert.Equal(0, _unlockedManually);
     }
 
     // ----- A stored password that doesn't work -----
@@ -767,19 +767,19 @@ public class ProximityUnlockerTests
     // ----- Unlocked by hand (macOS "intruded") -----
 
     [Fact]
-    public void UnlockByHand_WithoutARequest_IsIntruded()
+    public void UnlockByHand_WithoutARequest_IsReportedAsManual()
     {
         LockByAutomation();
 
         At(12);
         UserUnlocks();
 
-        Assert.Equal(1, _intruded);
+        Assert.Equal(1, _unlockedManually);
         Assert.Empty(_unlocked);
     }
 
     [Fact]
-    public void UnlockByHand_RightAfterARejectedPassword_IsIntruded()
+    public void UnlockByHand_RightAfterARejectedPassword_IsReportedAsManual()
     {
         _replies.Enqueue(UnlockRequestResult.Sent); // Windows then rejects the password
         _replies.Enqueue(UnlockRequestResult.PasswordRejected);
@@ -790,12 +790,12 @@ public class ProximityUnlockerTests
 
         UserUnlocks(); // well within the time in which an unlock counts as the app's
 
-        Assert.Equal(1, _intruded);
+        Assert.Equal(1, _unlockedManually);
         Assert.Empty(_unlocked);
     }
 
     [Fact]
-    public void UnlockByHand_LongAfterARequest_IsIntruded()
+    public void UnlockByHand_LongAfterARequest_IsReportedAsManual()
     {
         LockByAutomation();
         Samples(-55, 11, 15);
@@ -803,18 +803,18 @@ public class ProximityUnlockerTests
         At(15 + ProximityUnlocker.UnlockAttribution.TotalSeconds + 1);
         UserUnlocks();
 
-        Assert.Equal(1, _intruded);
+        Assert.Equal(1, _unlockedManually);
     }
 
     [Fact]
-    public void UnlockByHand_IsNotIntruded_WhenUnlockingIsDisabled()
+    public void UnlockByHand_IsNotReportedAsManual_WhenUnlockingIsDisabled()
     {
         _settings.UnlockWhenBack = false;
         LockByAutomation();
 
         UserUnlocks();
 
-        Assert.Equal(0, _intruded);
+        Assert.Equal(0, _unlockedManually);
     }
 
     // ----- What the reactions hear (status line, notifications, media, script, update checks) -----
@@ -823,13 +823,13 @@ public class ProximityUnlockerTests
     public void ASessionUnlock_IsReported_AfterWhatTheUnlockerMadeOfIt()
     {
         var steps = new List<string>();
-        _reactions.Setup(r => r.Intruded()).Callback(() => steps.Add("intruded"));
+        _reactions.Setup(r => r.UnlockedManually()).Callback(() => steps.Add("unlocked manually"));
         _reactions.Setup(r => r.SessionUnlocked()).Callback(() => steps.Add("session unlocked"));
         LockByAutomation();
 
         UserUnlocks();
 
-        Assert.Equal(["intruded", "session unlocked"], steps);
+        Assert.Equal(["unlocked manually", "session unlocked"], steps);
     }
 
     [Fact]
@@ -941,7 +941,7 @@ public class ProximityUnlockerTests
         UserUnlocks();
 
         Assert.Single(_unlocked);
-        Assert.Equal(1, _intruded);
+        Assert.Equal(1, _unlockedManually);
     }
 
     // ----- Whose lock it is -----

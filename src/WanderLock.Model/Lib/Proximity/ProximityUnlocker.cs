@@ -19,7 +19,7 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// <item>a few retries while still locked, since the plug-in may not be ready yet; none after the plug-in
 /// reports that the stored password failed (<see cref="IAutomationReaction.PasswordRejected"/>);</item>
 /// <item><see cref="IAutomationReaction.Unlocked"/> when the session unlocks soon after a request, otherwise
-/// <see cref="IAutomationReaction.Intruded"/> (the <c>unlocked-manually</c> script event).</item>
+/// <see cref="IAutomationReaction.UnlockedManually"/> (the <c>unlocked-manually</c> script event).</item>
 /// </list>
 /// It is the last step of the decision path (monitor, engine, unlocker) and also hears session
 /// locks and unlocks; it tells the parts that react (<see cref="IAutomationReaction"/>) once it has acted. What it
@@ -154,7 +154,7 @@ public sealed class ProximityUnlocker : IDisposable
         if (request is not null)
             _reactions.Unlocked(request);
         else if (_settings().UnlockWhenBack)
-            _reactions.Intruded();
+            _reactions.UnlockedManually();
         _reactions.SessionUnlocked();
     }
 

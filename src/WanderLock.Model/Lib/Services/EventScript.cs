@@ -91,5 +91,5 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
             Run("unlocked", request.Device, request.Rssi);
     }
 
-    public void Intruded() => Run("unlocked-manually");
+    public void UnlockedManually() => Run("unlocked-manually");
 }

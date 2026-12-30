@@ -221,7 +221,7 @@ public sealed class EventScriptTests : IDisposable
         File.WriteAllText(ScriptPath, "# test");
         var script = Create();
 
-        script.Intruded();
+        script.UnlockedManually();
 
         var args = Assert.IsType<IReadOnlyList<string>>(Assert.Single(_launcher.Invocations).Arguments[1], exactMatch: false);
         Assert.Equal("unlocked-manually", args[2]);
