@@ -12,6 +12,16 @@ public class BuildInfoTests
         Assert.Equal("0.0.0", BuildInfo.Version);
     }
 
+    [Theory]
+    [InlineData("0.1.0-beta.2+15a9160", "0.1.0-beta.2")] // UPD-14
+    [InlineData("0.1.0+15a9160", "0.1.0")]
+    [InlineData("0.1.0", "0.1.0")]
+    [InlineData("", "0.0.0")]
+    public void TheVersion_IsTheOneGivenToTheBuild_WithoutTheCommit(string productVersion, string expected)
+    {
+        Assert.Equal(expected, BuildInfo.WithoutCommit(productVersion));
+    }
+
     [Fact]
     public void ABuildWithoutAVersion_IsOfferedEveryRelease()
     {

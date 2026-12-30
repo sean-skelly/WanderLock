@@ -40,17 +40,17 @@ public sealed class TrayMenuViewModelTests : IDisposable
             _settings.Settings, _automation);
         _binding?.Dispose();
         _binding = new SettingsBinding(_settings, _ble, _engine); // as in the app: changes reach the engine
-        UseUpdates(enabled: false); // as in the app for now
+        UseUpdates(enabled: false); // most tests don't need them
     }
 
     private void CreateTray() =>
         _tray = new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object, _passwords.Object);
 
     /// <summary>Rebuild the menu with update checks on (they are off in the default fixture).</summary>
-    private void UseUpdates(bool enabled = true, string release = "v1.3.0")
+    private void UseUpdates(bool enabled = true, string release = "v1.3.0", string notes = "")
     {
         _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
-            $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r"}""");
+            $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r","body":"{{notes}}"}""");
         _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", [".exe", ".msi"], () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance, enabled);
         CreateTray();
     }
@@ -1420,7 +1420,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Assert.Equal("Updates", Menu("Setup").Children[^1].Text);
         Assert.Equal(["Automatically Check for Updates", "Check for Updates…"], Updates().Children.Select(i => i.Text));
-        Assert.True(Find(Updates().Children, "Automatically Check for Updates").IsChecked);
+        Assert.False(Find(Updates().Children, "Automatically Check for Updates").IsChecked); // UPD-1
     }
 
     private TrayMenuItem Updates() => Menu("Setup").Children.Single(i => i.Key == "updates");
@@ -1440,14 +1440,19 @@ public sealed class TrayMenuViewModelTests : IDisposable
 
         Find(Updates().Children, "Automatically Check for Updates").Invoke();
 
-        Assert.False(_settings.Settings.AutoCheckUpdates);
-        Assert.False(Find(Updates().Children, "Automatically Check for Updates").IsChecked);
+        Assert.True(_settings.Settings.CheckForUpdatesAutomatically);
+        Assert.True(Find(Updates().Children, "Automatically Check for Updates").IsChecked);
+
+        Find(Updates().Children, "Automatically Check for Updates").Invoke();
+
+        Assert.False(_settings.Settings.CheckForUpdatesAutomatically);
     }
 
     [Fact]
     public void CheckForUpdates_ShowsTheResultAndMarksTheMenu()
     {
         UseUpdates();
+        _settings.Change(s => s.CheckForUpdatesAutomatically = true); // the mark belongs to them
         UpdateCheckResult? shown = null;
         _host.Setup(h => h.ShowUpdateResult(It.IsAny<UpdateCheckResult>())).Callback<UpdateCheckResult>(r => shown = r);
 
@@ -1456,6 +1461,31 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.Equal(UpdateCheckStatus.Available, shown?.Status);
         Assert.Equal("v1.3.0", shown?.Version);
         Assert.Equal("Updates (Available)", Updates().Text);
+    }
+
+    [Fact]
+    public void AnImportantUpdate_IsCalledThat_InTheResultAndTheMenu() // UPD-12
+    {
+        UseUpdates(notes: "**Important if you have a version before 1.3.0.**");
+        _settings.Change(s => s.CheckForUpdatesAutomatically = true);
+        UpdateCheckResult? shown = null;
+        _host.Setup(h => h.ShowUpdateResult(It.IsAny<UpdateCheckResult>())).Callback<UpdateCheckResult>(r => shown = r);
+
+        Find(Updates().Children, "Check for Updates…").Invoke();
+
+        Assert.True(shown?.IsImportant);
+        Assert.Equal("Updates (Important)", Updates().Text);
+    }
+
+    [Fact]
+    public void CheckForUpdates_WorksWhileAutomaticChecksAreOff() // UPD-3
+    {
+        UseUpdates();
+
+        Find(Updates().Children, "Check for Updates…").Invoke();
+
+        _host.Verify(h => h.ShowUpdateResult(It.Is<UpdateCheckResult>(r => r.Status == UpdateCheckStatus.Available)), Times.Once());
+        Assert.Equal("Updates", Updates().Text);
     }
 
     [Fact]

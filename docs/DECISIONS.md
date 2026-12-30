@@ -112,7 +112,10 @@ The Run key in the user's registry. Windows' own switch (Settings › Apps › S
 ## Releases
 
 ### 11. Releases are on GitHub
-The update check reads them there. It is switched off while the repository is private, because GitHub then doesn't show them to the app (`AppServices.UpdateChecksEnabled`).
+The update check reads them there. Automatic checks are off until the user turns them on: whether the app contacts GitHub is the user's choice. The price is that it can't tell everyone about a security fix, so the user guide says that. The rules are in [`updates.md`](./requirements/functional/updates.md).
+
+- *The setting has a new name,* `CheckForUpdatesAutomatically`: the first betas saved the old one as on, without the user having chosen it.
+- *Marking a security fix in the release notes* needs no server or file of its own, and people read the same line. The notes are text from outside, so the app takes only the version number from them.
 
 ### 13. One exe, no installer
 The exe contains .NET and the sign-in plug-in, and runs from anywhere without administrator rights. *Install Unlock Support…* starts it again as administrator, to copy the plug-in to `C:\Program Files\WanderLock\` and register it.

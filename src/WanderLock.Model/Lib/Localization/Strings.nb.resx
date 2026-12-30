@@ -260,6 +260,11 @@
     <value>⬇Lenger unna</value>
     <comment>en: ⬇Farther</comment>
   </data>
+  <data name="important_update_available_title" xml:space="preserve">
+    <value>Viktig oppdatering tilgjengelig</value>
+    <comment>en: Important Update Available
+[draft]</comment>
+  </data>
   <data name="install_unlock_support" xml:space="preserve">
     <value>Installer støtte for opplåsing…</value>
     <comment>en: Install Unlock Support…
@@ -339,6 +344,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>Signalet går tapt</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_important_update_available" xml:space="preserve">
+    <value>En viktig oppdatering er tilgjengelig.</value>
+    <comment>en: An important update is available.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Oppdatering er tilgjengelig.</value>
@@ -577,6 +587,11 @@
   <data name="updates_available" xml:space="preserve">
     <value>Oppdateringer (tilgjengelige)</value>
     <comment>en: Updates (Available)
+[draft]</comment>
+  </data>
+  <data name="updates_important" xml:space="preserve">
+    <value>Oppdateringer (viktige)</value>
+    <comment>en: Updates (Important)
 [draft]</comment>
   </data>
   <data name="visit_homepage" xml:space="preserve">

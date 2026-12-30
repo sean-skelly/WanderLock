@@ -51,7 +51,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 | Menu bar app | Tray app with the same padlock icons; the open menu updates every second | ✅ |
 | Launch at Login | **Start with Windows** | ✅ |
 | Script on `away`, `lost`, `unlocked`, `intruded` | The same events and arguments, in PowerShell; `intruded` is called `unlocked-manually` | ✅ |
-| Checks for updates | Built, but switched off until the repository is public (DECISIONS.md 11) | 🟡 |
+| Checks for updates | The same, but automatic checks are off until you turn them on. Security fixes are marked as important | ✅ |
 | 8 languages | The same 8. Most texts are AI drafts that a speaker of the language still has to check | 🟡 |
 | About box | The same, with the licence and a button for the logs | ✅ |
 | Zip file or Homebrew | One exe, not signed yet, as on the Mac (DECISIONS.md 13, 14) | 🟡 |
@@ -61,5 +61,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 ## Defaults that differ
 
 **Prevent Locking While PC Is in Use** and **Wake the Display** are on here and off on the Mac. The PC counts as in use for 15 seconds after the last input, or another time you choose; the Mac app uses its delay before locking for this.
+
+**Automatically Check for Updates** is off here; on the Mac it is on (DECISIONS.md 11).
 
 **Away After** is 15 seconds here and 5 on the Mac (DECISIONS.md 24). The signal levels and the other time are the same: back above −60 dBm, away below −80 dBm, no signal for 60 seconds.

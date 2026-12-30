@@ -109,6 +109,21 @@ public sealed class RetiredSettingsTests
         Assert.Equal(300_000, service.Settings.AwayAfter); // this one still offers 5 minutes
     }
 
+    [Theory]
+    [InlineData("""{ "AutoCheckUpdates": true }""")] // every beta saved it like this, with the menu entry hidden
+    [InlineData("""{ "AutoCheckUpdates": false }""")]
+    [InlineData("{ }")]
+    public void AutomaticUpdateChecks_AreOffUntilTheUserTurnsThemOn(string saved) // UPD-1
+    {
+        var service = Load(saved);
+        Assert.False(service.Settings.CheckForUpdatesAutomatically);
+
+        service.Change(s => s.CheckForUpdatesAutomatically = true);
+
+        Assert.DoesNotContain("AutoCheckUpdates", _store.Json);
+        Assert.True(new SettingsService(_store, NoLog.Instance).Settings.CheckForUpdatesAutomatically); // what the user chose is kept
+    }
+
     [Fact]
     public void UnlockAfterADelay_GoesBackToTheDefault()
     {

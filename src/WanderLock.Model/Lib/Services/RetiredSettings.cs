@@ -5,6 +5,11 @@ namespace WanderLock.Services;
 /// have another name since 2026-12-28 (null when the file doesn't hold the old one). Read from the same file
 /// as <see cref="Settings"/>; a file saved by this version has none of them, so nothing changes.
 /// </summary>
+/// <remarks>
+/// <c>AutoCheckUpdates</c> is left out on purpose. The first betas saved it as on, although update checks were
+/// switched off and nobody could choose it. Automatic checks are off until the user turns them on, so they have a new
+/// name, <see cref="Settings.CheckForUpdatesAutomatically"/>, and what was saved under the old one doesn't count.
+/// </remarks>
 internal sealed class RetiredSettings
 {
     /// <summary>The value of the old "Turn Off the Display Only"; any other value locked.</summary>

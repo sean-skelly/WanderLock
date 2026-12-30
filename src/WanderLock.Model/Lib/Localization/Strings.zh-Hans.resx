@@ -254,6 +254,11 @@
     <value>⬇远离</value>
     <comment>en: ⬇Farther</comment>
   </data>
+  <data name="important_update_available_title" xml:space="preserve">
+    <value>发现重要更新</value>
+    <comment>en: Important Update Available
+[draft]</comment>
+  </data>
   <data name="install_unlock_support" xml:space="preserve">
     <value>安装解锁支持…</value>
     <comment>en: Install Unlock Support…
@@ -329,6 +334,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>信号丢失</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_important_update_available" xml:space="preserve">
+    <value>发现重要的新版本。</value>
+    <comment>en: An important update is available.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>发现新版本。</value>
@@ -558,6 +568,11 @@
   <data name="updates_available" xml:space="preserve">
     <value>更新（有新版本）</value>
     <comment>en: Updates (Available)</comment>
+  </data>
+  <data name="updates_important" xml:space="preserve">
+    <value>更新（重要）</value>
+    <comment>en: Updates (Important)
+[draft]</comment>
   </data>
   <data name="visit_homepage" xml:space="preserve">
     <value>访问主页</value>

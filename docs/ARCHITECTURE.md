@@ -114,7 +114,8 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |
 | `IdentifyLog` | For the Detailed log: when Identify Nearby Devices becomes available or unavailable, at most one line in 10 seconds |
 | `LogFolder` (`ILogFolder`) | Opens the logs' folder, for the About window |
-| `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), picks a download of the types the front end gives, compares versions, remembers a pending update in the settings, notifies once per run |
+| `UpdateChecker` | The macOS update check: reads the latest GitHub release (`IReleaseSource`), picks a download of the types the front end gives, compares versions (`AppVersion`), remembers a pending update in the settings, notifies once per run and once more for each important update |
+| `ImportantUpdateLine` | Finds the line in the release notes that marks a security fix, and takes only its number |
 | `AutomaticUpdateChecks` | Runs the daily check at startup and two seconds after each unlock |
 
 `AutomationLog`, `AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript` and `AutomaticUpdateChecks` are the reactions (`IAutomationReaction`), told in that order by `AutomationReactions` once the engine and the unlocker have acted. Each implements only the news it cares about; adding another reaction means implementing the interface and adding it to the list in `AppServices`, not changing the engine or the unlocker.
@@ -152,7 +153,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 2. Within it, the reactions come before the engine (`LockNotifier` watches Bluetooth from then on), and `SettingsBinding` registers the saved monitored and followed devices with `BleService`.
 3. `AppServices.CreateTrayIcon` shows the tray icon.
 4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
-   `AutomaticUpdateChecks` runs its startup check (nothing while update checks are off).
+   `AutomaticUpdateChecks` runs its startup check (nothing unless the user turned automatic checks on).
 5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then `ProximityUnlocker.Tick()` (retries, the unlock after a display wake), then the last-lock text and the tray refresh.
 
 All of this runs on the UI thread: WinRT and Windows events are posted to it, so the monitor, engine and view models are single-threaded.
@@ -193,7 +194,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 - **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `SettingsFile` reads and writes it for `SettingsService`. `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
 - **Robustness:** missing properties keep their defaults; a file that another program holds is tried again for up to 0.8 seconds; an unreadable file gives the defaults, and before the first save replaces it, it is backed up as `settings.unreadable.json` beside it (one backup; if that fails, nothing is saved); damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
 - **Saving:** the settings are written to `settings.json.new`, which then takes the place of `settings.json`. A crash while saving leaves the old settings or the new ones, never a damaged file.
-- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save.
+- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save. So is `AutoCheckUpdates`, which the first betas saved as on although nobody could choose it.
 - **Logs:** `%LOCALAPPDATA%\WanderLock\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
 - **Secrets:** the unlock passwords are the plug-in's: one file per user in `C:\Program Files\WanderLock\data` (`PasswordVault`), which only SYSTEM and administrators can open, encrypted with DPAPI for this PC. The app sees only whether there is one.
 
@@ -205,7 +206,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 | `SignalTimeout` | 60000 ms | `WakeDisplayWhenBack` | on |
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
 | `PreventLockWhileInUse`, `InUseFor` | on, 15000 ms | `NotifyOnLock` | on |
-| `BackDeviceRule` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
+| `BackDeviceRule` | any close | `CheckForUpdatesAutomatically` | off |
 | `AwayDeviceRule` | all away | `MonitoredDevices`, `FollowedDevices` | empty |
 | `OtherLockUnlock` | away and back | `LastUpdateCheck`, `PendingUpdate` | none |
 | `UnlockWithDevicesFollowedByName` | off | `LogDetail` | normal |
@@ -241,7 +242,7 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 | `PresenceWakePolicy.swift` | Not ported yet | Its wake throttling is `ProximityUnlocker.MinimumWakeInterval` |
 | `appleDeviceNames.swift` | `AppleModelNames` | The Mac's table (to 2021), plus the iPhones, iPads, Apple Watches, Apple TVs and HomePods released since, checked against appledb.dev (December 2026); Macs since 2011 from Apple's support pages |
 | `LEDeviceInfo.swift` | `DeviceDescriptions`, `WinRtDeviceNameReader` | Descriptions come from advertisements; the model is read only for devices followed by name |
-| `checkUpdate.swift`; `AppDelegate.checkForUpdates`, `runAutomaticUpdateCheck` | `UpdateChecker`, `AutomaticUpdateChecks`, `GitHubReleaseSource` | Off while the repository is private (DECISIONS.md 11) |
+| `checkUpdate.swift`; `AppDelegate.checkForUpdates`, `runAutomaticUpdateCheck` | `UpdateChecker`, `AutomaticUpdateChecks`, `GitHubReleaseSource` | Automatic checks are off by default (DECISIONS.md 11); important updates are new here |
 | `t("key")` and `*.lproj/Localizable.strings` | `strings[Text.Key]` (`IStrings`), `Localization/Strings*.resx` | Same keys; the Mac's translations imported where the English matches |
 | `AboutBox.swift` | `AboutViewModel`, `AboutWindow` | Adds the MIT licence notice; links to the macOS originals |
 | `icons/*.svg`, `icons/mkicons`, `StatusBarConnected`/`Disconnected` | `AppIcons`, `TrayIconStyle`, `tools/MakeAppIcon.cs` | Same paths, drawn at any size; filled padlock while the device is close |

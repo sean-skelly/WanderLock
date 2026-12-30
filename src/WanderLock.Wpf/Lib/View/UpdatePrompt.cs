@@ -9,11 +9,18 @@ public enum UpdateChoice
 }
 
 /// <summary>
-/// What the "update available" dialog offers, as the macOS alert: Download (only when the release has a
+/// What the "update available" dialog says and offers, as the macOS alert: Download (only when the release has a
 /// download), Open Releases, and Cancel; and which page each choice opens.
 /// </summary>
 public static class UpdatePrompt
 {
+    /// <summary>The dialog's heading, which says whether the update is important.</summary>
+    public static TextKey Heading(UpdateCheckResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.IsImportant ? Text.ImportantUpdateAvailableTitle : Text.UpdateAvailableTitle;
+    }
+
     public static IReadOnlyList<UpdateChoice> Choices(UpdateCheckResult result)
     {
         ArgumentNullException.ThrowIfNull(result);

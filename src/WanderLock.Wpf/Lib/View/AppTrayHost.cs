@@ -132,9 +132,9 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
         var page = new System.Windows.Forms.TaskDialogPage
         {
             Caption = AppInfo.Name,
-            Heading = _strings[Text.UpdateAvailableTitle],
+            Heading = _strings[UpdatePrompt.Heading(result)],
             Text = _strings.Format(Text.UpdateAvailableMessage, result.Version),
-            Icon = System.Windows.Forms.TaskDialogIcon.Information,
+            Icon = result.IsImportant ? System.Windows.Forms.TaskDialogIcon.Warning : System.Windows.Forms.TaskDialogIcon.Information,
         };
         foreach (var choice in UpdatePrompt.Choices(result))
             page.Buttons.Add(buttons[choice]);
@@ -153,7 +153,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
         {
             // Without visual styles there is no task dialog: ask with a plain message box instead.
             var answer = MessageBox.Show($"{_strings.Format(Text.UpdateAvailableMessage, result.Version)}\n\n{_strings[Text.OpenReleasePage]}",
-                _strings[Text.UpdateAvailableTitle], MessageBoxButton.OKCancel, MessageBoxImage.Information);
+                _strings[UpdatePrompt.Heading(result)], MessageBoxButton.OKCancel, result.IsImportant ? MessageBoxImage.Warning : MessageBoxImage.Information);
             chosen = answer == MessageBoxResult.OK ? UpdateChoice.OpenReleases : UpdateChoice.Cancel;
         }
 

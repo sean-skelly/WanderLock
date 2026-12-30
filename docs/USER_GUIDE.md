@@ -6,6 +6,7 @@ For a first setup, see the [README](../README.md#set-it-up). Everything here is 
 - [How it decides](#how-it-decides)
 - [Settings](#settings)
 - [Unlocking](#unlocking)
+- [Updates](#updates)
 - [If something isn't right](#if-something-isnt-right)
 - [If the lock screen stops working](#if-the-lock-screen-stops-working)
 - [Run your own script](#run-your-own-script)
@@ -17,7 +18,7 @@ There is no installer: the app is one file, `WanderLock.exe`. Put it in a folder
 
 **Start with Windows** remembers where the file is. If you move it later, start it from the new place, then turn **Setup › Start with Windows** off and on again.
 
-To update the app, quit it and replace the file.
+To [update](#updates) the app, quit it and replace the file.
 
 ## How it decides
 
@@ -55,7 +56,7 @@ With two or more devices, **Away Below** and **Back Above** also let you choose 
 | **If Locked Another Way** | What happens after Win+L, or when Windows locked the PC by itself | Unlock after you leave and come back |
 | **Unlock with Devices Recognized by Name** | Anyone can give a device the same name, so this is less safe | Off |
 
-**Setup** has **Start with Windows**, unlock support, the log, and when the PC was last locked and unlocked.
+**Setup** has **Start with Windows**, unlock support, the log, when the PC was last locked and unlocked, and [updates](#updates).
 
 ## Unlocking
 
@@ -69,6 +70,19 @@ Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to 
 - **To delete the stored password,** click **Remove Password** in the same window. **Remove Unlock Support…** deletes it for everyone who uses the PC.
 - **After a restart,** you always sign in yourself. The app only unlocks a PC that you are already signed in to.
 - **The PC can unlock with nobody in front of it,** if your phone counts as back from the next room. Set **Back Above** closer to 0 to make that less likely.
+
+## Updates
+
+The app can tell you about a new version, but it never downloads or installs one by itself.
+
+- **To look now,** choose **Setup › Updates › Check for Updates…**. It always shows a result.
+- **To hear about new versions,** turn on **Automatically Check for Updates** in the same place. It is off at first. The app then looks when it starts and after the PC is unlocked, at most once a day. When there is a new version, you get a notification, and the menu shows **Updates (Available)**.
+
+**While automatic checks are off, the app can't tell you about a security fix.** If you leave them off, look for updates yourself now and then.
+
+**An important update shouldn't wait.** The app calls an update important if it fixes a security problem that your version has, or if you have a beta and the final version is out. It never offers a beta.
+
+**What a check sends:** the app asks GitHub, and only for the latest version. The request gives the app's name, and nothing about you, your PC, your devices or your settings. GitHub also sees your PC's IP address, as every website does.
 
 ## If something isn't right
 

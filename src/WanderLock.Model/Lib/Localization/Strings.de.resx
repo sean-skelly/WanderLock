@@ -262,6 +262,11 @@
     <value>⬇weiter</value>
     <comment>en: ⬇Farther</comment>
   </data>
+  <data name="important_update_available_title" xml:space="preserve">
+    <value>Wichtiges Update verfügbar</value>
+    <comment>en: Important Update Available
+[draft]</comment>
+  </data>
   <data name="install_unlock_support" xml:space="preserve">
     <value>Entsperrunterstützung installieren…</value>
     <comment>en: Install Unlock Support…
@@ -340,6 +345,11 @@
   <data name="notification_lost_signal" xml:space="preserve">
     <value>Signal ging verloren</value>
     <comment>en: Signal is lost</comment>
+  </data>
+  <data name="notification_important_update_available" xml:space="preserve">
+    <value>Ein wichtiges Update ist verfügbar.</value>
+    <comment>en: An important update is available.
+[draft]</comment>
   </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update verfügbar</value>
@@ -579,6 +589,11 @@
   <data name="updates_available" xml:space="preserve">
     <value>Updates (verfügbar)</value>
     <comment>en: Updates (Available)
+[draft]</comment>
+  </data>
+  <data name="updates_important" xml:space="preserve">
+    <value>Updates (wichtig)</value>
+    <comment>en: Updates (Important)
 [draft]</comment>
   </data>
   <data name="visit_homepage" xml:space="preserve">
