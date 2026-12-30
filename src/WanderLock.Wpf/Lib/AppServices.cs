@@ -91,8 +91,11 @@ public sealed class AppServices : IDisposable
                 (title, text) => Tray?.Notify(title, text),
                 iconPath: () =>
                 {
-                    AppIcons.SavePng(WindowsToastNotifier.DefaultIconPath, 256);
-                    return WindowsToastNotifier.DefaultIconPath;
+                    var path = WindowsToastNotifier.DefaultIconPath;
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    using var file = File.Create(path);
+                    AppIcons.WritePng(file, 256);
+                    return path;
                 });
 
             // Updates (macOS checkUpdate.swift)

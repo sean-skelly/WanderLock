@@ -122,12 +122,13 @@ public static class AppIcons
             writer.Write(image);
     }
 
-    /// <summary>Write the app icon as a PNG file, creating its folder (the notification icon needs a file).</summary>
-    public static void SavePng(string path, int size)
+    /// <summary>The app icon as a PNG file, for the notifications.</summary>
+    public static void WritePng(Stream stream, int size)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        ArgumentNullException.ThrowIfNull(stream);
+
         using var bitmap = RenderApp(size);
-        File.WriteAllBytes(path, bitmap.ToPng());
+        stream.Write(bitmap.ToPng());
     }
 
     /// <summary>The bitmap as PNG bytes.</summary>
