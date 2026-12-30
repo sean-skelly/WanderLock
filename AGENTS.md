@@ -52,6 +52,7 @@ Tests go in the project's `Test` folder, beside its `Lib` folder.
 | Edit source code and tests (`.cs`, `.xaml`) | Not needed |
 | Read files, git history, issues, pull requests and check results; `git pull` | Not needed |
 | Edit documentation: `docs/`, `src/<project>/Docs/` and the `.md` files in the root | **Ask first** |
+| Add a line to `CHANGELOG.md` for a change that users notice (section 4) | Not needed |
 | Edit `.csproj` files: package references or major configuration | **Ask first** |
 | Edit `.gitignore` or `.github/` | **Ask first** |
 | Add NuGet packages, global tools, scripts, automation or CI | **Ask first** |
@@ -74,6 +75,7 @@ Tests go in the project's `Test` folder, beside its `Lib` folder.
 [`CONTRIBUTING.md`](./CONTRIBUTING.md) describes the workflow, and the branch prefixes `bug/`, `feature/`, `docs/` and `chore/`.
 
 - Never commit on `main` or push to it. Create the branch before the first edit.
+- A change that users notice adds a line to `CHANGELOG.md` in the same pull request. `CONTRIBUTING.md` says how to write it, and what to leave out.
 - Never merge while the **Tests** check is failing or still running.
 
 ---

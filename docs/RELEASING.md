@@ -30,7 +30,7 @@ The plug-in follows [SemVer](https://semver.org) separately from the app (DECISI
 
 **Raising a number sets the ones after it back to 0:** after 1.4.2 comes 1.4.3, 1.5.0 or 2.0.0.
 
-The numbers say only what works together, not how urgent an update is. When `Required` is raised, say in the release notes that unlock support must be updated; after a security fix, that it should be.
+The numbers say only what works together, not how urgent an update is. When `Required` is raised, say in the changelog that unlock support must be updated; after a security fix, that it should be.
 
 ---
 
@@ -45,7 +45,8 @@ The numbers say only what works together, not how urgent an update is. When `Req
    dotnet test --solution src\WanderLock.slnx --verbosity minimal
    ```
 3. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
-4. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
+4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
+5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
    - part 1 with `THIRD-PARTY-NOTICES.TXT` in the NuGet package `Microsoft.NETCore.App.Runtime.win-x64`;
    - part 2 with [.NET's list of files under other terms](https://github.com/dotnet/core/blob/main/license-information-windows.md).
 
@@ -75,7 +76,10 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 
 ### 4. Release notes
 
-What changed for users, anything they must do (for example choose **Update Unlock Support…** when the plug-in changed), the SHA-256 of the exe, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
+Put them in `notes.md`, outside the repository:
+
+1. **What changed:** this version's section of [`CHANGELOG.md`](../CHANGELOG.md), copied without its heading. For a beta, copy "Unreleased". If something is missing, add it to the changelog first, not only here.
+2. **About this exe:** its SHA-256, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
 
 ### 5. Tag (locally)
 
