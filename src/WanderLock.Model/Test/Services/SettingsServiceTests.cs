@@ -161,6 +161,62 @@ public sealed class SettingsServiceTests
         Assert.Equal(SettingsService.GetDefaultSettings().BackRssiThreshold, service.Settings.BackRssiThreshold);
     }
 
+    // ----- A file that can't be read: the next save replaces it, so it is backed up -----
+
+    [Fact]
+    public void WhatCantBeRead_IsBackedUp_BeforeTheFirstSaveReplacesIt()
+    {
+        _store.Json = """{ "MonitoredDevices": ["1a2b3c4d-""";
+        var log = new Mock<ILog>();
+        var service = new SettingsService(_store, log.Object);
+        Assert.Null(_store.Backup); // nothing is lost until something is saved
+
+        service.Change(s => s.AwayRssiThreshold = -85);
+        service.Change(s => s.AwayRssiThreshold = -90);
+
+        Assert.Equal("""{ "MonitoredDevices": ["1a2b3c4d-""", _store.Backup); // and not what the first save wrote
+        Assert.Equal(-90, new SettingsService(_store, NoLog.Instance).Settings.AwayRssiThreshold);
+        log.Verify(l => l.Write(LogDetail.Normal, "Backed up the settings file that couldn't be read"), Times.Once);
+    }
+
+    [Fact]
+    public void AFileHeldAtTheStart_IsBackedUp_OnceItIsFree()
+    {
+        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.ReadError = new IOException("Another program has it.");
+        var service = new SettingsService(_store, NoLog.Instance);
+
+        _store.ReadError = null;
+        service.Change(s => s.NotifyOnLock = false);
+
+        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Backup);
+    }
+
+    [Fact]
+    public void WhatCantBeBackedUp_IsNotReplaced()
+    {
+        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.ReadError = new IOException("Another program has it.");
+        var service = new SettingsService(_store, NoLog.Instance);
+
+        Assert.Throws<IOException>(() => service.Change(s => s.NotifyOnLock = false));
+
+        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Json);
+        Assert.False(service.Settings.NotifyOnLock); // applied until the app stops, like any change that can't be saved
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "BackRssiThreshold": -50 }""")]
+    public void WithoutAProblem_NoBackupIsMade(string? saved)
+    {
+        _store.Json = saved;
+
+        new SettingsService(_store, NoLog.Instance).Change(s => s.NotifyOnLock = false);
+
+        Assert.Null(_store.Backup);
+    }
+
     // ----- Saving -----
 
     [Fact]

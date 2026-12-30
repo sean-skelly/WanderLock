@@ -55,6 +55,9 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     /// <summary>What is saved; null if nothing is.</summary>
     public string? Json { get; set; }
 
+    /// <summary>What <see cref="MakeBackup"/> backed up; null if it was not asked to.</summary>
+    public string? Backup { get; private set; }
+
     /// <summary>Thrown when the settings are read, like a file that another program holds.</summary>
     public Exception? ReadError { get; set; }
 
@@ -62,6 +65,9 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     public Exception? WriteError { get; set; }
 
     public string? Read() => ReadError is null ? Json : throw ReadError;
+
+    /// <summary>Fails like <see cref="Read"/>, as a file that can't be read can't be backed up.</summary>
+    public void MakeBackup() => Backup = Read();
 
     public void Write(string json) => Json = WriteError is null ? json : throw WriteError;
 }

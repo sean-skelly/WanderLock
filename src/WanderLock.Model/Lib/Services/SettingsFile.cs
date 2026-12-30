@@ -1,18 +1,55 @@
+using System.Text;
+
 namespace WanderLock.Services;
 
-/// <summary>Keeps the settings in a file.</summary>
+/// <summary>
+/// Keeps the settings in a file. A crash or a power cut while saving never damages it: a new file is written beside it
+/// and then takes its place, so there is always all of the old settings or all of the new ones.
+/// </summary>
 /// <param name="path">The file, which depends on the system, so the front end chooses it (<c>WindowsAppFiles</c>). Its
 /// folder is made when the settings are first saved.</param>
-public sealed class SettingsFile(string path) : ISettingsStore
+/// <param name="wait">Waits between the tries to read a file that another program holds; <see cref="Thread.Sleep(TimeSpan)"/>
+/// by default.</param>
+public sealed class SettingsFile(string path, Action<TimeSpan>? wait = null) : ISettingsStore
 {
+    private const int ReadTries = 5;
+    private static readonly TimeSpan BetweenReads = TimeSpan.FromMilliseconds(200);
+
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
+    private readonly string _newPath = path + ".new";
+    private readonly string _backupPath = Path.ChangeExtension(path, ".unreadable" + Path.GetExtension(path));
+    private readonly Action<TimeSpan> _wait = wait ?? Thread.Sleep;
     private readonly Lock _lock = new();
 
+    /// <summary>
+    /// Read the file; tried again for a moment if another program holds it, as a backup or a virus scan may when the user
+    /// signs in. Without that, the app would run on its defaults, with no devices.
+    /// </summary>
     public string? Read()
     {
         lock (_lock)
         {
-            return File.Exists(_path) ? File.ReadAllText(_path) : null;
+            for (var tries = 1; ; tries++)
+            {
+                try
+                {
+                    return File.Exists(_path) ? File.ReadAllText(_path) : null;
+                }
+                catch (IOException) when (tries < ReadTries)
+                {
+                    _wait(BetweenReads);
+                }
+            }
+        }
+    }
+
+    /// <summary>The backup is beside the file, called <c>settings.unreadable.json</c>.</summary>
+    public void MakeBackup()
+    {
+        lock (_lock)
+        {
+            if (File.Exists(_path))
+                File.Copy(_path, _backupPath, overwrite: true);
         }
     }
 
@@ -24,7 +61,15 @@ public sealed class SettingsFile(string path) : ISettingsStore
             if (!string.IsNullOrEmpty(folder))
                 Directory.CreateDirectory(folder);
 
-            File.WriteAllText(_path, json);
+            using (var file = new FileStream(_newPath, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                file.Write(Encoding.UTF8.GetBytes(json));
+                file.Flush(flushToDisk: true); // before it takes the old one's place, or a power cut could leave it empty
+            }
+            if (File.Exists(_path))
+                File.Replace(_newPath, _path, destinationBackupFileName: null, ignoreMetadataErrors: true); // works while others read it, unlike Move
+            else
+                File.Move(_newPath, _path);
         }
     }
 }
