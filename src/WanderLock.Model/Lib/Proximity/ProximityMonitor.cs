@@ -300,7 +300,7 @@ public sealed class ProximityMonitor
     /// The reason to lock automatically now, if any. See <see cref="AutomaticLockSafety.Reason"/>.
     /// </summary>
     /// <param name="idle">Time since the last keyboard or mouse input.</param>
-    /// <param name="protectWhileActive">Whether to require idle before locking (Prevent Locking While in Use).</param>
+    /// <param name="protectWhileActive">Whether to require idle before locking (Prevent Locking While PC Is in Use).</param>
     public AwayReason AutomaticLockReason(TimeSpan idle, bool protectWhileActive) =>
         AutomaticLockSafety.Reason(
             [.. _states.Values.Select(s => s.Evidence)],
@@ -310,7 +310,8 @@ public sealed class ProximityMonitor
             awayDelay: _settings.AwayAfterDuration,
             signalTimeout: _settings.SignalTimeoutDuration,
             lockOnSignalLoss: _settings.LockOnSignalLoss,
-            protectWhileActive: protectWhileActive);
+            protectWhileActive: protectWhileActive,
+            inUseFor: _settings.InUseForDuration);
 
     /// <summary>All of the settings, so that a new one can't be left out and silently keep its default here.</summary>
     private static Settings ValidCopy(Settings settings)

@@ -25,7 +25,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 | Lock RSSI, any or all devices | **Away Below** | ✅ |
 | Delay to Lock | **Away After**. A distant phone that is heard only now and then counts as away; on the Mac it may never lock (DECISIONS.md 21) | ✅ |
 | No-Signal Timeout, Do Not Lock | The same | ✅ |
-| Prevent Locking While in Use | The same, but on by default | ✅ |
+| Prevent Locking While in Use | The same, but on by default, and with a time of its own | ✅ |
 | Turn Off Screen on Lock | **Turn Off the Display**; also works without locking | ✅ |
 | Pause "Now Playing" | **Pause Media While Locked**, for any app that uses Windows' media controls | ✅ |
 | Notification when locked | The same, and can be turned off | ✅ |
@@ -60,4 +60,4 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 
 ## Defaults that differ
 
-**Prevent Locking While PC Is in Use** and **Wake the Display** are on here and off on the Mac. The signal levels and times are the same: back above −60 dBm, away below −80 dBm, away after 5 seconds, no signal for 60 seconds.
+**Prevent Locking While PC Is in Use** and **Wake the Display** are on here and off on the Mac. The PC counts as in use for 30 seconds after the last input, or another time you choose; the Mac app uses its delay before locking for this. The signal levels and times are the same: back above −60 dBm, away below −80 dBm, away after 5 seconds, no signal for 60 seconds.

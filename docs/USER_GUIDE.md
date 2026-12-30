@@ -45,7 +45,7 @@ With two or more devices, **Away Below** and **Back Above** also let you choose 
 | **Turn Off the Display** | Also works without locking | Off |
 | **Pause Media While Locked** | Continues after you unlock | Off |
 | **Show a Notification** | | On |
-| **Prevent Locking While PC Is in Use** | Waits until you stop using the keyboard and mouse. Turn it off if someone else could take over your PC after you leave | On |
+| **Prevent Locking While PC Is in Use** | Waits until nobody has used the keyboard or mouse for this long. With a longer time, the PC won't lock while you are reading, but it also stays open longer after you leave. Turn it off if someone else could take over your PC | 30 seconds |
 
 | When Back | | At first |
 |---|---|---|
@@ -82,6 +82,7 @@ Most phones change their Bluetooth address all the time. Windows recognizes a ph
 If that doesn't help, click it anyway. The app then recognizes it by its name, and such a device only locks the PC unless you allow more under **When Back**.
 
 ### It locks too early, or while I'm here
+- If it locks while you are reading, choose a longer time under **When Away › Prevent Locking While PC Is in Use**.
 - Move **Away Below** further from 0, for example from -80 to -85, or choose a longer **Away After**.
 - If **Setup** says "lost" next to the last lock, the phone went silent. Choose a longer **No-Signal Timeout**, or **Do Not Lock**.
 

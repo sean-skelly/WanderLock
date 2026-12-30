@@ -193,6 +193,28 @@ public class ProximityEvidenceTests
         Assert.False(arrival.IsStablyClose(S(14)), "Sustained movement beyond the unlock threshold must cancel eligibility");
     }
 
+    [Theory]
+    [InlineData(29, 30, AwayReason.None)]
+    [InlineData(30, 30, AwayReason.Away)]
+    [InlineData(9, 5, AwayReason.None)] // never less than the away delay, here 10 s
+    [InlineData(10, 5, AwayReason.Away)]
+    public void AWeakSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) =>
+        Assert.Equal(expected, AutomaticLockSafety.Reason([Distant()], true, S(126), S(idle), S(10), S(120),
+            protectWhileActive: true, inUseFor: S(inUseFor)));
+
+    [Theory]
+    [InlineData(299, 300, AwayReason.None)]
+    [InlineData(300, 300, AwayReason.Lost)]
+    [InlineData(119, 30, AwayReason.None)] // never less than the signal timeout, here 120 s
+    [InlineData(120, 30, AwayReason.Lost)]
+    public void ALostSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) =>
+        Assert.Equal(expected, AutomaticLockSafety.Reason([DeskPhoneThenExpired()], true, S(126), S(idle), S(10), S(120),
+            protectWhileActive: true, inUseFor: S(inUseFor)));
+
+    [Fact]
+    public void TheInUseTime_DoesNotMatter_WithoutTheProtection() =>
+        Assert.Equal(AwayReason.Away, AutomaticLockSafety.Reason([Distant()], true, S(126), S(0), S(10), S(120), inUseFor: S(300)));
+
     [Fact]
     public void DefaultPolicy_KeepsSignalLossLocking_AndActivityProtectionIsOptIn()
     {

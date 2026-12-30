@@ -416,8 +416,8 @@
 [draft]</comment>
   </data>
   <data name="prevent_lock_while_pc_active" xml:space="preserve">
-    <value>电脑使用中时不锁定</value>
-    <comment>en: Prevent Locking While PC Is in Use
+    <value>电脑使用中时不锁定：{0}</value>
+    <comment>en: Prevent Locking While PC Is in Use: {0}
 [draft]</comment>
   </data>
   <data name="quit" xml:space="preserve">
@@ -733,7 +733,7 @@
     <comment>en: Log Detail: {0}
 [draft]</comment>
   </data>
-  <data name="log_off" xml:space="preserve">
+  <data name="off" xml:space="preserve">
     <value>关闭</value>
     <comment>en: Off
 [draft]</comment>
