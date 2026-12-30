@@ -35,7 +35,7 @@ public sealed class TrayStatusTests : IDisposable
     {
         Monitor("Pixel");
 
-        Assert.Equal("Pixel: -50dBm · Present", _status.Line);
+        Assert.Equal("Pixel: -50 dBm · Present", _status.Line);
         Assert.Equal($"{AppInfo.Name}\n{_status.Line}", _status.ToolTip);
     }
 
@@ -70,7 +70,7 @@ public sealed class TrayStatusTests : IDisposable
     }
 
     [Theory]
-    [InlineData(9, "Pixel: -50dBm · Present")]
+    [InlineData(9, "Pixel: -50 dBm · Present")]
     [InlineData(10, "Pixel: No signal for 10 s")] // still counts as present, but saying so would mislead
     [InlineData(29, "Pixel: No signal for 29 s")]
     [InlineData(45, "Pixel: No signal for 45 s")] // no longer in the list of nearby devices
@@ -93,7 +93,7 @@ public sealed class TrayStatusTests : IDisposable
         _source.Advertise(0x001122334455, -55, "Pixel");
         _monitor.OnSample(BleService.CreateDeviceGuid("00:11:22:33:44:55"), -55);
 
-        Assert.Equal("Pixel: -55dBm · Present", _status.Line);
+        Assert.Equal("Pixel: -55 dBm · Present", _status.Line);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class TrayStatusTests : IDisposable
 
         _source.Advertise(0x001122334466, -60, "Watch");
         _monitor.OnSample(ids[1], -60);
-        Assert.Equal("Detected 1/2, strongest -60dBm · Present", _status.Line);
+        Assert.Equal("Detected 1/2, strongest -60 dBm · Present", _status.Line);
     }
 
     [Fact]

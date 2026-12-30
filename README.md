@@ -6,6 +6,8 @@ WanderLock works with your phone or another Bluetooth device, and judges how nea
 
 **Based on [BLEUnlock](https://github.com/Skyearn/BLEUnlock) for macOS.** WanderLock is a separate project that brings the idea to other systems: Windows today, and later a Mac app of its own.
 
+<img src="./docs/images/menu.png" width="540" alt="The WanderLock menu. The first line says that MyPhone is present. When Away is open, with Lock the PC and Show a Notification ticked.">
+
 ## What it does
 
 - **Locks your PC when you leave.** It can also turn off the display, pause your media, or run your own script.

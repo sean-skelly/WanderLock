@@ -296,7 +296,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Phone");
         RunSeconds(3);
 
-        Assert.Equal("Simulated Phone: -52dBm · Present", _tray.Status.Line);
+        Assert.Equal("Simulated Phone: -52 dBm · Present", _tray.Status.Line);
         Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
     }
 
@@ -306,7 +306,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8);
 
-        Assert.Equal("Simulated Tag: -81dBm · Away", _tray.Status.Line);
+        Assert.Equal("Simulated Tag: -81 dBm · Away", _tray.Status.Line);
         Assert.Equal(TrayIconState.Away, _tray.Status.IconState);
     }
 
@@ -317,7 +317,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Watch");
         RunSeconds(3);
 
-        Assert.Equal("Detected 2/2, strongest -52dBm · Present", _tray.Status.Line);
+        Assert.Equal("Detected 2/2, strongest -52 dBm · Present", _tray.Status.Line);
     }
 
     [Fact]
@@ -398,7 +398,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         MonitorViaMenu("Simulated Tag");
         RunSeconds(8); // the tag (-81 dBm) is away, the phone close: neither rule holds with "all away"
 
-        Assert.Equal("Detected 2/2, strongest -52dBm · Not all present", _tray.Status.Line);
+        Assert.Equal("Detected 2/2, strongest -52 dBm · Not all present", _tray.Status.Line);
         Assert.Equal(TrayIconState.Present, _tray.Status.IconState);
     }
 

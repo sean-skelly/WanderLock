@@ -71,7 +71,7 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 ### 4. Check the exe
 
 1. **The version:** the exe's Properties › Details show 1.3.0.0, and **About** shows 1.3.0.
-2. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed.
+2. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed. Its menu looks like the picture in the README.
 3. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
 4. **The checksum**, for the release notes:
    ```powershell
@@ -83,6 +83,8 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 What changed for users, anything they must do (for example choose **Update Unlock Support…** when the plug-in changed), the SHA-256 of the exe, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
 
 ### 6. Publish (only when the user says so)
+
+**A published release can't be changed.** Immutable releases are on in the repository's settings: the exe can't be replaced, and the tag can't be moved or used again. A mistake needs a new version number, so check everything first. Only the title and the notes can still be edited.
 
 1. Push the tag: `git push origin v1.3.0`.
 2. Create the GitHub release from the tag, in the web page or with the GitHub CLI:

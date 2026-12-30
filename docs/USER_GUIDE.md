@@ -20,7 +20,7 @@ To update the app, quit it and replace the file.
 
 ## How it decides
 
-The first line of the menu shows your phone's signal, for example "MyPhone: -52dBm · Present". The number is always negative, and **closer to 0 means a stronger signal**: about -50 on your desk, and -80 or less in another room. Walls, pockets, and your own body weaken it, so it is a rough guide to distance.
+The first line of the menu shows your phone's signal, for example "MyPhone: -52 dBm · Present". The number is always negative, and **closer to 0 means a stronger signal**: about -50 on your desk, and -80 or less in another room. Walls, pockets, and your own body weaken it, so it is a rough guide to distance.
 
 - **Away:** the signal stays below **Away Below** for as long as **Away After** says, or there is no signal at all for the **No-Signal Timeout**.
 - **Back:** the signal is above **Back Above** again.
