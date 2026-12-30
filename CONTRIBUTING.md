@@ -33,6 +33,8 @@ Nothing is committed directly to `main`; every change goes through a pull reques
 4. **If users will notice the change, add a line to [`CHANGELOG.md`](./CHANGELOG.md)** in the same pull request, under "Unreleased". If that heading isn't there, add it at the top.
    - Write in English only, in plain language, and say what is different for the user: "A video in Edge continues after the PC unlocks", not "Look for media sessions again".
    - Docs, tests, and clean-up add nothing. Neither does a fix for something that no release has had.
+   - A fix for a security problem that a release has had always gets its own line, even if users notice nothing.
+   - Don't add the "Behind the scenes" line yourself. It is one line that tells users a version also has changes they won't notice, and it is added [when the release is prepared](./docs/RELEASING.md#1-before-building).
    - Use full addresses for links, because the text is also used as the release notes on GitHub.
    - The Changelog check fails if the app's code changed (`src/<project>/Lib/`) and `CHANGELOG.md` didn't. If the change needs no line, add the label `no-changelog` to the pull request, and the check passes.
 5. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
