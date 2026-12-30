@@ -32,6 +32,7 @@ Nothing is committed directly to `main`; every change goes through a pull reques
    - Write in English only, in plain language, and say what is different for the user: "A video in Edge continues after the PC unlocks", not "Look for media sessions again".
    - Docs, tests, and clean-up add nothing. Neither does a fix for something that no release has had.
    - Use full addresses for links, because the text is also used as the release notes on GitHub.
+   - The Changelog check fails if the app's code changed (`src/<project>/Lib/`) and `CHANGELOG.md` didn't. If the change needs no line, add the label `no-changelog` to the pull request, and the check passes.
 5. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
 6. **The Tests check must pass.**
 7. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. GitHub takes the rest of the commit text from the pull request's description: delete the checklist from it. Then the branch is deleted.
