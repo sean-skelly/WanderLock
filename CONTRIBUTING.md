@@ -27,9 +27,10 @@ Nothing is committed directly to `main`; every change goes through a pull reques
 
    If more than one fits, use the first that does. A bug fix that also updates the docs is `bug/`.
 2. **Write a failing test first,** then the code. [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) says how to run the tests.
-3. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
-4. **The Tests check must pass.**
-5. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. Then the branch is deleted.
+3. **If the menu looks different, replace its picture in the README** (`docs/images/menu.png`) in the same pull request. The same goes for any other picture the change makes out of date. Use made-up devices, such as those of `--simulate`, never your own.
+4. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
+5. **The Tests check must pass.**
+6. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. Then the branch is deleted.
 
 **Don't put numbers in the docs that a command can show,** such as how many tests there are. They are soon out of date.
 
