@@ -11,7 +11,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
     private static readonly Guid PhoneAddressId = DeviceIdentity.IdFor("5A:11:22:33:44:01");
     private static readonly Guid PhoneId = DeviceIdentity.IdForName("MyPhone");
 
-    private readonly string _path = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"), "settings.json");
+    private readonly InMemorySettingsStore _store = new();
     private readonly FakeAdvertisementSource _source = new();
     private readonly FakeNameReader _reader = new();
     private readonly BleService _ble;
@@ -27,7 +27,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
         _ble = new BleService(_source, NoLog.Instance, () => TimeSpan.FromSeconds(1000), _reader);
         _ble.Listen(_samples.Add, () => { });
         _ble.StartWatching();
-        _settings = new SettingsService(_path, NoLog.Instance);
+        _settings = new SettingsService(_store, NoLog.Instance);
         _binding = new SettingsBinding(_settings, _ble, TestEngine.Create(_settings.Settings));
         _vm = new DeviceViewModel(_ble, TestStrings.English, _settings, _toasts.Object, _log.Object);
     }
@@ -36,8 +36,6 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
     {
         _binding.Dispose();
         _ble.Dispose();
-        if (Directory.Exists(Path.GetDirectoryName(_path)))
-            Directory.Delete(Path.GetDirectoryName(_path)!, recursive: true);
     }
 
     private void AdvertisePhone() =>
@@ -122,7 +120,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
     [Fact]
     public async Task ANameThatCantBeSaved_IsReported_AndNotFollowed()
     {
-        Directory.CreateDirectory(_path); // a folder where the file should be: saving fails
+        _store.WriteError = new IOException("The disk is full.");
 
         await TickPhoneAndAnswer("MyPhone");
 
@@ -140,8 +138,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
     {
         _settings.Change(s => s.Follow("MyPhone", DeviceNaming.AppleCompanyId, "iPhone17,1"));
         var before = _settings.Settings.FollowedDevices.ToList();
-        File.Delete(_path);
-        Directory.CreateDirectory(_path); // saving fails from here on
+        _store.WriteError = new IOException("The disk is full.");
 
         await TickPhoneAndAnswer("MyPhone", "iPhone19,3");
 

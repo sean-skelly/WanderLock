@@ -102,6 +102,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `BleService` (`IBleService`) | Scanning lifecycle and retries, devices heard recently, the monitored set, the RSSI sample stream |
 | `IAdvertisementSource` | Where advertisements come from: `WinRtAdvertisementSource` or `SimulatedAdvertisementSource` |
 | `SettingsService` (`ISettingsService`) | Loads and saves `Settings`; `Change()` is the only way to change them, and logs each change and a failed save |
+| `ISettingsStore` | Where the service keeps the settings, as text: `SettingsFile`, a file at the path the front end gives |
 | `IPasswordStore` | Whether an unlock password is stored; storing and removing it. It can't be read back. On Windows `WindowsPasswordStore`, over the plug-in's `PasswordVault` |
 | `SettingsBinding` | Applies settings to Bluetooth (monitored and followed devices) and the engine, at startup and after each change |
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
@@ -189,8 +190,9 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 
 ## Persistence
 
-- **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
-- **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
+- **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `SettingsFile` reads and writes it for `SettingsService`. `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
+- **Robustness:** missing properties keep their defaults; a file that another program holds is tried again for up to 0.8 seconds; an unreadable file gives the defaults, and before the first save replaces it, it is backed up as `settings.unreadable.json` beside it (one backup; if that fails, nothing is saved); damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
+- **Saving:** the settings are written to `settings.json.new`, which then takes the place of `settings.json`. A crash while saving leaves the old settings or the new ones, never a damaged file.
 - **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save.
 - **Logs:** `%LOCALAPPDATA%\WanderLock\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
 - **Secrets:** the unlock passwords are the plug-in's: one file per user in `C:\Program Files\WanderLock\data` (`PasswordVault`), which only SYSTEM and administrators can open, encrypted with DPAPI for this PC. The app sees only whether there is one.
@@ -251,8 +253,8 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 All new code is written test-first. Per layer:
 
 - **Pure logic** (`WanderLock.Bluetooth`, `WanderLock.Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
-- **Services and view models:** real `BleService` (simulated, or driven by `FakeAdvertisementSource`), real `SettingsService` on a temporary file with `XorProtector`, and Moq for the Windows-facing interfaces: `Mock.Of` for stubs (idle time, a workstation), `Verify` and `Invocations` for calls (tray host, process launcher), `Raise` for events (sleep, session unlock).
-- **Hand-written fakes** only where a test drives or inspects state: `TestDoubles.cs` (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), plus a few single-use ones (`FakeMedia`, `RecordingToasts`, the engine tests' workstation).
+- **Services and view models:** real `BleService` (simulated, or driven by `FakeAdvertisementSource`), real `SettingsService` with an `InMemorySettingsStore`, and Moq for the Windows-facing interfaces: `Mock.Of` for stubs (idle time, a workstation), `Verify` and `Invocations` for calls (tray host, process launcher), `Raise` for events (sleep, session unlock).
+- **Hand-written fakes** only where a test drives or inspects state: `TestDoubles.cs` (`FakeAdvertisementSource`, `RecordingWorkstation`, `InMemorySettingsStore`), plus a few single-use ones (`FakeMedia`, `RecordingToasts`, the engine tests' workstation).
 - **Windows classes** (`WanderLock.Windows`): tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
 - **Sign-in plug-in:** the protocol and packing as plain code; the pipe server, the requester's owner check and the provider's whole unlock flow over real pipes in-process; install and uninstall under a test registry key; the provider through a COM round trip in .NET (DllGetClassObject → IClassFactory → ICredentialProvider); and the same checks against the published native DLL, loaded with `NativeLibrary` as the lock screen would (skipped until it has been published).
 

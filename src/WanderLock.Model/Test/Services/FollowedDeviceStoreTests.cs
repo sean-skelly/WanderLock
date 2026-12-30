@@ -6,18 +6,11 @@ namespace WanderLock.Test.Services;
 /// Devices followed by name are saved with the settings (name and maker) and handed to <see cref="BleService"/>
 /// at startup and after each change (DECISIONS.md 20).
 /// </summary>
-public sealed partial class FollowedDeviceStoreTests : IDisposable
+public sealed partial class FollowedDeviceStoreTests
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "WanderLockTests", Guid.NewGuid().ToString("N"));
-    private string SettingsPath => Path.Combine(_dir, "settings.json");
+    private readonly InMemorySettingsStore _store = new();
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-            Directory.Delete(_dir, recursive: true);
-    }
-
-    private SettingsService OpenSettings() => new(SettingsPath, NoLog.Instance);
+    private SettingsService OpenSettings() => new(_store, NoLog.Instance);
 
     /// <summary>The saved lock delay, with its value.</summary>
     [GeneratedRegex("\"AwayAfter\"\\s*:\\s*\\d+")]
@@ -39,7 +32,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     {
         OpenSettings().Change(s => s.Follow("MyPhone", DeviceNaming.AppleCompanyId));
 
-        Assert.DoesNotContain("\"Id\"", File.ReadAllText(SettingsPath)); // it follows from the name
+        Assert.DoesNotContain("\"Id\"", _store.Json); // it follows from the name
     }
 
     [Fact]
@@ -57,8 +50,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     [InlineData("")]
     public void ASavedDeviceWithoutAModel_HasAnEmptyOne(string model)
     {
-        Directory.CreateDirectory(_dir);
-        File.WriteAllText(SettingsPath, $$"""{ "FollowedDevices": [ { "Name": "MyPhone", "CompanyId": 76{{model}} } ] }""");
+        _store.Json = $$"""{ "FollowedDevices": [ { "Name": "MyPhone", "CompanyId": 76{{model}} } ] }""";
 
         var settings = OpenSettings();
 
@@ -87,7 +79,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
         Assert.Throws<ArgumentException>(() => settings.Change(s => s.Follow(name, null)));
 
         Assert.Empty(settings.Settings.FollowedDevices);
-        Assert.False(File.Exists(SettingsPath));
+        Assert.Null(_store.Json);
     }
 
     [Fact]
@@ -119,8 +111,7 @@ public sealed partial class FollowedDeviceStoreTests : IDisposable
     public void AnInvalidSettingsFile_KeepsTheFollowedDevices()
     {
         OpenSettings().Change(s => s.Follow("MyPhone", null));
-        var json = File.ReadAllText(SettingsPath);
-        File.WriteAllText(SettingsPath, AwayAfterSetting().Replace(json, "\"AwayAfter\": -5"));
+        _store.Json = AwayAfterSetting().Replace(_store.Json!, "\"AwayAfter\": -5");
 
         var reopened = OpenSettings();
 

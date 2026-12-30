@@ -49,6 +49,29 @@ internal sealed class RecordingWorkstation : IWorkstation
     public void WakeDisplay() => Actions.Add("wake");
 }
 
+/// <summary>Saved settings without a file. Use the same one again to see what a restart would load.</summary>
+internal sealed class InMemorySettingsStore : ISettingsStore
+{
+    /// <summary>What is saved; null if nothing is.</summary>
+    public string? Json { get; set; }
+
+    /// <summary>What <see cref="MakeBackup"/> backed up; null if it was not asked to.</summary>
+    public string? Backup { get; private set; }
+
+    /// <summary>Thrown when the settings are read, like a file that another program holds.</summary>
+    public Exception? ReadError { get; set; }
+
+    /// <summary>Thrown when the settings are saved, like a full disk.</summary>
+    public Exception? WriteError { get; set; }
+
+    public string? Read() => ReadError is null ? Json : throw ReadError;
+
+    /// <summary>Fails like <see cref="Read"/>, as a file that can't be read can't be backed up.</summary>
+    public void MakeBackup() => Backup = Read();
+
+    public void Write(string json) => Json = WriteError is null ? json : throw WriteError;
+}
+
 /// <summary>An automation engine for tests that need one but don't look at it: no devices, dry run.</summary>
 internal static class TestEngine
 {
