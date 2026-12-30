@@ -156,7 +156,7 @@ public sealed class UpdateChecker
     {
         if (_settings.Settings.PendingUpdate == pending)
             return;
-        _settings.Change(s => s.PendingUpdate = pending);
+        _settings.Change(s => s.PendingUpdate = pending); // if it can't be saved, it still applies until the app stops
     }
 
     /// <summary>

@@ -17,7 +17,7 @@ public sealed class SettingsEditor(ISettingsService settings)
     /// Change a setting; <see cref="SettingsBinding"/> applies it to the running services. The menu only offers
     /// valid combinations, so validation failing here is a bug.
     /// </summary>
-    public void Change(Action<Settings> change) => Try(() => _settings.Change(change));
+    public void Change(Action<Settings> change) => Error = _settings.Change(change);
 
     /// <summary>Make a change that is kept somewhere else, such as starting with Windows.</summary>
     public void Try(Action change)

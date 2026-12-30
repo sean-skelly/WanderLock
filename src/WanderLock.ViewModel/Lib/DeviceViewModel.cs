@@ -52,7 +52,7 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
         var name = DeviceMenu.NameOf(id, _bleService, _strings);
         StatusText = monitor ? _strings.Format(Text.MonitoringDevice, name) : string.Empty;
 
-        var saved = TrySave(() => _settingsService.Change(settings =>
+        error = _settingsService.Change(settings =>
         {
             if (monitor)
             {
@@ -62,7 +62,8 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
             settings.MonitoredDevices.Remove(id);
             if (FollowedNameOf(id) is { } followedName)
                 settings.Unfollow(followedName);
-        }), out error);
+        });
+        var saved = error.Length == 0;
         if (!saved && monitor)
             StatusText = _strings.Format(Text.CouldNotSave, StatusText, error);
 
@@ -93,16 +94,17 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
         }
 
         var before = _settingsService.Settings.FollowedDevices.FirstOrDefault(f => f.Name == found.Name);
-        if (!TrySave(() => _settingsService.Change(s => s.Follow(found.Name, found.CompanyId, found.Model)), out var error))
+        var error = _settingsService.Change(s => s.Follow(found.Name, found.CompanyId, found.Model));
+        if (error.Length > 0)
         {
-            // Saving applies the change before writing the file: take it back, or a device nobody monitors would be
+            // The change applies although it wasn't saved: take it back, or a device nobody monitors would be
             // followed for the rest of the session and written by the next save that works.
-            TrySave(() => _settingsService.Change(s =>
+            _settingsService.Change(s =>
             {
                 s.Unfollow(found.Name);
                 if (before is not null)
                     s.FollowedDevices.Add(before);
-            }), out _); // still can't be saved, but it applies
+            }); // still can't be saved, but it applies
             _log.Info($"Following a device by name: not possible, the settings couldn't be saved");
             Report(_strings.Format(Text.CouldNotSave, label, error));
             return;
@@ -127,20 +129,4 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
     /// <summary>The name a device is followed by, if this ID is a followed device's.</summary>
     private string? FollowedNameOf(Guid id) =>
         _settingsService.Settings.FollowedDevices.FirstOrDefault(f => f.Id == id)?.Name;
-
-    /// <summary>Run a save; false, with the error's message, if the file couldn't be written.</summary>
-    private static bool TrySave(Action save, out string error)
-    {
-        try
-        {
-            save();
-            error = "";
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            error = ex.Message;
-            return false;
-        }
-    }
 }
