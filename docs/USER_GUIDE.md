@@ -2,12 +2,21 @@
 
 For a first setup, see the [README](../README.md#set-it-up). Everything here is in the menu of the padlock icon next to the clock.
 
+- [Where to keep the app](#where-to-keep-the-app)
 - [How it decides](#how-it-decides)
 - [Settings](#settings)
 - [Unlocking](#unlocking)
 - [If something isn't right](#if-something-isnt-right)
 - [Run your own script](#run-your-own-script)
 - [Files, and removing the app](#files-and-removing-the-app)
+
+## Where to keep the app
+
+There is no installer: the app is one file, `WanderLock.exe`. Put it in a folder where it can stay, not in Downloads. A good place is `%LOCALAPPDATA%\Programs\WanderLock`: make the folder, and move the file there.
+
+**Start with Windows** remembers where the file is. If you move it later, start it from the new place, then turn **Setup › Start with Windows** off and on again.
+
+To update the app, quit it and replace the file.
 
 ## How it decides
 
@@ -93,13 +102,13 @@ The app isn't code-signed yet, so Windows doesn't know who made it.
 - **Smart App Control** blocks unsigned apps, and you can't make an exception. Don't turn it off for this app: you may have to reset Windows to turn it on again. Wait for a signed release instead.
 
 ### Something else
-Choose **About BLE Unlock Win › Open Logs**. The log says why the PC was locked, or why it stayed locked. If that doesn't explain it, set **Setup › Log Detail** to **Detailed**, let it happen again, and attach that day's log to an [issue](https://github.com/sean-skelly/BLEUnlockWin/issues). The log contains no passwords, device names, or addresses, but have a look before you share it.
+Choose **About WanderLock › Open Logs**. The log says why the PC was locked, or why it stayed locked. If that doesn't explain it, set **Setup › Log Detail** to **Detailed**, let it happen again, and attach that day's log to an [issue](https://github.com/sean-skelly/WanderLock/issues). The log contains no passwords, device names, or addresses, but have a look before you share it.
 
 You can also start the app with `--dry-run`. It then only shows what it would do, without locking anything.
 
 ## Run your own script
 
-If there is a PowerShell script at `%APPDATA%\BLEUnlockWin\event.ps1`, the app runs it, hidden, each time one of these things happens:
+If there is a PowerShell script at `%APPDATA%\WanderLock\event.ps1`, the app runs it, hidden, each time one of these things happens:
 
 | `$args[0]` | What happened |
 |---|---|
@@ -118,20 +127,20 @@ If there is a PowerShell script at `%APPDATA%\BLEUnlockWin\event.ps1`, the app r
 This example keeps a list of what happened:
 
 ```powershell
-Add-Content "$env:APPDATA\BLEUnlockWin\events.txt" "$(Get-Date -Format s) $($args[0]) $($args[2])"
+Add-Content "$env:APPDATA\WanderLock\events.txt" "$(Get-Date -Format s) $($args[0]) $($args[2])"
 ```
 
 ## Files, and removing the app
 
 | What | Where |
 |---|---|
-| Settings and your script | `%APPDATA%\BLEUnlockWin` |
-| Logs, kept for 31 days | `%LOCALAPPDATA%\BLEUnlockWin\logs` |
-| Unlock support, with the stored password | `C:\Program Files\BLEUnlockWin` |
+| Settings and your script | `%APPDATA%\WanderLock` |
+| Logs, kept for 31 days | `%LOCALAPPDATA%\WanderLock\logs` |
+| Unlock support, with the stored password | `C:\Program Files\WanderLock` |
 
 To remove the app:
 
 1. Choose **Setup › Remove Unlock Support…**, if you installed it.
 2. Turn off **Setup › Start with Windows**.
-3. Choose **Quit BLE Unlock Win**, and delete the exe.
-4. Delete the folders `%APPDATA%\BLEUnlockWin` and `%LOCALAPPDATA%\BLEUnlockWin`.
+3. Choose **Quit WanderLock**, and delete the exe.
+4. Delete the folders `%APPDATA%\WanderLock` and `%LOCALAPPDATA%\WanderLock`.

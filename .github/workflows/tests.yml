@@ -32,11 +32,11 @@ jobs:
 
       # First, so that the test of the plug-in's native build runs instead of being skipped.
       - name: Publish the sign-in plug-in
-        run: dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64
+        run: dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
 
       - name: Build as for a release
-        run: dotnet build src/BLEUnlock.slnx -c Release
+        run: dotnet build src/WanderLock.slnx -c Release
 
       # The tests expect a development (Debug) build.
       - name: Test
-        run: dotnet test --solution src/BLEUnlock.slnx --verbosity minimal
+        run: dotnet test --solution src/WanderLock.slnx --verbosity minimal

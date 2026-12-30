@@ -1,6 +1,6 @@
 # Releasing
 
-How a release of BLE Unlock Win is numbered, built, checked and published. The reasons are in [`DECISIONS.md`](./DECISIONS.md): GitHub releases (11), one exe with no installer (13), code signing (14). What still has to be done before the first release is in the [issues](https://github.com/sean-skelly/BLEUnlockWin/issues).
+How a release of WanderLock is numbered, built, checked and published. The reasons are in [`DECISIONS.md`](./DECISIONS.md): GitHub releases (11), one exe with no installer (13), code signing (14). What still has to be done before the first release is in the [issues](https://github.com/sean-skelly/WanderLock/issues).
 
 Releases are built by hand; GitHub Actions only runs the tests.
 
@@ -20,7 +20,7 @@ Releases are built by hand; GitHub Actions only runs the tests.
 
 ### The sign-in plug-in's own version
 
-The plug-in follows [SemVer](https://semver.org) separately from the app (DECISIONS.md 19), so that a new app doesn't ask everyone to update a plug-in that still works. **Raise its version in every release that changes it,** in `BLEUnlock.Windows.CredentialProvider.csproj`; without that, nobody is offered the new one.
+The plug-in follows [SemVer](https://semver.org) separately from the app (DECISIONS.md 19), so that a new app doesn't ask everyone to update a plug-in that still works. **Raise its version in every release that changes it,** in `WanderLock.Windows.CredentialProvider.csproj`; without that, nobody is offered the new one.
 
 | Raise | When | `PlugInVersion.Required` | What users see |
 |---|---|---|---|
@@ -41,16 +41,16 @@ The numbers say only what works together, not how urgent an update is. When `Req
 1. `main` is clean (`git status`) and up to date.
 2. All tests pass, with none skipped. The native plug-in check runs only once the plug-in has been published on its own, so publish it first:
    ```bash
-   dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64
-   dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
+   dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
+   dotnet test --solution src\WanderLock.slnx --verbosity minimal
    ```
-3. If the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes, with the build being released.
+3. If the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes, with the build being released.
 4. The README's **Download** section fits this release, and the milestone has no open issues left.
 
 ### 2. Tag (locally)
 
 ```bash
-git tag -a v1.3.0 -m "BLE Unlock Win 1.3.0"
+git tag -a v1.3.0 -m "WanderLock 1.3.0"
 ```
 
 Push it only in step 6.
@@ -60,10 +60,10 @@ Push it only in step 6.
 Needs the .NET 11 SDK that `global.json` names (11.0.101, or a later 11.0.1xx patch) and the Visual Studio C++ build tools (for the plug-in's Native AOT build). The SDK's patch also decides the .NET runtime built into the exe, so build releases with the latest 11.0.1xx patch, for its security fixes. From the repository root:
 
 ```bash
-dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64 -p:Version=1.3.0
+dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64 -p:Version=1.3.0
 ```
 
-The exe is `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/BLEUnlockWin.exe`. Always **Release**: test-only switches such as `--simulate --live` work only in Debug builds (`BuildInfo.IsDevelopmentBuild`).
+The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/WanderLock.exe`. Always **Release**: test-only switches such as `--simulate --live` work only in Debug builds (`BuildInfo.IsDevelopmentBuild`).
 
 ### 4. Check the exe
 
@@ -72,7 +72,7 @@ The exe is `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x6
 3. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
 4. **The checksum**, for the release notes:
    ```powershell
-   Get-FileHash .\BLEUnlockWin.exe -Algorithm SHA256
+   Get-FileHash .\WanderLock.exe -Algorithm SHA256
    ```
 
 ### 5. Release notes
@@ -84,7 +84,7 @@ What changed for users, anything they must do (for example choose **Update Unloc
 1. Push the tag: `git push origin v1.3.0`.
 2. Create the GitHub release from the tag, in the web page or with the GitHub CLI:
    ```bash
-   gh release create v1.3.0 BLEUnlockWin.exe --title "BLE Unlock Win 1.3.0" --notes-file notes.md
+   gh release create v1.3.0 WanderLock.exe --title "WanderLock 1.3.0" --notes-file notes.md
    ```
    Add `--prerelease` for a beta. The asset must end in `.exe`: the update check offers the first `.exe` asset as the download (`UpdateChecker.PickDownload`).
 3. Once update checks are on: an older build's **Check for Updates…** offers the new release, and Download opens the exe's link.

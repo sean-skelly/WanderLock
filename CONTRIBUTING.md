@@ -2,7 +2,7 @@
 
 ## Issues
 
-Work is tracked in [GitHub Issues](https://github.com/sean-skelly/BLEUnlockWin/issues). Search before opening a new one. A small fix, such as a typo, can go straight to a pull request.
+Work is tracked in [GitHub Issues](https://github.com/sean-skelly/WanderLock/issues). Search before opening a new one. A small fix, such as a typo, can go straight to a pull request.
 
 | Type | For |
 |---|---|
@@ -39,19 +39,19 @@ You need Windows and the .NET SDK named in `global.json` (11.0.101, or a later 1
 
 ```powershell
 # Run the app from the source
-dotnet run --project src/BLEUnlock.Wpf/Lib
+dotnet run --project src/WanderLock.Wpf/Lib
 
 # Run it with three made-up devices, without locking anything
-dotnet run --project src/BLEUnlock.Wpf/Lib -- --simulate
+dotnet run --project src/WanderLock.Wpf/Lib -- --simulate
 
 # Run all tests
-dotnet test --solution src/BLEUnlock.slnx --verbosity minimal
+dotnet test --solution src/WanderLock.slnx --verbosity minimal
 
 # Build the single exe, with the sign-in plug-in inside
-dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64
+dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64
 ```
 
-The exe is then in `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/`.
+The exe is then in `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/`.
 
 ## Technical documentation
 
@@ -61,8 +61,8 @@ The exe is then in `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.
 | [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Why it is the way it is |
 | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Tests and coverage |
 | [`docs/RELEASING.md`](./docs/RELEASING.md) | Versions and releases |
-| [`CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in, and testing it safely |
-| [`LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) | Languages and translating |
+| [`CREDENTIAL_PROVIDER.md`](./src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in, and testing it safely |
+| [`LOCALIZATION.md`](./src/WanderLock.Model/Docs/LOCALIZATION.md) | Languages and translating |
 
 ## Personal details
 

@@ -3,7 +3,7 @@
     Brings translations from a CSV (made by Export-Strings.ps1) into the app's Strings.<language>.resx.
 
 .DESCRIPTION
-    For each row with a Translation, sets that string in src/BLEUnlock/Lib/Localization/Strings.<language>.resx,
+    For each row with a Translation, sets that string in src/WanderLock.Model/Lib/Localization/Strings.<language>.resx,
     creating the file for a new language, and records the English it was translated from so a later change to
     the English shows as "outdated". Rows with an empty Translation leave the file as it is.
 
@@ -18,7 +18,7 @@
     The language, such as de or fr. Taken from a file name like Strings.de.csv when omitted.
 
 .PARAMETER StringsFolder
-    The folder holding Strings*.resx; src/BLEUnlock/Lib/Localization by default.
+    The folder holding Strings*.resx; src/WanderLock.Model/Lib/Localization by default.
 
 .PARAMETER Draft
     Marks every imported translation as a draft (a machine or AI translation nobody has checked yet). Without it,

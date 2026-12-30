@@ -1,4 +1,4 @@
-# Reads and writes the app's string files (src/BLEUnlock/Lib/Localization/Strings*.resx).
+# Reads and writes the app's string files (src/WanderLock.Model/Lib/Localization/Strings*.resx).
 # Used by Export-Strings.ps1 and Import-Strings.ps1.
 
 Set-StrictMode -Version Latest
@@ -7,7 +7,7 @@ Set-StrictMode -Version Latest
 $script:SourcePrefix = 'en: '
 
 function Get-StringsFolder {
-    Join-Path $PSScriptRoot '..\src\BLEUnlock\Lib\Localization' | Resolve-Path | Select-Object -ExpandProperty Path
+    Join-Path $PSScriptRoot '..\src\WanderLock.Model\Lib\Localization' | Resolve-Path | Select-Object -ExpandProperty Path
 }
 
 function Get-StringsPath([string] $Language) {

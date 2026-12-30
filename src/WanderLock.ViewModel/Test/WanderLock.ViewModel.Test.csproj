@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Tests of the view models. No Windows (plain net11.0), like the view models themselves. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Code-style (IDExxxx) rules are reported by the build too, not only in the editor -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <OutputType>Exe</OutputType>
+    <!-- Coverage and test-run output (also in subfolders, when dotnet test runs there) is not part of the project -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/TestResults/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+    <PackageReference Include="Moq" Version="4.21.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lib\WanderLock.ViewModel.csproj" />
+  </ItemGroup>
+
+  <!-- Helpers shared by the test projects (they can't reference each other), kept with the model's tests -->
+  <ItemGroup>
+    <Compile Include="..\..\WanderLock.Model\Test\TestDoubles.cs" Link="TestDoubles.cs" />
+    <Compile Include="..\..\WanderLock.Model\Test\TestPaths.cs" Link="TestPaths.cs" />
+    <Compile Include="..\..\WanderLock.Model\Test\TestStrings.cs" Link="TestStrings.cs" />
+  </ItemGroup>
+
+  <!-- The namespaces under test and the test libraries, for every file -->
+  <ItemGroup>
+    <Using Include="WanderLock.Bluetooth" />
+    <Using Include="WanderLock.Localization" />
+    <Using Include="WanderLock.Proximity" />
+    <Using Include="WanderLock.Services" />
+    <Using Include="WanderLock.Test" />
+    <Using Include="Moq" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

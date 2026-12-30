@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The model: proximity automation, Bluetooth identity, settings, updates and the UI text. No Windows (plain
+    net11.0) and no packages, so every front end builds on it: WPF today, MAUI or macOS later. What it needs from
+    the operating system it asks for through interfaces, which WanderLock.Windows implements.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <!-- The app is WanderLock.dll, so this can't be; its namespaces still start with plain WanderLock -->
+    <RootNamespace>WanderLock</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Code-style (IDExxxx) rules are reported by the build too, not only in the editor -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <!-- The model's own namespaces, for every file -->
+  <ItemGroup>
+    <Using Include="WanderLock.Bluetooth" />
+    <Using Include="WanderLock.Localization" />
+    <Using Include="WanderLock.Proximity" />
+    <Using Include="WanderLock.Services" />
+  </ItemGroup>
+
+</Project>

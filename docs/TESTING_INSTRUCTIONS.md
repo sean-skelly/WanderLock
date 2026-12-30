@@ -1,6 +1,6 @@
 # Testing Instructions - xUnit v3 MTP with .NET 11
 
-This guide covers testing and code coverage setup, execution, and artifact management for BLEUnlockWin using Microsoft Testing Platform (MTP) on .NET 11. For how the tests are designed (real logic, Moq, shared fakes), see [`ARCHITECTURE.md`](./ARCHITECTURE.md) § Testing.
+This guide covers testing and code coverage setup, execution, and artifact management for WanderLock using Microsoft Testing Platform (MTP) on .NET 11. For how the tests are designed (real logic, Moq, shared fakes), see [`ARCHITECTURE.md`](./ARCHITECTURE.md) § Testing.
 
 ---
 
@@ -41,34 +41,34 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 837 |
-| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 224 |
-| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 129 |
-| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 111 |
-| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 103 |
+| `WanderLock.Test` | `net11.0` (no Windows) | The model: 837 |
+| `WanderLock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 234 |
+| `WanderLock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 129 |
+| `WanderLock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 111 |
+| `WanderLock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 103 |
 
 All at once, through the solution:
 
 ```bash
-dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
+dotnet test --solution src\WanderLock.slnx --verbosity minimal
 ```
 
 Or one project:
 
 ```bash
-dotnet test src\BLEUnlock\Test\BLEUnlock.Test.csproj --verbosity minimal
+dotnet test src\WanderLock.Model\Test\WanderLock.Model.Test.csproj --verbosity minimal
 ```
 
 **Expected output** (through the solution):
 ```
 Test run summary: Passed!
-  total: 1404
+  total: 1414
   failed: 0
-  succeeded: 1403
+  succeeded: 1413
   skipped: 1
 ```
 
-All tests are expected to pass (a few seconds each). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
+All tests are expected to pass (a few seconds each). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
 
 Run them from PowerShell or a command prompt. Started from Git Bash, the two cases of `UnlockSupportInstallerTests.Install_ReplacesTheOtherKindOfRegistration` have failed although the code is right (seen 2026-12-28; cause not found).
 
@@ -77,7 +77,7 @@ Run them from PowerShell or a command prompt. Started from Git Bash, the two cas
 After a build, the test assembly can be run directly with an xUnit filter:
 
 ```bash
-dotnet exec src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll -class "BLEUnlock.Test.Proximity.ProximityMonitorTests"
+dotnet exec src\WanderLock.Model\Test\bin\Debug\net11.0\WanderLock.Model.Test.dll -class "WanderLock.Test.Proximity.ProximityMonitorTests"
 ```
 
 ### XML Format (Human-Readable)
@@ -85,7 +85,7 @@ dotnet exec src\BLEUnlock\Test\bin\Debug\net11.0\BLEUnlock.Test.dll -class "BLEU
 For direct XML output without external tools, from the repository root (where `coverage.config` is; it leaves generated code out, see Coverage below):
 
 ```bash
-dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
+dotnet test --solution src\WanderLock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
 ```
 
 **Output:**
@@ -97,16 +97,16 @@ dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format co
 
 | Command | Purpose |
 |---------|---------|
-| `dotnet test --solution src\BLEUnlock.slnx --verbosity minimal` | Run tests (no coverage) |
-| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-settings coverage.config` | Run with binary coverage collection |
-| `dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config` | Run with XML coverage output |
+| `dotnet test --solution src\WanderLock.slnx --verbosity minimal` | Run tests (no coverage) |
+| `dotnet test --solution src\WanderLock.slnx --coverage --coverage-settings coverage.config` | Run with binary coverage collection |
+| `dotnet test --solution src\WanderLock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config` | Run with XML coverage output |
 
 ### Troubleshooting: Smart App Control
 
 If Windows Smart App Control is on, it can block a freshly built, unsigned file. The block is logged in **Event Viewer → Applications and Services Logs → Microsoft → Windows → CodeIntegrity → Operational** (events 3033/3077).
 
-- **`dotnet test` reports "total: 0"** with "an Application Control policy has blocked this file": the new test runner `.exe` was blocked. Run the same build through the `dotnet` host instead: `dotnet exec <path>\BLEUnlock.Test.dll` (and the same for the other test projects).
-- **A library is blocked** (`BLEUnlock.dll`, `BLEUnlock.Windows.dll`, `BLEUnlockWin.dll` or a translation's `BLEUnlock.resources.dll`; tests fail to load it, or the app exits at startup): rebuilding the same source produces the identical file, which stays blocked. Any source change, even a comment, gives a new file that usually loads.
+- **`dotnet test` reports "total: 0"** with "an Application Control policy has blocked this file": the new test runner `.exe` was blocked. Run the same build through the `dotnet` host instead: `dotnet exec <path>\WanderLock.Model.Test.dll` (and the same for the other test projects).
+- **A library is blocked** (`WanderLock.Model.dll`, `WanderLock.Windows.dll`, `WanderLock.dll` or a translation's `WanderLock.Model.resources.dll`; tests fail to load it, or the app exits at startup): rebuilding the same source produces the identical file, which stays blocked. Any source change, even a comment, gives a new file that usually loads.
 
 ---
 
@@ -143,11 +143,11 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 | Project | Line coverage | Not covered |
 |---------|---------------|-------------|
-| `BLEUnlock` | 99.3% | The empty default methods of `IAutomationReaction` |
-| `BLEUnlock.ViewModel` | 99.4% | |
-| `BLEUnlock.Windows` | 91.7% | Error paths of Windows calls, and the registration of Windows events |
-| `BLEUnlock.Windows.CredentialProvider` | 91.9% | COM error paths only LogonUI can reach, and the pipe as LogonUI opens it (owned by SYSTEM) |
-| `BLEUnlock.Wpf` | 94.8% | A few error paths in the app's wiring (`AppServices`) and icons |
+| `WanderLock.Model` | 99.3% | The empty default methods of `IAutomationReaction` |
+| `WanderLock.ViewModel` | 99.4% | |
+| `WanderLock.Windows` | 91.7% | Error paths of Windows calls, and the registration of Windows events |
+| `WanderLock.Windows.CredentialProvider` | 91.9% | COM error paths only LogonUI can reach, and the pipe as LogonUI opens it (owned by SYSTEM) |
+| `WanderLock.Wpf` | 94.8% | A few error paths in the app's wiring (`AppServices`) and icons |
 
 ### What is left out
 
@@ -160,7 +160,7 @@ A decision in such a class is pulled out and tested rather than excluded with it
 
 **WPF windows need an STA thread and show on the desktop.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` in a test throws. A test could start its own STA thread, but the window would still need a dispatcher and would appear on screen, so the shell is kept thin instead: the whole tray menu is built by `TrayMenuViewModel`, the open menu's order comes from `TrayMenuReconciler`, and `TrayMenuBuilder` turns the entries into WinForms menu items (those need no STA thread, and are tested; the one test of whether a click closes the menu shows a fully transparent menu for a moment, on an STA thread of its own). `TrayIcon` only shows the icon and the menu, and the windows show their view models.
 
-The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.ViewModel`**, and no target for the WPF windows and the code left out above.
+The working target is **90% or more for each file in `WanderLock.Model` and `WanderLock.ViewModel`**, and no target for the WPF windows and the code left out above.
 
 ---
 
@@ -170,7 +170,7 @@ The working target is **90% or more for each file in `BLEUnlock` and `BLEUnlock.
 
 1. **Run tests with coverage:**
    ```bash
-   dotnet test --solution src\BLEUnlock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
+   dotnet test --solution src\WanderLock.slnx --coverage --coverage-output-format cobertura --coverage-settings coverage.config
    ```
 
 2. **Check coverage** (ReportGenerator or PowerShell above)
@@ -187,7 +187,7 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 
 ## Test Layout
 
-`src/BLEUnlock/Test` (the model):
+`src/WanderLock.Model/Test` (the model):
 
 | Folder | Covers |
 |--------|--------|
@@ -202,15 +202,15 @@ The other test projects:
 
 | Project | Covers |
 |---------|--------|
-| `BLEUnlock.ViewModel.Test` | Tray menu (content, actions, live updates, device descriptions), monitoring and following by name, the last-lock and latest-action texts, About, Set Password |
-| `BLEUnlock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), the stored password as the app sees it, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads, the app's file paths, the event script's command |
-| `BLEUnlock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the elevated copy's switches (installing, the password) |
-| `BLEUnlock.Windows.CredentialProvider.Test` | The sign-in plug-in: the stored passwords (`PasswordVault`: who can open the files, encryption; run without administrator rights, or the test for ordinary programs is skipped), the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
+| `WanderLock.ViewModel.Test` | Tray menu (content, actions, live updates, device descriptions), monitoring and following by name, the last-lock and latest-action texts, About, Set Password |
+| `WanderLock.Windows.Test` | Win32 idle time, the workstation's lock state, power and session events, display on/off, starting with Windows (registry), the stored password as the app sees it, toast XML and registration, the unlock pipe requester (owner check), installing the sign-in plug-in, the GitHub release source, name reads, the app's file paths, the event script's command |
+| `WanderLock.Wpf.Test` | `AppServices` (shared services, dry run and startup switches, reaction order, disposal), startup, the padlock drawings (tray style per state, pixels at known points of the SVG canvas, the .ico format and sizes), the elevated copy's switches (installing, the password) |
+| `WanderLock.Windows.CredentialProvider.Test` | The sign-in plug-in: the stored passwords (`PasswordVault`: who can open the files, encryption; run without administrator rights, or the test for ordinary programs is skipped), the pipe message, packing the unlock logon, the pipe server (real pipes, caller check), the whole unlock flow (request → credential → packed logon, expiry, failed sign-in, several users), the COM round trip, and the published native DLL (`NativeBuildTests`, skipped until `dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64` has run) |
 
 ### Test Isolation
 
-- Tests that touch settings files use a unique folder under `%TEMP%\BLEUnlockWinTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\BLEUnlockWin\settings.json`.
-- Registry tests use their own key under `HKCU\Software\BLEUnlockWin.Tests\<guid>` and delete only that key.
+- Tests that touch settings files use a unique folder under `%TEMP%\WanderLockTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\WanderLock\settings.json`.
+- Registry tests use their own key under `HKCU\Software\WanderLock.Tests\<guid>` and delete only that key.
 - Time is injected (`Func<TimeSpan>`), so no test waits on a real clock.
 - UI text comes from `TestStrings.English`, so tests assert English on any Windows display language.
 

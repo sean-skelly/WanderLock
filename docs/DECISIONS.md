@@ -2,7 +2,7 @@
 
 Why the app is the way it is: choices that the code alone doesn't explain. Comments in the code refer to them by number ("DECISIONS.md 16"), so **a number is never reused or changed**. A decision that is replaced stays here in a line, pointing to the new one.
 
-To add one, use the next number and give the choice, the reason, and what was turned down. Open questions belong in [issues](https://github.com/sean-skelly/BLEUnlockWin/issues), not here.
+To add one, use the next number and give the choice, the reason, and what was turned down. Open questions belong in [issues](https://github.com/sean-skelly/WanderLock/issues), not here.
 
 ---
 
@@ -71,7 +71,7 @@ The macOS app types the password into the lock screen. Windows doesn't let a pro
 - It works with local and Microsoft accounts, also with "only allow Windows Hello sign-in" turned on.
 - A Debug build registers it only until the next restart, so a test can't leave the lock screen broken.
 
-How it works: [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
+How it works: [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
 
 ### 10. Unlocking 30 seconds after Win+L
 Replaced by 15.
@@ -94,7 +94,7 @@ Only SYSTEM and administrators can read it. The aim: a program without administr
 It follows SemVer, separately from the app. The app knows the major and minor version it needs (`PlugInVersion.Required`) and works with that major version, from that minor version up. An update is required only when they don't fit; otherwise it is just offered in the menu. Comparing files was turned down, since every build differs. [`RELEASING.md`](./RELEASING.md) says which number to raise.
 
 ### 2. The event script is PowerShell
-At a fixed path, `%APPDATA%\BLEUnlockWin\event.ps1`, with the macOS app's event names and arguments.
+At a fixed path, `%APPDATA%\WanderLock\event.ps1`, with the macOS app's event names and arguments.
 
 ### 3. Starting with Windows
 The Run key in the user's registry. Windows' own switch (Settings › Apps › Startup) is read too. It is stored in an undocumented format under `Explorer\StartupApproved\Run`, and ticking the menu entry clears it.
@@ -107,7 +107,7 @@ The Run key in the user's registry. Windows' own switch (Settings › Apps › S
 The update check reads them there. It is switched off while the repository is private, because GitHub then doesn't show them to the app (`AppServices.UpdateChecksEnabled`).
 
 ### 13. One exe, no installer
-The exe contains .NET and the sign-in plug-in, and runs from anywhere without administrator rights. *Install Unlock Support…* starts it again as administrator, to copy the plug-in to `C:\Program Files\BLEUnlockWin\` and register it.
+The exe contains .NET and the sign-in plug-in, and runs from anywhere without administrator rights. *Install Unlock Support…* starts it again as administrator, to copy the plug-in to `C:\Program Files\WanderLock\` and register it.
 
 - MSIX can't register a credential provider. An MSI would only add an entry in the list of installed apps, and another tool to the build.
 - Part of WPF can't be loaded from inside the exe, so on its first run the exe unpacks itself to `%TEMP%\.net`.

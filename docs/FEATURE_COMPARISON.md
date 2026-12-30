@@ -1,6 +1,6 @@
 # Compared with the macOS app
 
-What BLE Unlock Win does today, next to the macOS app [BLEUnlock](https://github.com/Skyearn/BLEUnlock) that it is a port of. The aim is to match it as closely as Windows allows ([`DECISIONS.md`](./DECISIONS.md) 9).
+What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com/Skyearn/BLEUnlock) that it is a port of. The aim is to match it as closely as Windows allows ([`DECISIONS.md`](./DECISIONS.md) 9).
 
 ✅ the same · 🟡 works, with a gap · ➖ left out · ➕ only here
 

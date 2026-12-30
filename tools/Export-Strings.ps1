@@ -3,7 +3,7 @@
     Lists the app's UI strings for translators: one CSV per language.
 
 .DESCRIPTION
-    Reads src/BLEUnlock/Lib/Localization/Strings.resx (English) and Strings.<language>.resx, and writes
+    Reads src/WanderLock.Model/Lib/Localization/Strings.resx (English) and Strings.<language>.resx, and writes
     Strings.<language>.csv with one row per English string:
 
         Key          the string's key (don't change it)
@@ -30,7 +30,7 @@
     Only list the strings that are missing, outdated or drafts.
 
 .PARAMETER StringsFolder
-    The folder holding Strings*.resx; src/BLEUnlock/Lib/Localization by default.
+    The folder holding Strings*.resx; src/WanderLock.Model/Lib/Localization by default.
 
 .EXAMPLE
     ./tools/Export-Strings.ps1 -Language fr

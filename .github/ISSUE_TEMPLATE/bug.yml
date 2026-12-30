@@ -24,7 +24,7 @@ body:
     id: version
     attributes:
       label: App version
-      description: In the tray menu, under About BLE Unlock Win
+      description: In the tray menu, under About WanderLock
     validations:
       required: true
   - type: input
@@ -42,5 +42,5 @@ body:
     attributes:
       label: Log
       description: |
-        About BLE Unlock Win › Open Logs. Attach that day's file or paste the lines around the problem.
+        About WanderLock › Open Logs. Attach that day's file or paste the lines around the problem.
         Logs contain no passwords, device names or addresses, but have a look before posting.

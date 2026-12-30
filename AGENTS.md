@@ -10,10 +10,10 @@ Rules for AI agents working on this project.
 | Why it is that way; read it before changing a design | [`docs/DECISIONS.md`](./docs/DECISIONS.md) |
 | Tests and coverage | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) |
 | Compared with the macOS app | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) |
-| UI text and translations | [`src/BLEUnlock/Docs/LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) |
-| The sign-in plug-in and testing unlock | [`src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) |
+| UI text and translations | [`src/WanderLock.Model/Docs/LOCALIZATION.md`](./src/WanderLock.Model/Docs/LOCALIZATION.md) |
+| The sign-in plug-in and testing unlock | [`src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) |
 | Versions and releases | [`docs/RELEASING.md`](./docs/RELEASING.md) |
-| Open work | [GitHub Issues](https://github.com/sean-skelly/BLEUnlockWin/issues) |
+| Open work | [GitHub Issues](https://github.com/sean-skelly/WanderLock/issues) |
 
 ---
 
@@ -22,9 +22,9 @@ Rules for AI agents working on this project.
 Never change these without the user's explicit approval:
 
 - **Platform:** .NET 11.
-  - `BLEUnlock`, `BLEUnlock.ViewModel` and their tests: plain `net11.0`, so that other front ends can use them.
+  - `WanderLock.Model`, `WanderLock.ViewModel` and their tests: plain `net11.0`, so that other front ends can use them.
   - Everything specific to Windows: `net11.0-windows`.
-  - The Mac projects (`BLEUnlock.Mac`, and the menu bar app `BLEUnlock.AppKit`) and their tests: `net11.0-macos`.
+  - The Mac projects (`WanderLock.Mac`, and the menu bar app `WanderLock.AppKit`) and their tests: `net11.0-macos`.
 - **UI:** WPF on Windows, AppKit on the Mac
 - **Pattern:** MVVM
 - **Tests:** xUnit v3 on Microsoft Testing Platform, in native MTP runner mode

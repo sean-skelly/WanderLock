@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The view models: what the menus and windows show and do, for any front end. No Windows (plain net11.0).
+    A project of its own so the model can't refer to it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Code-style (IDExxxx) rules are reported by the build too, not only in the editor -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\WanderLock.Model\Lib\WanderLock.Model.csproj" />
+  </ItemGroup>
+
+  <!-- The model's namespaces, for every file -->
+  <ItemGroup>
+    <Using Include="WanderLock.Bluetooth" />
+    <Using Include="WanderLock.Localization" />
+    <Using Include="WanderLock.Proximity" />
+    <Using Include="WanderLock.Services" />
+  </ItemGroup>
+
+</Project>

@@ -1,8 +1,10 @@
-﻿# BLE Unlock Win
+﻿# WanderLock
 
-**Your Windows PC locks when you walk away with your phone, and unlocks when you come back.**
+**Auto lock and unlock for your computer: it locks when you walk away with your phone, and unlocks when you come back.**
 
-BLE Unlock Win judges how far away your phone is by the strength of its Bluetooth signal. The phone needs no app. It is a Windows version of [BLEUnlock](https://github.com/Skyearn/BLEUnlock) for macOS.
+WanderLock works with your phone or another Bluetooth device, and judges how near it is by the strength of its signal. The phone needs no app. Think of Dynamic Lock for Windows, but it can unlock too, or Auto Unlock for macOS, but without the watch.
+
+**Based on [BLEUnlock](https://github.com/Skyearn/BLEUnlock) for macOS.** WanderLock is a separate project that brings the idea to other systems: Windows today, and later a Mac app of its own.
 
 ## What it does
 
@@ -23,7 +25,7 @@ You need Windows 11, or Windows 10 version 2004 or later, and a PC with Bluetoot
 ## Set it up
 
 1. **Pair your phone** with the PC in Windows' Bluetooth settings.
-2. **Start `BLEUnlockWin.exe`** and click its padlock icon next to the clock. Windows may hide the icon behind the **^** arrow.
+2. **Move `WanderLock.exe` to a [folder where it can stay](./docs/USER_GUIDE.md#where-to-keep-the-app),** start it, and click its padlock icon next to the clock. Windows may hide the icon behind the **^** arrow.
 3. **Open Devices and click your phone.**
 4. **Walk away with it.** The PC locks shortly after.
 
@@ -44,14 +46,14 @@ The app isn't code-signed yet, so [Windows may warn about it or block it](./docs
 
 ## Help and contributing
 
-- **Something doesn't work, or you have an idea?** Look in the [user guide](./docs/USER_GUIDE.md) first, then open an [issue](https://github.com/sean-skelly/BLEUnlockWin/issues).
-- **Do you speak one of the languages?** Most translations are drafts that nobody has checked yet. [Corrections are welcome](./src/BLEUnlock/Docs/LOCALIZATION.md#translating).
+- **Something doesn't work, or you have an idea?** Look in the [user guide](./docs/USER_GUIDE.md) first, then open an [issue](https://github.com/sean-skelly/WanderLock/issues).
+- **Do you speak one of the languages?** Most translations are drafts that nobody has checked yet. [Corrections are welcome](./src/WanderLock.Model/Docs/LOCALIZATION.md#translating).
 - **Do you want to work on the code?** Start with [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 - **Coming from the Mac app?** See [what is different](./docs/FEATURE_COMPARISON.md).
 
 ## License and credits
 
-BLE Unlock Win is available under the [MIT License](./LICENSE). It builds on the work of others:
+WanderLock is available under the [MIT License](./LICENSE). It builds on the work of others:
 
 - [Takeshi Sone](https://github.com/ts1) wrote BLEUnlock for macOS, and [Skyearn](https://github.com/Skyearn/BLEUnlock) continues it. The locking rules come from there.
 - Some of the translations come from there too, by [peiit](https://github.com/peiit) (Chinese), [cyberclaus](https://github.com/cyberclaus) (Danish, German, Norwegian, and Swedish), and [alonewolfx2](https://github.com/alonewolfx2) (Turkish), with fixes by [tokfrans03](https://github.com/tokfrans03).

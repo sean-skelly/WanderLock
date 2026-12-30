@@ -1,6 +1,6 @@
 ﻿# Architecture
 
-How BLE Unlock Win is put together. For why, see [`DECISIONS.md`](./DECISIONS.md); for how it compares with the macOS app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
+How WanderLock is put together. For why, see [`DECISIONS.md`](./DECISIONS.md); for how it compares with the macOS app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
 
 **Platform:** .NET 11. The model and view models target plain `net11.0`; the Windows library and the WPF app `net11.0-windows10.0.19041.0` (WPF with a WinForms tray icon)
 **Pattern:** MVVM, composed by hand in one class (`AppServices`): constructor injection, no container
@@ -23,31 +23,31 @@ The macOS source is in the folder `BLEUnlock` of [Skyearn/BLEUnlock](https://git
 One project per layer, each in its own folder under `src/`: the code in `Lib/`, its tests in `Test/` (side by side, because a project compiles everything below its own folder), and documents about that project alone in `Docs/`. Each arrow is a project reference, so the compiler keeps the layers apart:
 
 ```
-BLEUnlock.Wpf ──────────► BLEUnlock.ViewModel ──► BLEUnlock
+WanderLock.Wpf ──────────► WanderLock.ViewModel ──► WanderLock.Model
    │                                                 ▲
-   └──► BLEUnlock.Windows ───────────────────────────┘
-              └──► BLEUnlock.Windows.CredentialProvider
+   └──► WanderLock.Windows ───────────────────────────┘
+              └──► WanderLock.Windows.CredentialProvider
 ```
 
 ```
-src/BLEUnlock/Lib/             the model, plain net11.0 with no packages (namespace BLEUnlock): Device, Settings, AppInfo, MonotonicClock, SingleListener
+src/WanderLock.Model/Lib/       the model, plain net11.0 with no packages (namespace WanderLock): Device, Settings, AppInfo, MonotonicClock, SingleListener
   Bluetooth/         pure Bluetooth logic: senders, addresses, IDs, following by name, names and descriptions, simulated devices
   Proximity/         pure presence logic, the automation engine and the unlocker, plus the PC-side interfaces and DryRunWorkstation
   Services/          services and the interfaces they depend on
   Localization/      UI text: IStrings, Text, Strings.resx (English) and one Strings.<language>.resx per translation
-src/BLEUnlock.ViewModel/Lib/   tray menu, monitoring (and following by name), the last lock and latest action, About, Set Password (net11.0, MVVM Toolkit)
-src/BLEUnlock.Windows/Lib/     Windows implementations of the model's interfaces (WinRT, Win32, registry, the stored password, SMTC, toasts, the unlock pipe, the installer)
-src/BLEUnlock.Wpf/Lib/         the WPF app, built as BLEUnlockWin.exe: App, AppServices (composition root), the unlock-support command
+src/WanderLock.ViewModel/Lib/   tray menu, monitoring (and following by name), the last lock and latest action, About, Set Password (net11.0, MVVM Toolkit)
+src/WanderLock.Windows/Lib/     Windows implementations of the model's interfaces (WinRT, Win32, registry, the stored password, SMTC, toasts, the unlock pipe, the installer)
+src/WanderLock.Wpf/Lib/         the WPF app, built as WanderLock.exe: App, AppServices (composition root), the unlock-support command
   View/              TrayIcon, AppTrayHost, AboutWindow, SetPasswordWindow, AppIcons (the tray and app icons, drawn from the macOS SVG artwork)
 ```
 
-Namespaces are the project name plus the folders inside `Lib/` (tests: inside `Test/`, as in `BLEUnlock.Test.Proximity`); the projects declare the namespaces they use as global usings, so files rarely need `using` lines of their own. Inside a `BLEUnlock.*` namespace, WinRT's `Windows.*` is reached through `using` lines at the top of a file, because a bare `Windows.` there means `BLEUnlock.Windows`. Names the PC sees stay `BLEUnlockWin` (the exe, the plug-in DLL, `%APPDATA%\BLEUnlockWin`, the pipe, the toasts' app ID).
+Namespaces are the project name (without the `.Model` of the shared project) plus the folders inside `Lib/` (tests: inside `Test/`, as in `WanderLock.Test.Proximity`); the projects declare the namespaces they use as global usings, so files rarely need `using` lines of their own. Inside a `WanderLock.*` namespace, WinRT's `Windows.*` is reached through `using` lines at the top of a file, because a bare `Windows.` there means `WanderLock.Windows`. Names the PC sees stay `WanderLock` (the exe, the plug-in DLL, `%APPDATA%\WanderLock`, the pipe, the toasts' app ID).
 
-`src/BLEUnlock.Windows.CredentialProvider/Lib/` is the sign-in plug-in, a Native AOT DLL (`BLEUnlockWin.CredentialProvider.dll`) that the lock screen (LogonUI.exe) loads as SYSTEM. It is described in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
+`src/WanderLock.Windows.CredentialProvider/Lib/` is the sign-in plug-in, a Native AOT DLL (`WanderLock.CredentialProvider.dll`) that the lock screen (LogonUI.exe) loads as SYSTEM. It is described in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
 
-**The rule:** `BLEUnlock` and `BLEUnlock.ViewModel` never refer to Windows or WPF, and the model never refers to the view models; the project references enforce both. Each interface lives next to the code that uses it, and `AppServices.cs` is the only place that chooses an implementation. Another front end (a custom view, MAUI, macOS) would add its own project beside `BLEUnlock.Wpf`, reusing the model and view models. This is what lets every class below the shell be tested without Windows doing anything.
+**The rule:** `WanderLock.Model` and `WanderLock.ViewModel` never refer to Windows or WPF, and the model never refers to the view models; the project references enforce both. Each interface lives next to the code that uses it, and `AppServices.cs` is the only place that chooses an implementation. Another front end (a custom view, MAUI, macOS) would add its own project beside `WanderLock.Wpf`, reusing the model and view models. This is what lets every class below the shell be tested without Windows doing anything.
 
-Classes that show text take `IStrings` like any other dependency; the windows get their text from their view models. See [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md).
+Classes that show text take `IStrings` like any other dependency; the windows get their text from their view models. See [`LOCALIZATION.md`](../src/WanderLock.Model/Docs/LOCALIZATION.md).
 
 ### Conventions
 
@@ -69,7 +69,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `--simulate` | Three made-up devices instead of Bluetooth: Phone (−52 dBm), Watch (−67) and Tag (−81). A dry run too, and without a log. Monitoring the Tag shows a lock after about 5 seconds; choose **Minimum RSSI › No Minimum** first to list it |
 | `--simulate --live` | Debug builds only: really locks and unlocks, with the made-up devices. Monitor the Phone only; the Tag would lock the PC again at once |
 
-### BLEUnlock.Bluetooth
+### WanderLock.Bluetooth
 
 | Type | Role |
 |---|---|
@@ -83,7 +83,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `AppleModelNames`, `MacModelNames` | Apple model numbers to names ("iPhone17,1" → "iPhone 16 Pro"), from the Mac app's table and, for devices released since, AppleDB; Macs from Apple's support pages |
 | `SimulatedAdvertisementSource` | `--simulate`: three fixed devices advertised on start and every tick |
 
-### BLEUnlock.Proximity
+### WanderLock.Proximity
 
 | Type | Role |
 |---|---|
@@ -95,7 +95,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `AutomationReactions` (`IAutomationReaction`) | Tells the parts that react to automation and unlocking what happened, in a written order; a part that throws is logged and the others still hear the news |
 | `IWorkstation`, `IIdleTimeSource`, `ISystemPowerEvents`, `ISessionEvents`, `IDisplayEvents`, `IUnlockRequester`, `IUnlockSupport` | What the engine and services need from Windows. `IUnlockRequester` asks the sign-in plug-in to unlock (`PipeUnlockRequester`); `IUnlockSupport` tells whether the plug-in is installed, and whether an update is offered or needed (`UnlockSupport`, by the plug-in's own version, `PlugInVersion`). `IWorkstation.IsSimulated` marks the dry run |
 
-### BLEUnlock.Services
+### WanderLock.Services
 
 | Type | Role |
 |---|---|
@@ -107,7 +107,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
-| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `intruded`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\BLEUnlockWin\event.ps1`) |
+| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `intruded`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event.ps1`) |
 | `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths and addresses; nothing with the simulated devices |
 | `RunLog` | The log's lines about the run itself: its start, its end, and at the next start that the last run had no end (a crash, ended by force, or the PC going off) |
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |
@@ -118,7 +118,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 
 `AutomationLog`, `AutomationViewModel`, `LockNotifier`, `MediaPauser`, `EventScript` and `AutomaticUpdateChecks` are the reactions (`IAutomationReaction`), told in that order by `AutomationReactions` once the engine and the unlocker have acted. Each implements only the news it cares about; adding another reaction means implementing the interface and adding it to the list in `AppServices`, not changing the engine or the unlocker.
 
-### BLEUnlock.ViewModel
+### WanderLock.ViewModel
 
 | Type | Role |
 |---|---|
@@ -132,13 +132,14 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
 | `AutomationViewModel` | What automation last did: dry run or real, the last lock, the last unlock, the latest action |
 | `AboutViewModel` | The About window's text, licence and links (opened through `IUrlOpener`) |
+| `StartHint` | The notification at the start while no device is chosen: what the app does and where to begin |
 | `SetPasswordViewModel` | Set Password… text, saving, and removing the stored password. The password goes from the `PasswordBox` straight to `Save`, never bound |
 
 ### Shell
 
 `App.xaml.cs` starts a single instance, creates `AppServices` and the tray icon, and runs a 1-second `DispatcherTimer` on the UI thread. `TrayIcon` shows the WinForms `NotifyIcon` and context menu; `AppTrayHost` performs the menu's window and process actions (About, Quit, Bluetooth settings), and starts an elevated copy of the app for what needs an administrator: installing and removing unlock support, setting and removing the password (`UnlockSupportCommand`, DECISIONS.md 18). That copy shows the Set Password… window. There is no main window, as on the Mac (DECISIONS.md 7). `Application.SetColorMode(SystemColorMode.System)` makes the WinForms menu follow Windows' light or dark mode; the menu uses only system colours (grey entries are `SystemColors.GrayText`).
 
-`AboutWindow` shows `AboutViewModel`; `AppTrayHost` keeps one open at a time. `View/AppIcons` draws the macOS padlock paths (`icons/*.svg`) with WPF's path parser and GDI+: the tray icon per `TrayIconStyle` in the taskbar's colour (redrawn when the theme changes), and the app icon used by the window, the notification header (a PNG under `%LOCALAPPDATA%\BLEUnlockWin`) and the `.exe` (`BLEUnlock.Wpf/Lib/Assets/BLEUnlockWin.ico`, regenerated with `dotnet run tools/MakeAppIcon.cs`).
+`AboutWindow` shows `AboutViewModel`; `AppTrayHost` keeps one open at a time. `View/AppIcons` draws the macOS padlock paths (`icons/*.svg`) with WPF's path parser and GDI+: the tray icon per `TrayIconStyle` in the taskbar's colour (redrawn when the theme changes), and the app icon used by the window, the notification header (a PNG under `%LOCALAPPDATA%\WanderLock`) and the `.exe` (`WanderLock.Wpf/Lib/Assets/WanderLock.ico`, regenerated with `dotnet run tools/MakeAppIcon.cs`).
 
 ---
 
@@ -174,7 +175,7 @@ The decision path runs in a written order: the monitor reports each presence upd
 4. Only a request the plug-in accepted (`Sent`) is reported as `UnlockRequested` and remembered; any other just uses up an attempt. A session unlock within 10 s of an accepted request is reported as `Unlocked` (script `unlocked`), unless Windows has since rejected the password; any other unlock while unlocking is on as `Intruded` (script `intruded`). Then every session unlock is reported as `SessionUnlocked` (media resumes, the update check follows).
 5. In dry run nothing is asked: the first time an automatic lock's device returns, `UnlockRequested` reports what would have happened.
 
-The sign-in plug-in is the other end of `IUnlockRequester`: `PipeUnlockRequester` asks it through a pipe owned by SYSTEM, and it signs in once with the password it keeps. The app never has the password. How that works, and how the plug-in is installed, is in [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
+The sign-in plug-in is the other end of `IUnlockRequester`: `PipeUnlockRequester` asks it through a pipe owned by SYSTEM, and it signs in once with the password it keeps. The app never has the password. How that works, and how the plug-in is installed, is in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md).
 
 ### Settings changes
 
@@ -188,11 +189,11 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 
 ## Persistence
 
-- **File:** `%APPDATA%\BLEUnlockWin\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `WindowsAppFiles` (in `BLEUnlock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
+- **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
 - **Robustness:** missing properties keep their defaults; an unreadable file gives the defaults; damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
 - **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save.
-- **Logs:** `%LOCALAPPDATA%\BLEUnlockWin\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
-- **Secrets:** the unlock passwords are the plug-in's: one file per user in `C:\Program Files\BLEUnlockWin\data` (`PasswordVault`), which only SYSTEM and administrators can open, encrypted with DPAPI for this PC. The app sees only whether there is one.
+- **Logs:** `%LOCALAPPDATA%\WanderLock\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
+- **Secrets:** the unlock passwords are the plug-in's: one file per user in `C:\Program Files\WanderLock\data` (`PasswordVault`), which only SYSTEM and administrators can open, encrypted with DPAPI for this PC. The app sees only whether there is one.
 
 | Setting | Default | Setting | Default |
 |---|---|---|---|
@@ -215,11 +216,11 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 
 | macOS (Swift) | Windows (C#) | Notes |
 |---|---|---|
-| `ProximityEvidence.swift`: `ProximityEvidence`, `AutomaticLockSafety`, `ProximityLockReason` | `BLEUnlock/Lib/Proximity/ProximityEvidence.cs` | Same rules (the reason is `AwayReason` here), except that gaps between weak samples count towards Away After |
+| `ProximityEvidence.swift`: `ProximityEvidence`, `AutomaticLockSafety`, `ProximityLockReason` | `WanderLock.Model/Lib/Proximity/ProximityEvidence.cs` | Same rules (the reason is `AwayReason` here), except that gaps between weak samples count towards Away After |
 | `Tests/main.swift` | `ProximityEvidenceTests.cs` | Same scenarios, order and messages |
 | `BLE.swift`: `BLE` (scanning, device list, monitored set) | `BleService` (`IBleService`) | Advertisements come through `IAdvertisementSource`: `WinRtAdvertisementSource`, or `SimulatedAdvertisementSource` with `--simulate` |
 | `BLE.swift`: `MonitoredDeviceState`, `updatePresence`, `UnlockDeviceLogic`/`LockDeviceLogic` | `ProximityMonitor`, `BackDeviceRule`/`AwayDeviceRule` | Timers became deadlines checked by `Tick()` |
-| `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `BLEUnlock/Lib/Device.cs`, `DeviceNaming` | |
+| `BLE.swift`: `Device`, `looksLikeTemporaryBroadcastName`, iBeacon names | `WanderLock.Model/Lib/Device.cs`, `DeviceNaming` | |
 | CoreBluetooth's peripheral identifier | `BleSender`, `DeviceIdentity`, `NameFollower` | Windows reports a phone with an LE pairing under its fixed address; one without is followed by its name (DECISIONS.md 20) |
 | `AppDelegate`: `updatePresence`, `evaluateAutomaticLock` | `ProximityAutomationEngine` | |
 | `AppDelegate.lockOrSaveScreen` | `ProximityAutomationEngine`, through `IWorkstation` | Lock, turn the display off, or both; no screensaver (DECISIONS.md 17) |
@@ -249,17 +250,17 @@ The port keeps the macOS algorithms, rule names and tests; the class layout foll
 
 All new code is written test-first. Per layer:
 
-- **Pure logic** (`BLEUnlock.Bluetooth`, `BLEUnlock.Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
+- **Pure logic** (`WanderLock.Bluetooth`, `WanderLock.Proximity`): the real classes, with time passed in as `Func<TimeSpan>` so tests never wait. The Mac's own test scenarios are ported as they are.
 - **Services and view models:** real `BleService` (simulated, or driven by `FakeAdvertisementSource`), real `SettingsService` on a temporary file with `XorProtector`, and Moq for the Windows-facing interfaces: `Mock.Of` for stubs (idle time, a workstation), `Verify` and `Invocations` for calls (tray host, process launcher), `Raise` for events (sleep, session unlock).
 - **Hand-written fakes** only where a test drives or inspects state: `TestDoubles.cs` (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), plus a few single-use ones (`FakeMedia`, `RecordingToasts`, the engine tests' workstation).
-- **Windows classes** (`BLEUnlock.Windows`): tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
+- **Windows classes** (`WanderLock.Windows`): tested where Windows can be used safely (registry under a per-test key, idle time, session events, toast XML); locking the PC, turning the display off and real Bluetooth are checked by hand.
 - **Sign-in plug-in:** the protocol and packing as plain code; the pipe server, the requester's owner check and the provider's whole unlock flow over real pipes in-process; install and uninstall under a test registry key; the provider through a COM round trip in .NET (DllGetClassObject → IClassFactory → ICredentialProvider); and the same checks against the published native DLL, loaded with `NativeLibrary` as the lock screen would (skipped until it has been published).
 
 ```bash
-dotnet test --solution src\BLEUnlock.slnx --verbosity minimal
+dotnet test --solution src\WanderLock.slnx --verbosity minimal
 ```
 
-Each project has its own test project (`src/<project>/Test`), which refers only to what it tests, so the model's tests can't use a view model and the plug-in's tests run without the rest of the app. The shared helpers (`TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs`) live in `src/BLEUnlock/Test` and are compiled into the test projects that use them. See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smart App Control blocks a freshly built test runner, run `dotnet exec` on its `.dll`.
+Each project has its own test project (`src/<project>/Test`), which refers only to what it tests, so the model's tests can't use a view model and the plug-in's tests run without the rest of the app. The shared helpers (`TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs`) live in `src/WanderLock.Model/Test` and are compiled into the test projects that use them. See [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) for coverage. If Smart App Control blocks a freshly built test runner, run `dotnet exec` on its `.dll`.
 
 ---
 
@@ -270,5 +271,5 @@ Each project has its own test project (`src/<project>/Test`), which refers only 
 | [`DECISIONS.md`](./DECISIONS.md) | Why it is built this way |
 | [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md) | What works today compared with the Mac app |
 | [`TESTING_INSTRUCTIONS.md`](./TESTING_INSTRUCTIONS.md) | Test and coverage commands |
-| [`LOCALIZATION.md`](../src/BLEUnlock/Docs/LOCALIZATION.md) | Languages and translating |
-| [`CREDENTIAL_PROVIDER.md`](../src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in: design, installing, testing it safely |
+| [`LOCALIZATION.md`](../src/WanderLock.Model/Docs/LOCALIZATION.md) | Languages and translating |
+| [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in: design, installing, testing it safely |

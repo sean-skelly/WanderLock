@@ -2,7 +2,7 @@
 
 ## Reporting a problem
 
-BLE Unlock Win can unlock a PC, so please don't describe a security flaw in a public issue. Report it privately: on the repository's **Security** tab, choose **Report a vulnerability**. Say which version you use and how to reproduce it. Leave out passwords, Bluetooth addresses and device names.
+WanderLock can unlock a PC, so please don't describe a security flaw in a public issue. Report it privately: on the repository's **Security** tab, choose **Report a vulnerability**. Say which version you use and how to reproduce it. Leave out passwords, Bluetooth addresses and device names.
 
 Only the latest release gets security fixes.
 
@@ -14,7 +14,7 @@ Only the latest release gets security fixes.
 
 | | |
 |---|---|
-| Where it is | A file in `C:\Program Files\BLEUnlockWin\data` that only Windows itself (SYSTEM) and administrators can open, encrypted for this PC |
+| Where it is | A file in `C:\Program Files\WanderLock\data` that only Windows itself (SYSTEM) and administrators can open, encrypted for this PC |
 | Who can read it | Programs with administrator rights. An ordinary program running as you can't |
 | What the app gets | Nothing: it only asks the sign-in plug-in to unlock |
 | With a Microsoft account | The same password opens your email and files. Turn on two-step verification |

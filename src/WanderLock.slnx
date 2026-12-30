@@ -1,0 +1,12 @@
+<Solution>
+  <Project Path="WanderLock.Model/Lib/WanderLock.Model.csproj" />
+  <Project Path="WanderLock.Model/Test/WanderLock.Model.Test.csproj" />
+  <Project Path="WanderLock.ViewModel/Lib/WanderLock.ViewModel.csproj" />
+  <Project Path="WanderLock.ViewModel/Test/WanderLock.ViewModel.Test.csproj" />
+  <Project Path="WanderLock.Windows/Lib/WanderLock.Windows.csproj" />
+  <Project Path="WanderLock.Windows/Test/WanderLock.Windows.Test.csproj" />
+  <Project Path="WanderLock.Windows.CredentialProvider/Lib/WanderLock.Windows.CredentialProvider.csproj" />
+  <Project Path="WanderLock.Windows.CredentialProvider/Test/WanderLock.Windows.CredentialProvider.Test.csproj" />
+  <Project Path="WanderLock.Wpf/Lib/WanderLock.Wpf.csproj" />
+  <Project Path="WanderLock.Wpf/Test/WanderLock.Wpf.Test.csproj" />
+</Solution>

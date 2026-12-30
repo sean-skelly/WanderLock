@@ -1,0 +1,309 @@
+using System.Text.Json.Serialization;
+
+namespace WanderLock;
+
+/// <summary>
+/// Which monitored devices must be close before the PC counts as attended (macOS "Unlock" device logic).
+/// </summary>
+public enum BackDeviceRule
+{
+    /// <summary>Any one monitored device close is enough.</summary>
+    AnyClose = 0,
+    /// <summary>Every monitored device must be close.</summary>
+    AllClose = 1,
+}
+
+/// <summary>
+/// Which monitored devices must be away before the PC locks (macOS "Lock" device logic).
+/// </summary>
+public enum AwayDeviceRule
+{
+    /// <summary>Lock only when every monitored device is away or lost.</summary>
+    AllAway = 0,
+    /// <summary>Lock when any one monitored device is away or lost.</summary>
+    AnyAway = 1,
+}
+
+/// <summary>
+/// When a lock the app didn't make (Win+L, Windows' idle lock) is undone while the device is close
+/// (DECISIONS.md 15). A phone left on the desk must not undo it by default.
+/// </summary>
+public enum OtherLockUnlock
+{
+    /// <summary>Default: only once the device has gone away and come back.</summary>
+    AwayAndBack = 0,
+    /// <summary>Also when someone wakes the screen with the device close (as the macOS app does); the app's own
+    /// Wake the Display doesn't count.</summary>
+    ScreenWake = 1,
+    // 2 was "after a delay" in earlier versions; such a file goes back to the default.
+    /// <summary>Never: the app leaves a lock it didn't make alone.</summary>
+    Never = 3,
+}
+
+/// <summary>
+/// How much the app writes to its log files, each choice more than the one before.
+/// </summary>
+public enum LogDetail
+{
+    /// <summary>Nothing.</summary>
+    Off = 0,
+    /// <summary>Default: starts, locks and returns with their causes, changed settings, problems.</summary>
+    Normal = 1,
+    /// <summary>Also the signal every ten seconds, for tracking a problem down.</summary>
+    Detailed = 2,
+}
+
+/// <summary>
+/// Application settings model for persistence. Defaults follow the macOS app.
+/// Durations are stored in milliseconds.
+/// </summary>
+public class Settings
+{
+    /// <summary>
+    /// Back Above: RSSI (dBm) at or above which a device counts as close, and as back after it was away
+    /// </summary>
+    public int BackRssiThreshold { get; set; } = -60;
+
+    /// <summary>
+    /// Away Below: RSSI (dBm) below which a device counts as away; must not be stronger than <see cref="BackRssiThreshold"/>
+    /// </summary>
+    public int AwayRssiThreshold { get; set; } = -80;
+
+    /// <summary>
+    /// Away After: how long a device must measure weaker than <see cref="AwayRssiThreshold"/> before it counts as away (ms)
+    /// </summary>
+    public int AwayAfter { get; set; } = 5000;
+
+    /// <summary>
+    /// No-Signal Timeout: how long without a valid reading before a device counts as lost (ms)
+    /// </summary>
+    public int SignalTimeout { get; set; } = 60000;
+
+    /// <summary>
+    /// Whether a lost signal may lock the PC. Off is the macOS "Do Not Lock" option, for phones that stop advertising while asleep.
+    /// </summary>
+    public bool LockOnSignalLoss { get; set; } = true;
+
+    /// <summary>
+    /// Prevent locking while the PC is in use: require keyboard/mouse idle before an automatic lock (off by default on the
+    /// Mac). On, as a weak signal must not lock the PC under the hands of whoever is typing
+    /// </summary>
+    public bool PreventLockWhileInUse { get; set; } = true;
+
+    /// <summary>
+    /// Which monitored devices must be close to count as present
+    /// </summary>
+    public BackDeviceRule BackDeviceRule { get; set; } = BackDeviceRule.AnyClose;
+
+    /// <summary>
+    /// Which monitored devices must be away to lock
+    /// </summary>
+    public AwayDeviceRule AwayDeviceRule { get; set; } = AwayDeviceRule.AllAway;
+
+    /// <summary>
+    /// When Away: lock the PC
+    /// </summary>
+    public bool LockWhenAway { get; set; } = true;
+
+    /// <summary>
+    /// When Away: turn the display off, after locking or, with <see cref="LockWhenAway"/> off, instead of it (which leaves
+    /// the PC open)
+    /// </summary>
+    public bool TurnOffDisplayWhenAway { get; set; } = false;
+
+    /// <summary>Whether walking away does anything at all.</summary>
+    [JsonIgnore]
+    public bool ActsWhenAway => LockWhenAway || TurnOffDisplayWhenAway;
+
+    /// <summary>
+    /// When Back: unlock the PC (off, it stays on the lock screen, which with <see cref="WakeDisplayWhenBack"/> suits Windows
+    /// Hello face sign-in)
+    /// </summary>
+    public bool UnlockWhenBack { get; set; } = true;
+
+    /// <summary>
+    /// When Back: wake the display if it is off (macOS "Wake on Proximity"). On, unlike there: with unlocking on too, the PC
+    /// unlocks as the user walks up; without it, unlocking waits until someone turns the display on
+    /// </summary>
+    public bool WakeDisplayWhenBack { get; set; } = true;
+
+    /// <summary>When a Win+L or idle lock is undone while the device is close; away-and-back by default.</summary>
+    public OtherLockUnlock OtherLockUnlock { get; set; } = OtherLockUnlock.AwayAndBack;
+
+    /// <summary>
+    /// Whether a device followed by its name may unlock the PC; off, it only locks it (DECISIONS.md 16: anyone can
+    /// give a device the same name)
+    /// </summary>
+    public bool UnlockWithDevicesFollowedByName { get; set; } = false;
+
+    /// <summary>
+    /// Devices weaker than this (dBm) are left out of the device list unless monitored; null lists every device
+    /// (macOS "Set Minimum RSSI", default -70)
+    /// </summary>
+    public int? MinimumRssi { get; set; } = -70;
+
+    /// <summary>
+    /// Pause playing media when the PC is locked and resume it afterwards (macOS "Pause Now Playing while Locked")
+    /// </summary>
+    public bool PauseMediaWhileLocked { get; set; } = false;
+
+    /// <summary>
+    /// Show a notification after each automatic lock, removed when the device returns (the macOS app always does)
+    /// </summary>
+    public bool NotifyOnLock { get; set; } = true;
+
+    /// <summary>
+    /// Whether to automatically check for updates
+    /// </summary>
+    public bool AutoCheckUpdates { get; set; } = true;
+
+    /// <summary>
+    /// How much is written to the log files, which are kept small and for two weeks (<see cref="FileLog"/>)
+    /// </summary>
+    public LogDetail LogDetail { get; set; } = LogDetail.Normal;
+
+    /// <summary>
+    /// When GitHub last answered an update check (macOS "lastUpdateCheck"); automatic checks wait a day after it
+    /// </summary>
+    public DateTimeOffset? LastUpdateCheck { get; set; }
+
+    /// <summary>
+    /// A newer release found by a check, remembered until it is installed (macOS "pendingUpdate…" keys)
+    /// </summary>
+    public PendingUpdate? PendingUpdate { get; set; }
+
+    /// <summary>
+    /// Set of monitored UUIDs for the device
+    /// </summary>
+    public HashSet<Guid> MonitoredDevices { get; set; } = [];
+
+    /// <summary>
+    /// Devices followed by the name they give, as their address rotates (DECISIONS.md 20)
+    /// </summary>
+    public List<FollowedDevice> FollowedDevices { get; set; } = [];
+
+    /// <summary>Follow a device by the name it gives (replacing one with the same name).</summary>
+    public void Follow(string name, ushort? companyId, string model = "")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Unfollow(name);
+        FollowedDevices.Add(new FollowedDevice(name, companyId, model));
+    }
+
+    /// <summary>
+    /// Whether <paramref name="device"/> may unlock the PC: any device, except one followed by name while
+    /// <see cref="UnlockWithDevicesFollowedByName"/> is off
+    /// </summary>
+    public bool MayUnlockWith(Guid device) =>
+        UnlockWithDevicesFollowedByName || !FollowedDevices.Any(followed => followed.Id == device);
+
+    /// <summary>Stop following a device by name.</summary>
+    public void Unfollow(string name) => FollowedDevices.RemoveAll(f => f.Name == name);
+
+    /// <summary><see cref="AwayAfter"/> as a <see cref="TimeSpan"/></summary>
+    [JsonIgnore]
+    public TimeSpan AwayAfterDuration => TimeSpan.FromMilliseconds(AwayAfter);
+
+    /// <summary><see cref="SignalTimeout"/> as a <see cref="TimeSpan"/></summary>
+    [JsonIgnore]
+    public TimeSpan SignalTimeoutDuration => TimeSpan.FromMilliseconds(SignalTimeout);
+
+    /// <summary>
+    /// An independent copy, including its own monitored-device set
+    /// </summary>
+    public Settings Clone()
+    {
+        var copy = (Settings)MemberwiseClone();
+        copy.MonitoredDevices = [.. MonitoredDevices];
+        copy.FollowedDevices = [.. FollowedDevices];
+        return copy;
+    }
+
+    /// <summary>
+    /// A copy to keep and work from, once these settings are known to be valid
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">As <see cref="Validate"/>.</exception>
+    public Settings ValidCopy()
+    {
+        Validate();
+        return Clone();
+    }
+
+    /// <summary>
+    /// Validate settings are within acceptable ranges
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">Names the first setting that isn't.</exception>
+    public void Validate()
+    {
+        foreach (var (name, problem, _) in InvalidValues())
+            throw new ArgumentOutOfRangeException(name, problem);
+    }
+
+    /// <summary>
+    /// Give each setting that <see cref="Validate"/> refuses (a hand-edited file) its default, and leave the others as
+    /// they are: resetting them too could turn unlocking back on for a user who turned it off
+    /// </summary>
+    public void ResetInvalidValues()
+    {
+        var defaults = new Settings();
+        foreach (var (_, _, reset) in InvalidValues())
+            reset(defaults);
+    }
+
+    /// <summary>
+    /// The settings outside their range, one after the other: each check sees the values already reset by the ones before
+    /// </summary>
+    private IEnumerable<(string Name, string Problem, Action<Settings> Reset)> InvalidValues()
+    {
+        if (BackRssiThreshold >= 0)
+            yield return (nameof(BackRssiThreshold), "RSSI threshold must be negative",
+                defaults => BackRssiThreshold = defaults.BackRssiThreshold);
+
+        // Either threshold may be the wrong one, and one default need not fit the other value: reset the pair.
+        if (AwayRssiThreshold > BackRssiThreshold)
+            yield return (nameof(AwayRssiThreshold), "Away Below must not be stronger than Back Above",
+                defaults => (BackRssiThreshold, AwayRssiThreshold) = (defaults.BackRssiThreshold, defaults.AwayRssiThreshold));
+
+        if (AwayAfter < 0)
+            yield return (nameof(AwayAfter), "Away After must not be negative",
+                defaults => AwayAfter = defaults.AwayAfter);
+
+        if (SignalTimeout <= 0)
+            yield return (nameof(SignalTimeout), "Signal timeout must be positive",
+                defaults => SignalTimeout = defaults.SignalTimeout);
+
+        if (MinimumRssi >= 0)
+            yield return (nameof(MinimumRssi), "Minimum RSSI must be negative",
+                defaults => MinimumRssi = defaults.MinimumRssi);
+
+        if (!Enum.IsDefined(OtherLockUnlock))
+            yield return (nameof(OtherLockUnlock), "Unknown choice for locks the app did not make",
+                defaults => OtherLockUnlock = defaults.OtherLockUnlock);
+        if (!Enum.IsDefined(LogDetail))
+            yield return (nameof(LogDetail), "Unknown log detail",
+                defaults => LogDetail = defaults.LogDetail);
+    }
+}
+
+/// <summary>
+/// A device followed by its name, as saved in the settings file.
+/// </summary>
+/// <param name="Name">The name it gives over a connection (exact).</param>
+/// <param name="CompanyId">The Bluetooth company ID it advertises with, or null.</param>
+/// <param name="Model">Its model number as read when it was added ("iPhone19,3"), or empty.</param>
+public sealed record FollowedDevice(string Name, ushort? CompanyId, string Model = "")
+{
+    public string Model { get; init; } = Model ?? ""; // null in files saved by earlier versions
+
+    /// <summary>Its device ID, from its name.</summary>
+    [JsonIgnore]
+    public Guid Id => DeviceIdentity.IdForName(Name);
+}
+
+/// <summary>
+/// A newer release, as saved in the settings file.
+/// </summary>
+/// <param name="Version">The release tag, e.g. "v1.3.0".</param>
+/// <param name="DownloadUrl">Its installer, if the release has one.</param>
+/// <param name="ReleaseUrl">Its release page.</param>
+public sealed record PendingUpdate(string Version, string? DownloadUrl, string ReleaseUrl);
