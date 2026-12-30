@@ -176,10 +176,10 @@ Running `dotnet test` from a subfolder creates a `TestResults` folder there too.
 |--------|--------|
 | `Bluetooth/` | Address formatting and device IDs (fixed expected values, so that saved devices are never lost), senders with and without an address, following by name, naming rules, the simulated source |
 | `Proximity/` | `ProximityEvidence` (ported from the Mac's `Tests/main.swift`), a walk away from the PC recorded with a real phone (`RecordedWalkTests`), the monitor, the engine, the When Away choices, suspend during sleep or Bluetooth off, the unlock rules (`ProximityUnlocker`), the dry-run workstation |
-| `Services/` | `BleService` (scanning, samples, names, followed devices, hidden addresses), settings load/save/change and binding, options from older settings files (`RetiredSettings`), the automation host, notifier, media pauser, event script, updates |
+| `Services/` | `BleService` (scanning, samples, names, followed devices, hidden addresses), settings load/save/change and binding, the settings file (`SettingsFile`), options from older settings files (`RetiredSettings`), the automation host, notifier, media pauser, event script, updates |
 | (root) | `Device`, `Settings` validation, the monotonic clock, tray support (nearby devices) |
 | `Localization/` | The string files against the code (every project's code): keys used exist, English is all used, translations keep placeholders and record their English; lookup and fallback |
-| `TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs` | Shared helpers: hand-written fakes (`FakeAdvertisementSource`, `RecordingWorkstation`, `XorProtector`), `TestStrings.English`, the repository's folders and the hang guard; also compiled into the other test projects that use them |
+| `TestDoubles.cs`, `TestStrings.cs`, `TestPaths.cs`, `Deadline.cs` | Shared helpers: hand-written fakes (`FakeAdvertisementSource`, `RecordingWorkstation`, `InMemorySettingsStore`), `TestStrings.English`, the repository's folders and the hang guard; also compiled into the other test projects that use them |
 
 The other test projects:
 
@@ -192,7 +192,8 @@ The other test projects:
 
 ### Test Isolation
 
-- Tests that touch settings files use a unique folder under `%TEMP%\WanderLockTests\<guid>\` and delete it afterwards, so they never read or write the real `%APPDATA%\WanderLock\settings.json`.
+- Tests that need settings keep them in memory (`InMemorySettingsStore`). Only the tests of the file itself (`SettingsFileTests`) and of the whole app (`AppServicesTests`) use a real settings file, in a folder of their own under `%TEMP%` that they delete afterwards. No test reads or writes the real `%APPDATA%\WanderLock\settings.json`.
+- Make the temporary folder of a new test with `Directory.CreateTempSubdirectory`, not with `Path.GetTempPath()`: code scanning counts the latter as input from outside, and may report the code that opens files there.
 - Registry tests use their own key under `HKCU\Software\WanderLock.Tests\<guid>` and delete only that key.
 - Time is injected (`Func<TimeSpan>`), so no test waits on a real clock.
 - UI text comes from `TestStrings.English`, so tests assert English on any Windows display language.
