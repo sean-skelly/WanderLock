@@ -1,0 +1,43 @@
+# Asks for a line in CHANGELOG.md when a pull request changes the app's code. If the change needs no line, the
+# label "no-changelog" says so. Documentation, tests, tools and the build are never asked. It must still start for every
+# pull request, not be left out with "paths" below: a required check that never starts would block the merge.
+#
+# Not part of tests.yml, because it runs again when a label changes, which shouldn't build everything anew.
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+# A newer push or label replaces a run that is still going.
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    name: Changelog line
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge of the pull request, and main before it
+
+      - name: Look for a line in CHANGELOG.md
+        shell: pwsh
+        env:
+          NO_CHANGELOG: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: |
+          $files = @(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list the changed files.' }
+          $code = @($files | Where-Object { $_ -cmatch '^src/[^/]+/Lib/' })
+          if ($code.Count -eq 0) { 'The app''s code did not change: no line needed.'; exit 0 }
+          if ($files -ccontains 'CHANGELOG.md') { 'CHANGELOG.md changed too.'; exit 0 }
+          if ($env:NO_CHANGELOG -eq 'true') { 'The label "no-changelog" says that no line is needed.'; exit 0 }
+          'The app''s code changed:'; $code
+          '::error::Add a line to CHANGELOG.md, under "Unreleased". If it needs none, add the label "no-changelog" instead.'
+          exit 1
