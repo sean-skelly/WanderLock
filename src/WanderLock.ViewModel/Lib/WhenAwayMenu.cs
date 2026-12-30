@@ -41,4 +41,3 @@ public sealed class WhenAwayMenu(SettingsEditor settings, IStrings strings)
         ]);
     }
 }
-// Temporary: shows the changelog check, removed again before the merge
