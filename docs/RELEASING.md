@@ -46,6 +46,12 @@ The numbers say only what works together, not how urgent an update is. When `Req
    ```
 3. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
 4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
+
+   If the version also has changes that users don't notice, add this line in the same pull request, last in the version's list. Always use these words, and only one such line, however many changes there were:
+   ```markdown
+   - **Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
+   ```
+   It starts with the version after 0.1.0: that one is the first release, so there is nothing earlier to improve on. It never stands in for a security fix or for anything users notice; those have [lines of their own](../CONTRIBUTING.md#changes).
 5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
    - part 1 with `THIRD-PARTY-NOTICES.TXT` in the NuGet package `Microsoft.NETCore.App.Runtime.win-x64`;
    - part 2 with [.NET's list of files under other terms](https://github.com/dotnet/core/blob/main/license-information-windows.md).
