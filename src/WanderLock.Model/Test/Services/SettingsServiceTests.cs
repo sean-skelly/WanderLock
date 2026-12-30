@@ -116,13 +116,13 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
-    public void AFailedSave_IsLogged_AndStillThrown()
+    public void AFailedSave_IsLogged_AndSaysWhy()
     {
         var log = new Mock<ILog>();
         var service = new SettingsService(_store, log.Object);
         _store.WriteError = new IOException("The disk is full.");
 
-        Assert.Throws<IOException>(() => service.Change(s => s.AwayRssiThreshold = -85));
+        Assert.Equal("The disk is full.", service.Change(s => s.AwayRssiThreshold = -85));
 
         log.Verify(l => l.Write(LogDetail.Normal, It.Is<string>(m => m.StartsWith("Saving the settings failed, so they apply only until the app stops: "))), Times.Once);
     }
@@ -199,7 +199,7 @@ public sealed class SettingsServiceTests
         _store.ReadError = new IOException("Another program has it.");
         var service = new SettingsService(_store, NoLog.Instance);
 
-        Assert.Throws<IOException>(() => service.Change(s => s.NotifyOnLock = false));
+        Assert.Equal("Another program has it.", service.Change(s => s.NotifyOnLock = false));
 
         Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Json);
         Assert.False(service.Settings.NotifyOnLock); // applied until the app stops, like any change that can't be saved

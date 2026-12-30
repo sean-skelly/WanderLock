@@ -19,10 +19,9 @@ public interface ISettingsService
     /// The one way to change the settings: edit a copy, validate it, replace <see cref="Settings"/>, report the change
     /// and save.
     /// </summary>
+    /// <returns>Why it couldn't be saved, or empty. The change applies either way, until the app stops, and the log has the error.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The result is invalid; nothing changed.</exception>
-    /// <exception cref="IOException">Saving failed; the change is applied but not saved.</exception>
-    /// <exception cref="UnauthorizedAccessException">Saving failed; the change is applied but not saved.</exception>
-    void Change(Action<Settings> change);
+    string Change(Action<Settings> change);
 
     /// <summary>The devices followed by name.</summary>
     IReadOnlyList<FollowedIdentity> GetFollowedIdentities();

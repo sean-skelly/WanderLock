@@ -76,17 +76,30 @@ public sealed class SettingsChangeTests
     }
 
     [Fact]
-    public void Change_WhenSavingFails_StillAppliesAndRaises_ThenThrows()
+    public void Change_WhenSavingFails_StillAppliesAndRaises_AndSaysWhy()
     {
         _store.WriteError = new UnauthorizedAccessException("Not allowed.");
         var service = new SettingsService(_store, NoLog.Instance);
         var raised = 0;
         using var listening = service.Listen(() => raised++);
 
-        Assert.Throws<UnauthorizedAccessException>(() => service.Change(s => s.NotifyOnLock = false));
+        Assert.Equal("Not allowed.", service.Change(s => s.NotifyOnLock = false));
 
         Assert.False(service.Settings.NotifyOnLock);
         Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void Change_OnceSavingWorksAgain_ReportsNoError()
+    {
+        _store.WriteError = new IOException("The disk is full.");
+        var service = new SettingsService(_store, NoLog.Instance);
+        service.Change(s => s.NotifyOnLock = false);
+        _store.WriteError = null;
+
+        Assert.Empty(service.Change(s => s.AwayRssiThreshold = -85));
+
+        Assert.False(new SettingsService(_store, NoLog.Instance).Settings.NotifyOnLock); // the earlier change is saved too
     }
 
     [Fact]
