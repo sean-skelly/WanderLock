@@ -78,6 +78,8 @@ Tests go in the project's `Test` folder, beside its `Lib` folder.
 - A change that users notice adds a line to `CHANGELOG.md` in the same pull request. `CONTRIBUTING.md` says how to write it, and what to leave out.
 - Never merge while the **Tests** check is failing or still running.
 
+**Spelling:** write American English by default, in docs, code, issues and pull requests. Leave other people's spelling alone: don't change it, and don't ask them to.
+
 ---
 
 ## 5. Keep personal information out of the repository
