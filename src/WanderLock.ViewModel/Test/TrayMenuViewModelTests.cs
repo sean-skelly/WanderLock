@@ -461,7 +461,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         [
             "Lock the PC", "Turn Off the Display", "Pause Media While Locked", "Show a Notification",
             "---",
-            "Prevent Locking While PC Is in Use",
+            "Prevent Locking While PC Is in Use: 30 seconds",
         ], texts);
     }
 
@@ -471,7 +471,6 @@ public sealed class TrayMenuViewModelTests : IDisposable
         { "When Away", "Turn Off the Display", false, s => s.TurnOffDisplayWhenAway },
         { "When Away", "Pause Media While Locked", false, s => s.PauseMediaWhileLocked },
         { "When Away", "Show a Notification", true, s => s.NotifyOnLock },
-        { "When Away", "Prevent Locking While PC Is in Use", true, s => s.PreventLockWhileInUse },
         { "When Back", "Wake the Display", true, s => s.WakeDisplayWhenBack },
         { "When Back", "Unlock with Devices Recognised by Name", false, s => s.UnlockWithDevicesFollowedByName },
     };
@@ -1291,6 +1290,26 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.True(_settings.Settings.LockOnSignalLoss);
         Assert.Equal(120000, _settings.Settings.SignalTimeout);
         Assert.Equal("No-Signal Timeout: 2 minutes", Menu("No-Signal Timeout").Text);
+    }
+
+    [Fact]
+    public void PreventLockingWhileInUse_OffAndDurations()
+    {
+        TrayMenuItem InUse() => Assert.Single(Menu("When Away").Children, i => i.Key == "in-use");
+        TrayMenuItem Choice(string text) => Assert.Single(InUse().Children, i => i.Text == text);
+        Assert.Equal(["Off", "5 seconds", "30 seconds", "1 minute", "2 minutes", "5 minutes"], InUse().Children.Select(i => i.Text));
+        Assert.Equal("30 seconds", Assert.Single(InUse().Children, i => i.IsChecked).Text);
+
+        Choice("Off").Invoke();
+        Assert.False(_settings.Settings.PreventLockWhileInUse);
+        Assert.Equal("Prevent Locking While PC Is in Use: Off", InUse().Text);
+        Assert.Equal("Off", Assert.Single(InUse().Children, i => i.IsChecked).Text);
+
+        Choice("2 minutes").Invoke();
+        Assert.True(_settings.Settings.PreventLockWhileInUse);
+        Assert.Equal(120_000, _settings.Settings.InUseFor);
+        Assert.Equal("Prevent Locking While PC Is in Use: 2 minutes", InUse().Text);
+        Assert.Equal("2 minutes", Assert.Single(InUse().Children, i => i.IsChecked).Text);
     }
 
     [Fact]

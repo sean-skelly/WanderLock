@@ -34,8 +34,35 @@ public class SettingsTests
     }
 
     [Fact]
-    public void LockingWhileInUse_IsPrevented_ByDefault() => // "preventLockWhileActive" is off on the Mac
+    public void LockingWhileInUse_IsPrevented_ByDefault() // "preventLockWhileActive" is off on the Mac
+    {
         Assert.True(new Settings().PreventLockWhileInUse);
+        Assert.Equal(30_000, new Settings().InUseFor); // the Mac has no time of its own for it: it takes Away After
+    }
+
+    [Theory]
+    [InlineData("""{ "PreventLockWhileInUse": false }""", false)]
+    [InlineData("""{ "PreventLockWhileInUse": true }""", true)]
+    public void AFileSavedBeforeInUseFor_KeepsTheChoice_WithTheDefaultTime(string json, bool prevents)
+    {
+        var settings = JsonSerializer.Deserialize<Settings>(json)!;
+
+        Assert.Equal(prevents, settings.PreventLockWhileInUse);
+        Assert.Equal(30_000, settings.InUseFor);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void AnInUseTimeThatIsNotPositive_IsReset(int milliseconds)
+    {
+        var settings = new Settings { InUseFor = milliseconds };
+        Assert.Equal(nameof(Settings.InUseFor), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
+
+        settings.ResetInvalidValues();
+
+        Assert.Equal(30_000, settings.InUseFor);
+    }
 
     [Fact]
     public void WhenBack_WakesAndUnlocks_ByDefault()

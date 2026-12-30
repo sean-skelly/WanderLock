@@ -91,6 +91,12 @@ public class Settings
     public bool PreventLockWhileInUse { get; set; } = true;
 
     /// <summary>
+    /// With <see cref="PreventLockWhileInUse"/>: how long after the last keyboard or mouse input the PC still counts as in
+    /// use (ms). The Mac uses Away After for this, which locks out someone who is only reading
+    /// </summary>
+    public int InUseFor { get; set; } = 30_000;
+
+    /// <summary>
     /// Which monitored devices must be close to count as present
     /// </summary>
     public BackDeviceRule BackDeviceRule { get; set; } = BackDeviceRule.AnyClose;
@@ -208,6 +214,10 @@ public class Settings
     [JsonIgnore]
     public TimeSpan SignalTimeoutDuration => TimeSpan.FromMilliseconds(SignalTimeout);
 
+    /// <summary><see cref="InUseFor"/> as a <see cref="TimeSpan"/></summary>
+    [JsonIgnore]
+    public TimeSpan InUseForDuration => TimeSpan.FromMilliseconds(InUseFor);
+
     /// <summary>
     /// An independent copy, including its own monitored-device set
     /// </summary>
@@ -271,6 +281,10 @@ public class Settings
         if (SignalTimeout <= 0)
             yield return (nameof(SignalTimeout), "Signal timeout must be positive",
                 defaults => SignalTimeout = defaults.SignalTimeout);
+
+        if (InUseFor <= 0)
+            yield return (nameof(InUseFor), "The time the PC counts as in use must be positive",
+                defaults => InUseFor = defaults.InUseFor);
 
         if (MinimumRssi >= 0)
             yield return (nameof(MinimumRssi), "Minimum RSSI must be negative",

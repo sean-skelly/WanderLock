@@ -66,9 +66,9 @@ public sealed class SignalMenu(IBleService ble, SettingsEditor settings, IString
     private TrayMenuItem AwayAfter()
     {
         var delay = _settings.Current.AwayAfter;
-        return new TrayMenuItem(_strings.Format(Text.AwayAfter, FormatDuration(delay / 1000)), key: "away-after", children:
+        return new TrayMenuItem(_strings.Format(Text.AwayAfter, _strings.Duration(delay / 1000)), key: "away-after", children:
         [
-            .. DelaySeconds.Select(seconds => new TrayMenuItem(FormatDuration(seconds),
+            .. DelaySeconds.Select(seconds => new TrayMenuItem(_strings.Duration(seconds),
                 () => _settings.Change(s => s.AwayAfter = seconds * 1000), isChecked: delay == seconds * 1000)),
         ]);
     }
@@ -76,23 +76,14 @@ public sealed class SignalMenu(IBleService ble, SettingsEditor settings, IString
     private TrayMenuItem NoSignalTimeout()
     {
         var current = _settings.Current;
-        var chosen = current.LockOnSignalLoss ? FormatDuration(current.SignalTimeout / 1000) : _strings[Text.DoNotLock];
+        var chosen = current.LockOnSignalLoss ? _strings.Duration(current.SignalTimeout / 1000) : _strings[Text.DoNotLock];
         return new TrayMenuItem(_strings.Format(Text.NoSignalTimeout, chosen), key: "no-signal-timeout", children:
         [
             new TrayMenuItem(_strings[Text.DoNotLock], () => _settings.Change(s => s.LockOnSignalLoss = false),
                 isChecked: !current.LockOnSignalLoss, toolTip: _strings[Text.DoNotLockHelp]),
-            .. TimeoutSeconds.Select(seconds => new TrayMenuItem(FormatDuration(seconds),
+            .. TimeoutSeconds.Select(seconds => new TrayMenuItem(_strings.Duration(seconds),
                 () => _settings.Change(s => (s.SignalTimeout, s.LockOnSignalLoss) = (seconds * 1000, true)),
                 isChecked: current.LockOnSignalLoss && current.SignalTimeout == seconds * 1000)),
         ]);
     }
-
-#pragma warning disable IDE0055 // aligned by hand
-    private string FormatDuration(int seconds) => seconds switch
-    {
-        60                          => $"1 {_strings[Text.Minute]}",
-        > 60 when seconds % 60 == 0 => $"{seconds / 60} {_strings[Text.Minutes]}",
-        _                           => $"{seconds} {_strings[Text.Seconds]}",
-    };
-#pragma warning restore IDE0055
 }

@@ -427,8 +427,8 @@
 [draft]</comment>
   </data>
   <data name="prevent_lock_while_pc_active" xml:space="preserve">
-    <value>Ikke lås mens PC-en er i bruk</value>
-    <comment>en: Prevent Locking While PC Is in Use
+    <value>Ikke lås mens PC-en er i bruk: {0}</value>
+    <comment>en: Prevent Locking While PC Is in Use: {0}
 [draft]</comment>
   </data>
   <data name="quit" xml:space="preserve">
@@ -753,7 +753,7 @@
     <comment>en: Log Detail: {0}
 [draft]</comment>
   </data>
-  <data name="log_off" xml:space="preserve">
+  <data name="off" xml:space="preserve">
     <value>Av</value>
     <comment>en: Off
 [draft]</comment>

@@ -64,7 +64,7 @@ public static class Text
     public static readonly TextKey LogDetail = new("log_detail");
     public static readonly TextKey LogDetailed = new("log_detailed");
     public static readonly TextKey LogNormal = new("log_normal");
-    public static readonly TextKey LogOff = new("log_off");
+    public static readonly TextKey Off = new("off");
     public static readonly TextKey MinimumRssi = new("minimum_rssi");
     public static readonly TextKey Minute = new("minute");
     public static readonly TextKey Minutes = new("minutes");

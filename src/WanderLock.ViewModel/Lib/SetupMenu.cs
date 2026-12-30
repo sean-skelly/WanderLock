@@ -75,7 +75,7 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
 
     private static TextKey NameOf(LogDetail detail) => detail switch
     {
-        LogDetail.Off => Text.LogOff,
+        LogDetail.Off => Text.Off,
         LogDetail.Detailed => Text.LogDetailed,
         _ => Text.LogNormal,
     };

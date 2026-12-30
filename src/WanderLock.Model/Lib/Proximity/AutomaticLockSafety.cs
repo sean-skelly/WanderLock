@@ -18,7 +18,9 @@ public static class AutomaticLockSafety
     /// <param name="lockOnSignalLoss">False treats a lost signal as unknown rather than departure (macOS "Do Not Lock"):
     /// some phones stop advertising while asleep.</param>
     /// <param name="protectWhileActive">Prevent locking while the PC is in use: require idle of at least the away delay
-    /// (or, for a lost signal, the longer of the two timeouts).</param>
+    /// (or, for a lost signal, the longer of the two timeouts), and of at least <paramref name="inUseFor"/>.</param>
+    /// <param name="inUseFor">How long after the last input the PC still counts as in use (Prevent Locking While PC Is in
+    /// Use). The other times stay the minimum: whoever leaves stops typing before the signal gets weak, so they delay nothing.</param>
     public static AwayReason Reason(
         IReadOnlyCollection<ProximityEvidence> evidence,
         bool requireAllAway,
@@ -27,7 +29,8 @@ public static class AutomaticLockSafety
         TimeSpan awayDelay,
         TimeSpan signalTimeout,
         bool lockOnSignalLoss = true,
-        bool protectWhileActive = false)
+        bool protectWhileActive = false,
+        TimeSpan inUseFor = default)
     {
         ArgumentNullException.ThrowIfNull(evidence);
         if (evidence.Count == 0)
@@ -52,7 +55,7 @@ public static class AutomaticLockSafety
             var idleRequired = reason == AwayReason.Lost
                 ? (signalTimeout > awayDelay ? signalTimeout : awayDelay)
                 : awayDelay;
-            if (idle < idleRequired)
+            if (idle < idleRequired || idle < inUseFor)
                 return AwayReason.None;
         }
 

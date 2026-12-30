@@ -202,7 +202,7 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 | `AwayAfter` | 5000 ms | `TurnOffDisplayWhenAway` | off |
 | `SignalTimeout` | 60000 ms | `WakeDisplayWhenBack` | on |
 | `LockOnSignalLoss` | on | `PauseMediaWhileLocked` | off |
-| `PreventLockWhileInUse` | on | `NotifyOnLock` | on |
+| `PreventLockWhileInUse`, `InUseFor` | on, 30000 ms | `NotifyOnLock` | on |
 | `BackDeviceRule` | any close | `AutoCheckUpdates` | on (checks are off in this build while the repository is private) |
 | `AwayDeviceRule` | all away | `MonitoredDevices`, `FollowedDevices` | empty |
 | `OtherLockUnlock` | away and back | `LastUpdateCheck`, `PendingUpdate` | none |

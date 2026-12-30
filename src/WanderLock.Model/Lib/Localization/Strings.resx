@@ -182,11 +182,11 @@
   </data>
   <data name="minute" xml:space="preserve">
     <value>minute</value>
-    <comment>After "1" in Away After and No-Signal Timeout.</comment>
+    <comment>After "1" in Away After, No-Signal Timeout and Prevent Locking While PC Is in Use.</comment>
   </data>
   <data name="minutes" xml:space="preserve">
     <value>minutes</value>
-    <comment>After a number in Away After and No-Signal Timeout.</comment>
+    <comment>After a number in Away After, No-Signal Timeout and Prevent Locking While PC Is in Use.</comment>
   </data>
   <data name="monitor_status_device_detected" xml:space="preserve">
     <value>{0}: {1}dBm{2}</value>
@@ -357,8 +357,8 @@
     <comment>Monitored devices are close.</comment>
   </data>
   <data name="prevent_lock_while_pc_active" xml:space="preserve">
-    <value>Prevent Locking While PC Is in Use</value>
-    <comment>When Away checkbox.</comment>
+    <value>Prevent Locking While PC Is in Use: {0}</value>
+    <comment>When Away submenu: how long after the last keyboard or mouse input the PC still counts as in use. {0}: the choice, "Off" or a time such as "30 seconds".</comment>
   </data>
   <data name="quit" xml:space="preserve">
     <value>Quit WanderLock</value>
@@ -406,7 +406,7 @@
   </data>
   <data name="seconds" xml:space="preserve">
     <value>seconds</value>
-    <comment>After a number in Away After and No-Signal Timeout.</comment>
+    <comment>After a number in Away After, No-Signal Timeout and Prevent Locking While PC Is in Use.</comment>
   </data>
   <data name="set_password" xml:space="preserve">
     <value>Set Password…</value>
@@ -620,9 +620,9 @@
     <value>Log Detail: {0}</value>
     <comment>Setup submenu: how much the app writes to its log files. {0}: the choice, "Off", "Normal" or "Detailed".</comment>
   </data>
-  <data name="log_off" xml:space="preserve">
+  <data name="off" xml:space="preserve">
     <value>Off</value>
-    <comment>A choice under "Log Detail": nothing is logged.</comment>
+    <comment>A choice under "Log Detail" (nothing is logged) and under "Prevent Locking While PC Is in Use".</comment>
   </data>
   <data name="log_normal" xml:space="preserve">
     <value>Normal</value>

@@ -3,6 +3,8 @@ namespace WanderLock.ViewModel;
 /// <summary>The tray menu's When Away submenu: what the app does when the user walks away.</summary>
 public sealed class WhenAwayMenu(SettingsEditor settings, IStrings strings)
 {
+    private static readonly int[] InUseSeconds = [5, 30, 60, 120, 300];
+
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
 
@@ -21,8 +23,21 @@ public sealed class WhenAwayMenu(SettingsEditor settings, IStrings strings)
             TrayMenuItem.Checkbox(_strings[Text.ShowNotification], current.NotifyOnLock,
                 () => _settings.Change(s => s.NotifyOnLock = !s.NotifyOnLock)),
             TrayMenuItem.Separator("separator-in-use"),
-            TrayMenuItem.Checkbox(_strings[Text.PreventLockWhilePcActive], current.PreventLockWhileInUse,
-                () => _settings.Change(s => s.PreventLockWhileInUse = !s.PreventLockWhileInUse)),
+            PreventLockingWhileInUse(),
+        ]);
+    }
+
+    private TrayMenuItem PreventLockingWhileInUse()
+    {
+        var current = _settings.Current;
+        var chosen = current.PreventLockWhileInUse ? _strings.Duration(current.InUseFor / 1000) : _strings[Text.Off];
+        return new TrayMenuItem(_strings.Format(Text.PreventLockWhilePcActive, chosen), key: "in-use", children:
+        [
+            new TrayMenuItem(_strings[Text.Off], () => _settings.Change(s => s.PreventLockWhileInUse = false),
+                isChecked: !current.PreventLockWhileInUse),
+            .. InUseSeconds.Select(seconds => new TrayMenuItem(_strings.Duration(seconds),
+                () => _settings.Change(s => (s.InUseFor, s.PreventLockWhileInUse) = (seconds * 1000, true)),
+                isChecked: current.PreventLockWhileInUse && current.InUseFor == seconds * 1000)),
         ]);
     }
 }

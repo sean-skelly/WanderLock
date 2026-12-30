@@ -129,7 +129,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void PreventLockWhileInUse_WaitsForIdle_ThenLocks()
     {
-        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         _idle.Idle = TimeSpan.FromSeconds(1);
 
         Samples(-90, 0, 10);
@@ -145,9 +145,27 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
+    public void ReadingWithAWeakSignal_DoesNotLock_BeforeTheInUseTime()
+    {
+        _engine.Configure(new Settings { AwayAfter = 5_000, SignalTimeout = 60_000 }); // the default: in use for 30 s
+        for (var t = 0; t <= 29; t++)
+        {
+            _idle.Idle = TimeSpan.FromSeconds(t); // the last key was pressed at 0
+            Samples(-90, t, t);
+            TickAt(t);
+        }
+        Assert.Equal(0, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(30);
+        TickAt(30);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
     public void ALockHeldBackByUse_IsReportedOnce_UntilTheDeviceIsBack()
     {
-        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         _idle.Idle = TimeSpan.FromSeconds(1);
 
         for (var t = 0; t <= 20; t++)
@@ -215,7 +233,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void ALockWaitingForIdle_SurvivesAGapInTheSignal()
     {
-        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         _idle.Idle = TimeSpan.FromSeconds(1);
         Samples(-90, 0, 10);
         for (var t = 11; t <= 20; t++)
@@ -233,7 +251,7 @@ public class ProximityAutomationEngineTests
     {
         // At the desk with a poor signal: weak long enough to count as away while typing, then a little better but
         // not close, then the user leaves. The device never counted as back, so its presence doesn't change again.
-        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         _idle.Idle = TimeSpan.FromSeconds(1);
         Samples(-90, 0, 10);
         for (var t = 11; t <= 20; t++)
@@ -279,7 +297,7 @@ public class ProximityAutomationEngineTests
     [Fact]
     public void TurningLockingOff_CancelsALockThatIsWaitingForIdle()
     {
-        var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true };
+        var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 };
         _engine.Configure(settings);
         _idle.Idle = TimeSpan.FromSeconds(1);
         Samples(-90, 0, 10);
@@ -368,7 +386,7 @@ public class ProximityAutomationEngineTests
         Samples(-90, 0, 12);
         _idle.Idle = TimeSpan.FromSeconds(1); // still at the keyboard
 
-        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         Samples(-90, 13, 14);
         TickAt(14);
         Assert.Equal(0, _workstation.LockCount);
@@ -406,7 +424,7 @@ public class ProximityAutomationEngineTests
     {
         _idle.Idle = TimeSpan.FromSeconds(1); // the lock waits while the user types
         PhoneLeaves_ThenTheWatchDropsOutAndIsBack(
-            new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true });
+            new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
         Assert.Equal(0, _workstation.LockCount);
 
         _idle.Idle = TimeSpan.FromSeconds(30);
