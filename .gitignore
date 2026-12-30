@@ -18,4 +18,3 @@
 *.tmp
 temp_*.cs
 **/.tmp_*.md
-src/BLEUnlockWin.Tests/*.ps1  # PowerShell debug scripts
