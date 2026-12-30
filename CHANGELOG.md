@@ -1,0 +1,17 @@
+# Changelog
+
+What is new in each version of WanderLock, for the people who use it. The newest version comes first.
+
+## Unreleased
+
+The first public release. It is an early version that has been tried with an iPhone, on Windows 11.
+
+- **Locks your PC when you walk away with your phone.** It goes by the strength of the phone's Bluetooth signal, and the phone needs no app. Android phones and other Bluetooth devices may work too, but haven't been tried.
+- **Leaves you alone while you work:** the PC doesn't lock while you are using it, even if the signal gets weak.
+- **Does more when you leave, if you want:** it can turn off the display, pause your media until you are back, and show a notification.
+- **Wakes the display when you come back.**
+- **Can unlock the PC too.** This is optional, and has to be set up first. It makes your phone a key to your PC, so read [Is it safe?](https://github.com/sean-skelly/WanderLock#is-it-safe) before you turn it on.
+- **Can run your own PowerShell script** when it locks or unlocks the PC.
+- **Stays next to the clock,** with every setting in its menu, in eight languages. Most of the translations are drafts.
+
+The [user guide](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md) explains the settings, and what to do if something isn't right.
