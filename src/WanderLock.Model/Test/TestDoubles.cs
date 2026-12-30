@@ -55,6 +55,9 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     /// <summary>What is saved; null if nothing is.</summary>
     public string? Json { get; set; }
 
+    /// <summary>What <see cref="KeepCopy"/> kept; null if it was not asked to.</summary>
+    public string? Copy { get; private set; }
+
     /// <summary>Thrown when the settings are read, like a file that another program holds.</summary>
     public Exception? ReadError { get; set; }
 
@@ -62,6 +65,9 @@ internal sealed class InMemorySettingsStore : ISettingsStore
     public Exception? WriteError { get; set; }
 
     public string? Read() => ReadError is null ? Json : throw ReadError;
+
+    /// <summary>Fails like <see cref="Read"/>, as a file that can't be read can't be copied.</summary>
+    public void KeepCopy() => Copy = Read();
 
     public void Write(string json) => Json = WriteError is null ? json : throw WriteError;
 }

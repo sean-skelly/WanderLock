@@ -17,6 +17,7 @@ public sealed class SettingsService : ISettingsService
 
     private readonly ISettingsStore _store;
     private readonly ILog _log;
+    private bool _savedIsUnreadable;
 
     /// <summary>
     /// Load the saved settings (defaults if missing or unreadable; each invalid value falls back to its default).
@@ -69,6 +70,7 @@ public sealed class SettingsService : ISettingsService
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             _log.Problem("The settings file can't be read, so the defaults apply", ex);
+            _savedIsUnreadable = true;
             return GetDefaultSettings();
         }
     }
@@ -87,6 +89,21 @@ public sealed class SettingsService : ISettingsService
         }
         if (damaged > 0)
             _log.Info($"Damaged entries in the settings file, left out: {damaged}");
+    }
+
+    /// <summary>
+    /// Save the current settings. What couldn't be read is kept first, since it may hold the user's devices; if that fails,
+    /// it isn't replaced either.
+    /// </summary>
+    private void Save()
+    {
+        if (_savedIsUnreadable)
+        {
+            _store.KeepCopy();
+            _savedIsUnreadable = false;
+            _log.Info($"Kept a copy of the settings file that couldn't be read");
+        }
+        _store.Write(JsonSerializer.Serialize(Settings, WriteOptions));
     }
 
     /// <summary>
@@ -110,7 +127,7 @@ public sealed class SettingsService : ISettingsService
         _listener.Current?.Invoke();
         try
         {
-            _store.Write(JsonSerializer.Serialize(Settings, WriteOptions));
+            Save();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

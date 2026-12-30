@@ -11,6 +11,14 @@ public interface ISettingsStore
     /// <exception cref="UnauthorizedAccessException">It can't be read.</exception>
     string? Read();
 
+    /// <summary>
+    /// Keep a copy of what is saved, because it couldn't be read and the next <see cref="Write"/> replaces it. A copy kept
+    /// earlier is replaced; with nothing saved, there is nothing to keep.
+    /// </summary>
+    /// <exception cref="IOException">It can't be copied.</exception>
+    /// <exception cref="UnauthorizedAccessException">It can't be copied.</exception>
+    void KeepCopy();
+
     /// <summary>Save this instead of what was saved before.</summary>
     /// <exception cref="IOException">Saving failed.</exception>
     /// <exception cref="UnauthorizedAccessException">Saving failed.</exception>

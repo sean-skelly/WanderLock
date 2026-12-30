@@ -161,6 +161,62 @@ public sealed class SettingsServiceTests
         Assert.Equal(SettingsService.GetDefaultSettings().BackRssiThreshold, service.Settings.BackRssiThreshold);
     }
 
+    // ----- A file that can't be read: the next save replaces it, so a copy is kept -----
+
+    [Fact]
+    public void WhatCantBeRead_IsKept_BeforeTheFirstSaveReplacesIt()
+    {
+        _store.Json = """{ "MonitoredDevices": ["1a2b3c4d-""";
+        var log = new Mock<ILog>();
+        var service = new SettingsService(_store, log.Object);
+        Assert.Null(_store.Copy); // nothing is lost until something is saved
+
+        service.Change(s => s.AwayRssiThreshold = -85);
+        service.Change(s => s.AwayRssiThreshold = -90);
+
+        Assert.Equal("""{ "MonitoredDevices": ["1a2b3c4d-""", _store.Copy); // and not what the first save wrote
+        Assert.Equal(-90, new SettingsService(_store, NoLog.Instance).Settings.AwayRssiThreshold);
+        log.Verify(l => l.Write(LogDetail.Normal, "Kept a copy of the settings file that couldn't be read"), Times.Once);
+    }
+
+    [Fact]
+    public void AFileHeldAtTheStart_IsKept_OnceItIsFree()
+    {
+        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.ReadError = new IOException("Another program has it.");
+        var service = new SettingsService(_store, NoLog.Instance);
+
+        _store.ReadError = null;
+        service.Change(s => s.NotifyOnLock = false);
+
+        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Copy);
+    }
+
+    [Fact]
+    public void WhatCantBeKept_IsNotReplaced()
+    {
+        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.ReadError = new IOException("Another program has it.");
+        var service = new SettingsService(_store, NoLog.Instance);
+
+        Assert.Throws<IOException>(() => service.Change(s => s.NotifyOnLock = false));
+
+        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Json);
+        Assert.False(service.Settings.NotifyOnLock); // applied until the app stops, like any change that can't be saved
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "BackRssiThreshold": -50 }""")]
+    public void WithoutAProblem_NoCopyIsKept(string? saved)
+    {
+        _store.Json = saved;
+
+        new SettingsService(_store, NoLog.Instance).Change(s => s.NotifyOnLock = false);
+
+        Assert.Null(_store.Copy);
+    }
+
     // ----- Saving -----
 
     [Fact]
