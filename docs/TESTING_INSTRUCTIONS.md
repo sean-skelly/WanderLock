@@ -39,13 +39,13 @@ The root `global.json` file configures test execution:
 
 Each project has its tests beside it, in `src/<project>/Test`:
 
-| Test project | Target | Tests |
-|--------------|--------|-------|
-| `WanderLock.Test` | `net11.0` (no Windows) | The model: 837 |
-| `WanderLock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 235 |
-| `WanderLock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 129 |
-| `WanderLock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 111 |
-| `WanderLock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 112 |
+| Test project | Target | What it tests |
+|--------------|--------|---------------|
+| `WanderLock.Model.Test` | `net11.0` (no Windows) | The model |
+| `WanderLock.ViewModel.Test` | `net11.0` (no Windows) | The view models |
+| `WanderLock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library |
+| `WanderLock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in |
+| `WanderLock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app |
 
 All at once, through the solution:
 
@@ -59,16 +59,7 @@ Or one project:
 dotnet test src\WanderLock.Model\Test\WanderLock.Model.Test.csproj --verbosity minimal
 ```
 
-**Expected output** (through the solution):
-```
-Test run summary: Passed!
-  total: 1424
-  failed: 0
-  succeeded: 1423
-  skipped: 1
-```
-
-All tests are expected to pass (a few seconds each). The one skipped test checks the native build of the sign-in plug-in; it runs once `dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
+**Expected:** `Test run summary: Passed!`, with `failed: 0` and at most one test skipped, in a few seconds per project. The one that may be skipped checks the native build of the sign-in plug-in; it runs once `dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64` has been run. These commands do not create artifact files.
 
 Run them from PowerShell or a command prompt. Started from Git Bash, the two cases of `UnlockSupportInstallerTests.Install_ReplacesTheOtherKindOfRegistration` have failed although the code is right (seen 2026-12-28; cause not found).
 
@@ -137,21 +128,15 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 ---
 
-## Coverage (2026-12-22, 904 tests)
+## Coverage
 
-**Overall: 97.0% of lines and 94.0% of branches**, measured with `coverage.config` as above.
+The target is **90% or more for each file in `WanderLock.Model` and `WanderLock.ViewModel`**. There is none for the WPF windows and the code left out below. In the other projects, what is missing is mostly error paths of Windows calls, COM error paths that only LogonUI can reach, and the app's wiring.
 
-| Project | Line coverage | Not covered |
-|---------|---------------|-------------|
-| `WanderLock.Model` | 99.3% | The empty default methods of `IAutomationReaction` |
-| `WanderLock.ViewModel` | 99.4% | |
-| `WanderLock.Windows` | 91.7% | Error paths of Windows calls, and the registration of Windows events |
-| `WanderLock.Windows.CredentialProvider` | 91.9% | COM error paths only LogonUI can reach, and the pipe as LogonUI opens it (owned by SYSTEM) |
-| `WanderLock.Wpf` | 94.8% | A few error paths in the app's wiring (`AppServices`) and icons |
+Measure it with `coverage.config`, as above. The figures aren't kept here, because they change with the code.
 
 ### What is left out
 
-1. **Generated code.** `coverage.config` leaves out everything under `obj\`: the COM and `LibraryImport` interop, XAML and the test entry points. It is rebuilt on every build and isn't ours to test; counted, it would hide our code's figure (61% instead of 84% on 2026-12-22, before the attributes below).
+1. **Generated code.** `coverage.config` leaves out everything under `obj\`: the COM and `LibraryImport` interop, XAML and the test entry points. It is rebuilt on every build and isn't ours to test; counted, it would hide our code's figure.
 2. **Code that only calls into Windows**, marked `[ExcludeFromCodeCoverage(Justification = "...")]` where it is written: locking the PC and the display (`WindowsWorkstation`), toasts, the Bluetooth watcher and name reader, the media flyout's sessions, starting processes and URLs, the WPF app's startup, the tray icon itself, the About and Set Password windows, and the dialogs the tray host opens. Running it would lock the test machine, need a radio or real media, or put windows on the desktop.
 
 A decision in such a class is pulled out and tested rather than excluded with it: `WinRtAdvertisementSource.ToAdvertisement` and `FailureOf`, the pause and resume rules of `SmtcMediaSessions` (behind `IMediaSession`), `WindowsToastNotifier.BuildToastXml`, `WindowsWorkstation.HandleSessionSwitch`, the tray menu's items (`TrayMenuBuilder`), the update dialog's buttons (`UpdatePrompt`) and the elevated installer's command line (`UnlockSupportCommand.ElevatedArguments`). A new exclusion should say why in its `Justification`, and leave any decision out of it.
@@ -159,8 +144,6 @@ A decision in such a class is pulled out and tested rather than excluded with it
 ### Why WPF windows aren't tested
 
 **WPF windows need an STA thread and show on the desktop.** xUnit MTP runs tests on MTA threads, so constructing a WPF `Window` in a test throws. A test could start its own STA thread, but the window would still need a dispatcher and would appear on screen, so the shell is kept thin instead: the whole tray menu is built by `TrayMenuViewModel`, the open menu's order comes from `TrayMenuReconciler`, and `TrayMenuBuilder` turns the entries into WinForms menu items (those need no STA thread, and are tested; the one test of whether a click closes the menu shows a fully transparent menu for a moment, on an STA thread of its own). `TrayIcon` only shows the icon and the menu, and the windows show their view models.
-
-The working target is **90% or more for each file in `WanderLock.Model` and `WanderLock.ViewModel`**, and no target for the WPF windows and the code left out above.
 
 ---
 

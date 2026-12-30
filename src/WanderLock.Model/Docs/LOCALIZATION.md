@@ -19,22 +19,14 @@ How the app's text is organised, and how to add or update a language.
 - **Code:** classes that show text take `IStrings` in their constructor; `AppServices` passes them `ResourceStrings`, for the Windows display language. Nothing reads it statically; windows get their text through their view models.
 - **Numbers** in the text are formatted for the language (Swedish writes `−52`, with a real minus sign).
 
-### Status (2026-12-29)
+### Status
 
-Every language has all 157 strings. Two kinds of translation:
+There are two kinds of translation, and in every language most are still drafts. A string without a translation is shown in English.
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
 - **Draft:** AI translations of everything else, not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
-| Language | Done | Draft | Of |
-|----------|-----:|------:|---:|
-| Chinese, Simplified (`zh-Hans`) | 39 | 118 | 157 |
-| Japanese (`ja`) | 32 | 125 | 157 |
-| Danish (`da`) | 23 | 134 | 157 |
-| Swedish (`sv`) | 20 | 137 | 157 |
-| Norwegian Bokmål (`nb`) | 19 | 138 | 157 |
-| German (`de`) | 17 | 140 | 157 |
-| Turkish (`tr`) | 16 | 141 | 157 |
+Run `./tools/Export-Strings.ps1` for the current figures.
 
 On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 
@@ -51,8 +43,6 @@ The drafts keep Windows' own terms elsewhere too (German "Infobereich der Taskle
 - **Turkish** About credits put the names in brackets ("BLEUnlock (Takeshi Sone)") to avoid suffixes on them.
 - **"Away Below" and "Back Above"** in every language: whether they read naturally as "counts as away below this signal level" and "counts as back above it".
 - **"Find My accessory"** uses Apple's own name for Find My in each language (German „Wo ist?“, Japanese 「探す」, Chinese “查找”, Danish Find, Swedish Hitta, Norwegian Hvor er, Turkish Bul); "Fast Pair" and "Tile" stay in English.
-
-Run `./tools/Export-Strings.ps1` for the current figures.
 
 ---
 
