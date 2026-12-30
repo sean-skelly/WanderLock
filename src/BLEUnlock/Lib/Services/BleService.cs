@@ -229,7 +229,7 @@ public sealed class BleService : IBleService, IDisposable
     }
 
     /// <summary>
-    /// The devices followed by the name they give (PLAN §4 Risk 4 step 4); replaces any set before. Each is
+    /// The devices followed by the name they give (DECISIONS.md 20); replaces any set before. Each is
     /// identified by <see cref="DeviceIdentity.IdForName"/>.
     /// </summary>
     public void SetFollowedDevices(IEnumerable<FollowedIdentity> devices)

@@ -23,7 +23,7 @@ public enum UnlockSupportExit
 }
 
 /// <summary>
-/// The exe's switches for what needs an administrator (PLAN §6 decisions 13 and 18), run by an elevated copy of the app that
+/// The exe's switches for what needs an administrator (DECISIONS.md 13 and 18), run by an elevated copy of the app that
 /// the tray menu starts. Nothing else on the command line counts:
 /// <list type="bullet">
 /// <item>no path: an elevated install of a DLL chosen there would let any program put its own code on the lock screen as

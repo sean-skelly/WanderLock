@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Bluetooth;
 
 /// <summary>
-/// Following a phone by the name it reveals (PLAN §4 Risk 4 step 4, D4): a paired iPhone answers its own name
+/// Following a phone by the name it reveals (DECISIONS.md 20): a paired iPhone answers its own name
 /// over a brief LE connection, so when its rotating address is unknown or has gone quiet, new nearby rotating
 /// addresses are asked their name, one at a time, until one gives the followed name.
 /// </summary>

@@ -1,0 +1,73 @@
+# Contributing
+
+## Issues
+
+Work is tracked in [GitHub Issues](https://github.com/sean-skelly/BLEUnlockWin/issues). Search before opening a new one. A small fix, such as a typo, can go straight to a pull request.
+
+| Type | For |
+|---|---|
+| **Bug** | Something doesn't work as it should |
+| **Feature** | Something new, or something that works better |
+| **Task** | Other work: a check, a release step, a clean-up |
+
+Milestones group what should be in a release, for example `0.1.0`. Issues hold open work and open questions. Once a question is decided and the code doesn't show why, the reason goes in [`docs/DECISIONS.md`](./docs/DECISIONS.md).
+
+## Changes
+
+Nothing is committed directly to `main`; every change goes through a pull request.
+
+1. **Branch** from an up-to-date `main`. The name is a prefix, the issue's number if there is one, and a few words: `bug/12-startup-switch`.
+
+   | Prefix | For |
+   |---|---|
+   | `bug/` | Bug fixes |
+   | `feature/` | Anything new or different for users |
+   | `docs/` | Only documentation |
+   | `chore/` | What users don't notice: tests, build, clean-up, tools, workflow |
+
+   If more than one fits, use the first that does. A bug fix that also updates the docs is `bug/`.
+2. **Write a failing test first,** then the code. [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) says how to run the tests.
+3. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue.
+4. **The Tests check must pass.**
+5. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. Then the branch is deleted.
+
+Releases are tags on `main`; see [`docs/RELEASING.md`](./docs/RELEASING.md).
+
+## Building
+
+You need Windows and the .NET SDK named in `global.json` (11.0.101, or a later 11.0.1xx). The sign-in plug-in and the single exe also need the Visual Studio C++ build tools.
+
+```powershell
+# Run the app from the source
+dotnet run --project src/BLEUnlock.Wpf/Lib
+
+# Run it with three made-up devices, without locking anything
+dotnet run --project src/BLEUnlock.Wpf/Lib -- --simulate
+
+# Run all tests
+dotnet test --solution src/BLEUnlock.slnx --verbosity minimal
+
+# Build the single exe, with the sign-in plug-in inside
+dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64
+```
+
+The exe is then in `src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/`.
+
+## Technical documentation
+
+| | |
+|---|---|
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | How the code is put together |
+| [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Why it is the way it is |
+| [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Tests and coverage |
+| [`docs/RELEASING.md`](./docs/RELEASING.md) | Versions and releases |
+| [`CREDENTIAL_PROVIDER.md`](./src/BLEUnlock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in, and testing it safely |
+| [`LOCALIZATION.md`](./src/BLEUnlock/Docs/LOCALIZATION.md) | Languages and translating |
+
+## Personal details
+
+Issues, pull requests, commits and branch names are public, or will be. Leave out Bluetooth addresses, device names, email addresses, account and computer names, passwords and local paths. Use "MyPhone" and `00:11:22:33:44:55` in examples, and a GitHub no-reply address for commits.
+
+## Security problems
+
+Don't describe them in a public issue; see [`SECURITY.md`](./SECURITY.md).

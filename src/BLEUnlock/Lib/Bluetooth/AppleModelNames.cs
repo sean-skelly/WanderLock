@@ -2,7 +2,7 @@ namespace BLEUnlock.Bluetooth;
 
 /// <summary>
 /// Marketing names for Apple model identifiers ("iPhone14,5" → "iPhone 13"), as read from a device's Device
-/// Information service (PLAN §3 I3). Ported from the macOS app's <c>appleDeviceNames.swift</c> (MIT, © Takeshi
+/// Information service. Ported from the macOS app's <c>appleDeviceNames.swift</c> (MIT, © Takeshi
 /// Sone), which ends in 2021, with the devices released since (checked against appledb.dev in December 2026), and the
 /// Macs (<see cref="MacModelNames"/>). Apple adds identifiers every year: an unknown one gives its family ("iPhone"),
 /// and a non-Apple model number is shown as it is.

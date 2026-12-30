@@ -1159,7 +1159,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     [Fact]
     public void DevicesRecognisedByName_OnlyLockUntilAllowed_AndTheTooltipSaysWhy()
     {
-        // PLAN §6 decision 16
+        // DECISIONS.md 16
         var item = Submenu("When Back", "Unlock with Devices Recognised by Name");
 
         Assert.False(item.IsChecked);
@@ -1350,7 +1350,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.False(ShowsASaveError());
     }
 
-    // ----- Phase 9: options and menu details from the macOS menu -----
+    // ----- Options and menu details from the macOS menu -----
 
     [Fact]
     public void DoNotLock_ExplainsItsTradeoff()

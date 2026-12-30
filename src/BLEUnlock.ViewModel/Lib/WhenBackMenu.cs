@@ -31,7 +31,7 @@ public sealed class WhenBackMenu(SettingsEditor settings, IStrings strings, IUnl
                 OtherLockChoice(OtherLockUnlock.ScreenWake, _strings[Text.OtherLockScreenWake]),
                 OtherLockChoice(OtherLockUnlock.Never, _strings[Text.OtherLockNever]),
             ]),
-            // A name can be copied, so a device followed by name only locks unless the user allows it (PLAN §6 decision 16).
+            // A name can be copied, so a device followed by name only locks unless the user allows it (DECISIONS.md 16).
             TrayMenuItem.Checkbox(_strings[Text.UnlockWithNameDevices], current.UnlockWithDevicesFollowedByName,
                 () => _settings.Change(s => s.UnlockWithDevicesFollowedByName = !s.UnlockWithDevicesFollowedByName),
                 isEnabled: opensLocks, toolTip: _strings[Text.UnlockWithNameDevicesHelp]),
@@ -49,7 +49,7 @@ public sealed class WhenBackMenu(SettingsEditor settings, IStrings strings, IUnl
         return current.UnlockWhenBack && !current.WakeDisplayWhenBack ? Text.UnlockPcOnceDisplayOn : Text.UnlockPc;
     }
 
-    /// <summary>One choice of when a lock the app didn't make is undone (PLAN §6 decision 15).</summary>
+    /// <summary>One choice of when a lock the app didn't make is undone (DECISIONS.md 15).</summary>
     private TrayMenuItem OtherLockChoice(OtherLockUnlock choice, string text) =>
         new(text, () => _settings.Change(s => s.OtherLockUnlock = choice), isChecked: _settings.Current.OtherLockUnlock == choice);
 }

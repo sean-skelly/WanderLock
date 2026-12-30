@@ -19,7 +19,7 @@ public class SettingsTests
         Assert.True(settings.LockOnSignalLoss);
         Assert.Equal(BackDeviceRule.AnyClose, settings.BackDeviceRule);
         Assert.Equal(AwayDeviceRule.AllAway, settings.AwayDeviceRule);
-        Assert.True(settings.LockWhenAway); // PLAN §4 Risk 1: lock
+        Assert.True(settings.LockWhenAway); // DECISIONS.md 8: lock
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class SettingsTests
     [Fact]
     public void DevicesFollowedByName_OnlyLockByDefault()
     {
-        // PLAN §6 decision 16: a name can be copied, so unlocking with such a device is the user's choice.
+        // DECISIONS.md 16: a name can be copied, so unlocking with such a device is the user's choice.
         var settings = new Settings();
         settings.Follow("MyPhone", 0x004C);
         var followed = settings.FollowedDevices[0].Id;

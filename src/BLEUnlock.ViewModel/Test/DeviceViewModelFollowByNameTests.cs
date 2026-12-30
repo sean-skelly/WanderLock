@@ -1,8 +1,8 @@
 namespace BLEUnlock.ViewModel.Test;
 
 /// <summary>
-/// Ticking a device with a rotating address (listed in grey) follows it by the name it gives (PLAN §4 Risk 4
-/// step 4): its name is read over a brief connection; a phone's own name is saved and monitored, a default name
+/// Ticking a device with a rotating address (listed in grey) follows it by the name it gives (DECISIONS.md 20):
+/// its name is read over a brief connection; a phone's own name is saved and monitored, a default name
 /// ("iPhone") means the phone isn't paired with this PC, and the user is told so.
 /// </summary>
 public sealed class DeviceViewModelFollowByNameTests : IDisposable

@@ -4,7 +4,7 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// Start with Windows (macOS "Launch at Login") through the per-user <c>HKCU\Software\Microsoft\Windows\CurrentVersion\Run</c> key
-/// (PLAN §6 decision 3). The user can also turn it off in Windows (Settings › Apps › Startup, or Task Manager), which
+/// (DECISIONS.md 3). The user can also turn it off in Windows (Settings › Apps › Startup, or Task Manager), which
 /// leaves the Run value and notes the choice under <c>Explorer\StartupApproved\Run</c>.
 /// </summary>
 /// <param name="command">The command line to run at sign-in.</param>

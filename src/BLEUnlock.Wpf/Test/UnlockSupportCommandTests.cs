@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace BLEUnlock.Wpf.Test;
 
 /// <summary>
-/// The exe's own switches for what needs an administrator (PLAN decisions 13 and 18): the tray menu runs an elevated copy
+/// The exe's own switches for what needs an administrator (DECISIONS.md 13 and 18): the tray menu runs an elevated copy
 /// of the app that installs or removes unlock support, or shows the password dialog, says how it went, and exits. No path is
 /// accepted: only the plug-in the exe carries (or, in a development build, the one in the <c>native\</c> folder) can be
 /// installed.

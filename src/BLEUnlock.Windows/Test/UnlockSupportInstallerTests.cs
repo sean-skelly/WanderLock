@@ -4,7 +4,7 @@ using Microsoft.Win32;
 namespace BLEUnlock.Windows.Test;
 
 /// <summary>
-/// Installing the sign-in plug-in (PLAN decision 13): the native DLL copied to an admin-only folder and
+/// Installing the sign-in plug-in (DECISIONS.md 13): the native DLL copied to an admin-only folder and
 /// registered as a COM class and a credential provider. Here under a per-test HKCU key and temp folders;
 /// the app uses HKLM and Program Files, from an elevated copy of itself.
 /// </summary>

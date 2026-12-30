@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Proximity;
 
 /// <summary>
-/// A real walk away from the PC and back with a phone in a pocket (recorded 2026-12-28, PLAN §2). Far away only an
+/// A real walk away from the PC and back with a phone in a pocket (recorded 2026-12-28, DECISIONS.md 21). Far away only an
 /// odd advertisement gets through, 5 to 37 s apart: too far apart for the old rule, which started the Away After time
 /// again at each gap, and too close together for the No-Signal Timeout. The PC never locked.
 /// </summary>

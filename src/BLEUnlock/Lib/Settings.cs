@@ -26,7 +26,7 @@ public enum AwayDeviceRule
 
 /// <summary>
 /// When a lock the app didn't make (Win+L, Windows' idle lock) is undone while the device is close
-/// (PLAN §6 decision 15). A phone left on the desk must not undo it by default.
+/// (DECISIONS.md 15). A phone left on the desk must not undo it by default.
 /// </summary>
 public enum OtherLockUnlock
 {
@@ -131,7 +131,7 @@ public class Settings
     public OtherLockUnlock OtherLockUnlock { get; set; } = OtherLockUnlock.AwayAndBack;
 
     /// <summary>
-    /// Whether a device followed by its name may unlock the PC; off, it only locks it (PLAN §6 decision 16: anyone can
+    /// Whether a device followed by its name may unlock the PC; off, it only locks it (DECISIONS.md 16: anyone can
     /// give a device the same name)
     /// </summary>
     public bool UnlockWithDevicesFollowedByName { get; set; } = false;
@@ -178,7 +178,7 @@ public class Settings
     public HashSet<Guid> MonitoredDevices { get; set; } = [];
 
     /// <summary>
-    /// Devices followed by the name they give, as their address rotates (PLAN §4 Risk 4 step 4)
+    /// Devices followed by the name they give, as their address rotates (DECISIONS.md 20)
     /// </summary>
     public List<FollowedDevice> FollowedDevices { get; set; } = [];
 

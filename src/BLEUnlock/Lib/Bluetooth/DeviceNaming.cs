@@ -41,7 +41,7 @@ public static class DeviceNaming
 
     /// <summary>
     /// A name that doesn't single out one device: empty, or a model's default ("iPhone"), which an iPhone gives
-    /// to any PC it isn't paired with (PLAN §2 Phase 10 name probe). Such a name can't be followed.
+    /// to any PC it isn't paired with (DECISIONS.md 20). Such a name can't be followed.
     /// </summary>
     public static bool IsDefaultName(string name) =>
         string.IsNullOrWhiteSpace(name) || DefaultNames.Contains(name.Trim());

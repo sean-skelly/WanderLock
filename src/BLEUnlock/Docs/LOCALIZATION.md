@@ -1,4 +1,4 @@
-# Localization - BLEUnlock Windows Port
+# Localization
 
 How the app's text is organised, and how to add or update a language.
 
@@ -24,7 +24,7 @@ How the app's text is organised, and how to add or update a language.
 Every language has all 156 strings. Two kinds of translation:
 
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
-- **Draft:** AI translations of everything else, made on 2026-12-12, 2026-12-13, from 2026-12-22 to 2026-12-24, and on 2026-12-28 and 2026-12-29, and not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
+- **Draft:** AI translations of everything else, not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
 | Language | Done | Draft | Of |
 |----------|-----:|------:|---:|
@@ -35,12 +35,6 @@ Every language has all 156 strings. Two kinds of translation:
 | Norwegian Bokmål (`nb`) | 19 | 137 | 156 |
 | German (`de`) | 17 | 139 | 156 |
 | Turkish (`tr`) | 16 | 140 | 156 |
-
-On 2026-12-13 the Status Window's 22 strings were removed, along with 3 status lines only it showed ("Waiting for device...", "Reading the name of …", "Stopped monitoring …"), and 13 were added for following devices by name and describing devices without a name. On 2026-12-22 one was added: "Not seen since wake", the tray status after the PC wakes (or Bluetooth comes back) until a monitored device has been seen close again; every language has a draft of it. Later that day another: "Update Unlock Support…", the tray menu item shown when the installed sign-in plug-in came from an older copy of the app; every language has a draft of it too. On 2026-12-23 two were added: "Unlock with Devices Recognised by Name", an Unlock Settings checkbox, and its tooltip; every language has drafts of both. On 2026-12-24 five were added for the screensaver used instead of a lock ("Started the screensaver", "Screensaver last started" and the notifications), which is no longer called a lock; every language has drafts of them.
-
-On 2026-12-28 the tray menu was regrouped (PLAN §6 decision 17). 27 strings were taken out and 24 put in; four of those keep the key of a string they replace. The new ones have drafts in every language. Most of the menu names that went were human translations from the Mac app, so each language has 13 to 15 fewer of those. Lines that show a value are one string each, so a translation can put the value and the brackets where its language wants them. Later that day two were added for identifying nearby devices ("Identify Nearby Devices", "Stop Identifying (1 of 3)"); every language has drafts of both. Then one for unnamed Windows devices, "Windows PC", also with drafts, five for the log, and "Unlock the PC (once the display is on)".
-
-On 2026-12-29 three were added for removing the stored password ("Remove Password", a button in the Set Password dialog, and its two messages), and the note in the Set Password dialog changed, since only Windows and administrators can read the password now; every language has drafts of all four. Later that day three more: "No signal for {0} s", the tray status while a monitored device is silent, "Last unlock", and "Unlock the PC (needs update)"; also drafts in every language.
 
 On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 
@@ -122,7 +116,7 @@ To see the app in another language, change the Windows display language (Setting
 
 ## For developers
 
-- **Adding text:** add a key to `Strings.resx` (English text plus a note for translators) and a matching line to `Localization/Text.cs` (`public static readonly TextKey LockNow = new("when_away");`), then use `_strings[Text.WhenAway]` in code, or `_strings.Format(Text.Key, …)` when the text has `{0}` placeholders (a window gets it through its view model). Never write UI text as a literal. If you forget the `Text.cs` line, the tests print it for you.
+- **Adding text:** add a key to `Strings.resx` (English text plus a note for translators) and a matching line to `Localization/Text.cs` (`public static readonly TextKey WhenAway = new("when_away");`), then use `_strings[Text.WhenAway]` in code, or `_strings.Format(Text.Key, …)` when the text has `{0}` placeholders (a window gets it through its view model). Never write UI text as a literal. If you forget the `Text.cs` line, the tests print it for you.
 - **Changing English:** edit `Strings.resx`. Existing translations become `outdated` in the export.
 - **Removing text:** remove the key from `Strings.resx`, from every `Strings.<language>.resx` and from `Text.cs`.
 - **Tests** (`src/BLEUnlock/Test/Localization/StringsTests.cs`) fail when:
@@ -131,7 +125,3 @@ To see the app in another language, change the Windows display language (Setting
   - a translation uses a key that isn't in `Strings.resx`, or changes the `{0}` placeholders;
   - a translation doesn't record the English it was made from.
 - **Tests and language:** tests pass `TestStrings.English` (in `TestDoubles.cs`), so they assert English text on any Windows language.
-
----
-
-Last updated: 2026-12-24

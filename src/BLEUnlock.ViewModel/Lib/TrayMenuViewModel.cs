@@ -2,7 +2,7 @@ namespace BLEUnlock.ViewModel;
 
 /// <summary>
 /// The tray icon's menu and status, modelled on the macOS menu bar menu (AppDelegate.constructMenu) but grouped by what
-/// each entry decides (PLAN §6 decision 17). This puts the parts in order; each submenu is built by its own class.
+/// each entry decides (DECISIONS.md 17). This puts the parts in order; each submenu is built by its own class.
 /// Framework-neutral: the WinForms view rebuilds its menu from <see cref="BuildMenu"/> each time it opens.
 /// </summary>
 public sealed class TrayMenuViewModel

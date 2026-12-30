@@ -4,7 +4,7 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// The latest release from GitHub's REST API, unauthenticated, as the macOS app reads it. A private repository
-/// answers 404 here, so checks stay off until the repository is public (PLAN §6 decision 11).
+/// answers 404 here, so checks stay off until the repository is public (DECISIONS.md 11).
 /// </summary>
 public sealed class GitHubReleaseSource : IReleaseSource
 {

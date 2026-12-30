@@ -41,11 +41,11 @@ Each project has its tests beside it, in `src/<project>/Test`:
 
 | Test project | Target | Tests |
 |--------------|--------|-------|
-| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 844 |
-| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 202 |
-| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 101 |
-| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 98 |
-| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 92 |
+| `BLEUnlock.Test` | `net11.0` (no Windows) | The model: 837 |
+| `BLEUnlock.ViewModel.Test` | `net11.0` (no Windows) | The view models: 224 |
+| `BLEUnlock.Windows.Test` | `net11.0-windows10.0.19041.0` | The Windows library: 129 |
+| `BLEUnlock.Windows.CredentialProvider.Test` | `net11.0-windows` | The sign-in plug-in: 111 |
+| `BLEUnlock.Wpf.Test` | `net11.0-windows10.0.19041.0` | The WPF app: 103 |
 
 All at once, through the solution:
 
@@ -235,7 +235,3 @@ public void Lock_WhenAwayAndIdle_LocksOnce()
     workstation.Verify(w => w.Lock(), Times.Once());
 }
 ```
-
----
-
-**Last updated:** 2026-12-28

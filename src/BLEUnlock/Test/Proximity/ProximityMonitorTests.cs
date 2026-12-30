@@ -457,7 +457,7 @@ public class ProximityMonitorTests
         Assert.False(_monitor.HasStableUnlockEvidence());
     }
 
-    // ----- Devices that may unlock (PLAN §6 decision 16: a device followed by name may only lock) -----
+    // ----- Devices that may unlock (DECISIONS.md 16: a device followed by name may only lock) -----
 
     [Fact]
     public void MayUnlock_CountsOnlyTheDevicesThatMayUnlock()

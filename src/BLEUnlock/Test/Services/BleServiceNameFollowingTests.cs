@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// Phase 10, following by name (PLAN §4 Risk 4 step 4): a phone followed by its name is one device, with an ID
+/// Following by name (DECISIONS.md 20): a phone followed by its name is one device, with an ID
 /// derived from the name, whichever rotating address it advertises from.
 /// </summary>
 public sealed class BleServiceNameFollowingTests : IDisposable

@@ -2,7 +2,7 @@ namespace BLEUnlock.Services;
 
 /// <summary>
 /// Asks the nearby devices that only say "iPhone, iPad or Mac" for their name and model, once, when the user wants to
-/// know (PLAN §2 "Identify Nearby Devices"). One at a time, strongest first, as each takes a connection of several
+/// know (DECISIONS.md 22). One at a time, strongest first, as each takes a connection of several
 /// seconds. The answers are kept by <see cref="IBleService"/>, in memory only. Used from one thread (the UI thread in
 /// the app).
 /// </summary>

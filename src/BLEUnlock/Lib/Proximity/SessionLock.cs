@@ -36,7 +36,7 @@ public sealed class SessionLock(LockKind kind, TimeSpan lockedAt)
     public TimeSpan LockedAt { get; } = lockedAt;
 
     /// <summary>
-    /// Whether this lock's own rule lets the device's presence undo it (PLAN §6 decision 15).
+    /// Whether this lock's own rule lets the device's presence undo it (DECISIONS.md 15).
     /// </summary>
     /// <param name="otherLocks">The user's choice for locks the app didn't make.</param>
 #pragma warning disable IDE0055 // aligned by hand

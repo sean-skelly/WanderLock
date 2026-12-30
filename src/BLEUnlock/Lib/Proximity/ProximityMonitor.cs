@@ -266,7 +266,7 @@ public sealed class ProximityMonitor
 
     /// <summary>
     /// <see cref="HasStableUnlockEvidence()"/> among the devices that <paramref name="mayUnlock"/> accepts, leaving out
-    /// devices that may only lock (PLAN §6 decision 16): with "all close", only the accepted devices need to be close.
+    /// devices that may only lock (DECISIONS.md 16): with "all close", only the accepted devices need to be close.
     /// A stably close device is always present, so this also means the unlock rule holds among them.
     /// </summary>
     public bool MayUnlock(Func<Guid, bool> mayUnlock)

@@ -8,7 +8,7 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// Reads the GATT Device Name (<c>0x2A00</c>) of a device, over a brief LE
-/// connection that is dropped again (PLAN §2 Phase 10 name probe: 3–8 s, advertisements pause for a few seconds
+/// connection that is dropped again (DECISIONS.md 20: 3–8 s, advertisements pause for a few seconds
 /// meanwhile). Uncached, so Windows' copy of an earlier read isn't returned.
 /// </summary>
 [ExcludeFromCodeCoverage(Justification = "Connects to real Bluetooth devices; NameFollower decides what to read, and is tested")]

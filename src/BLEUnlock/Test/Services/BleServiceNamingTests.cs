@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// Phase 10 (macOS O8, I3): which devices have a stable address (macOS greys out the others), and which name
+/// Which devices have a stable address (macOS greys out the others), and which name
 /// a device is listed under.
 /// </summary>
 public sealed class BleServiceNamingTests : IDisposable

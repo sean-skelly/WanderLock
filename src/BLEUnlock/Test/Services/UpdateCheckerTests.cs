@@ -171,7 +171,7 @@ public sealed class UpdateCheckerTests : IDisposable
             new ReleaseAsset("BLEUnlockWin.msi", new Uri("https://github.com/owner/repo/setup.msi")),
         };
 
-        // PLAN decision 13: the single exe is the download.
+        // DECISIONS.md 13: the single exe is the download.
         Assert.Equal(new Uri("https://github.com/owner/repo/setup.exe"), UpdateChecker.PickDownload(assets, DownloadTypes));
         Assert.Equal(new Uri("https://github.com/owner/repo/setup.msi"), UpdateChecker.PickDownload([assets[0], assets[2]], DownloadTypes));
         Assert.Equal(new Uri("https://github.com/owner/repo/source.zip"), UpdateChecker.PickDownload(assets[..1], DownloadTypes));

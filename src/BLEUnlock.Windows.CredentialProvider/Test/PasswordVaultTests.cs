@@ -5,7 +5,7 @@ using System.Text;
 namespace BLEUnlock.Windows.CredentialProvider.Test;
 
 /// <summary>
-/// Where the plug-in keeps the Windows passwords (PLAN §6 decision 18): one file per user, which only SYSTEM and
+/// Where the plug-in keeps the Windows passwords (DECISIONS.md 18): one file per user, which only SYSTEM and
 /// administrators can open. A program running as the user must not be able to read the password, or it could use it to
 /// become administrator.
 /// </summary>

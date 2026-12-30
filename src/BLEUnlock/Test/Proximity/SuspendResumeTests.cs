@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Proximity;
 
 /// <summary>
-/// System sleep (and, from Phase 5, Bluetooth off) suspends monitoring, as in the macOS app's
+/// System sleep (and Bluetooth off) suspends monitoring, as in the macOS app's
 /// suspendMonitoringForSystemSleep / resumeMonitoringAfterSystemWake: evidence is discarded and
 /// a device must be seen close again before anything can lock.
 /// </summary>

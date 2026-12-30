@@ -7,7 +7,7 @@ namespace BLEUnlock.Windows;
 
 /// <summary>
 /// Real BLE advertisements from the WinRT <see cref="BluetoothLEAdvertisementWatcher"/> (active scanning).
-/// RSSI is <c>RawSignalStrengthInDBm</c> per advertisement (PLAN §4 Risk 3). The watcher raises events on a
+/// RSSI is <c>RawSignalStrengthInDBm</c> per advertisement (DECISIONS.md 6). The watcher raises events on a
 /// thread-pool thread; they are posted to the given context (the UI thread in the app) for the one listener.
 /// </summary>
 /// <param name="context">Where to report; null reports on the watcher's thread.</param>

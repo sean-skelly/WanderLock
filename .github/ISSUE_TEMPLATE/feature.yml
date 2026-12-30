@@ -1,0 +1,15 @@
+name: Feature request
+description: Something the app could do, or do better
+type: Feature
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do that you can't do now?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Optional. If the macOS app already does it, say so.

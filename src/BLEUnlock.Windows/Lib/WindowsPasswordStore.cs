@@ -4,7 +4,7 @@ using BLEUnlock.Windows.CredentialProvider;
 namespace BLEUnlock.Windows;
 
 /// <summary>
-/// One user's Windows password, which the sign-in plug-in keeps (<see cref="PasswordVault"/>, PLAN §6 decision 18). The app
+/// One user's Windows password, which the sign-in plug-in keeps (<see cref="PasswordVault"/>, DECISIONS.md 18). The app
 /// can see whether there is one; storing and removing it takes an elevated copy of the app
 /// (<c>--set-password</c>).
 /// </summary>

@@ -38,7 +38,7 @@ public class DeviceViewModel(IBleService bleService, IStrings strings, ISettings
     /// <param name="error">Why it couldn't be saved, or empty.</param>
     /// <remarks>
     /// A device advertising from rotating addresses (listed in grey) is followed by the name it gives instead
-    /// (<see cref="FollowByNameAsync"/>, PLAN §4 Risk 4 step 4); stopping a followed device stops following it.
+    /// (<see cref="FollowByNameAsync"/>, DECISIONS.md 20); stopping a followed device stops following it.
     /// </remarks>
     public bool SetMonitoring(Guid id, bool monitor, out string error)
     {

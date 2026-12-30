@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace BLEUnlock.Wpf.View;
 
 /// <summary>
-/// The notification-area icon and its menu (WinForms <see cref="NotifyIcon"/>, PLAN §4 Risk 2). A thin view:
+/// The notification-area icon and its menu (WinForms <see cref="NotifyIcon"/>, DECISIONS.md 7). A thin view:
 /// all content comes from <see cref="TrayMenuViewModel"/>, turned into menu items by <see cref="TrayMenuBuilder"/>,
 /// and the menu is rebuilt each time it opens. Left or right click opens the menu, as clicking the macOS menu
 /// bar item does.

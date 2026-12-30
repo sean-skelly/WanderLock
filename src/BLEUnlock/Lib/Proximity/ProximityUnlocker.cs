@@ -11,11 +11,11 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// <item>only while locked, with stable close evidence, unlocking enabled and the display on, and not while the lock
 /// rule holds (any away: one device away while another is close);</item>
 /// <item>only with devices that may unlock: a device followed by name only locks unless
-/// <see cref="Settings.UnlockWithDevicesFollowedByName"/> is on (PLAN §6 decision 16), and neither wakes nor is named;</item>
+/// <see cref="Settings.UnlockWithDevicesFollowedByName"/> is on (DECISIONS.md 16), and neither wakes nor is named;</item>
 /// <item>with the display off, Wake the Display (<see cref="Settings.WakeDisplayWhenBack"/>) wakes it first and the unlock follows
 /// once it is on; with unlocking off it stops there; nothing is woken for a lock that may not be undone yet;</item>
 /// <item>after a lock the app didn't make (Win+L, idle lock), as <see cref="Settings.OtherLockUnlock"/> says:
-/// by default only after away-and-back, or also when someone wakes the screen, or never (PLAN §6 decision 15);</item>
+/// by default only after away-and-back, or also when someone wakes the screen, or never (DECISIONS.md 15);</item>
 /// <item>a few retries while still locked, since the plug-in may not be ready yet; none after the plug-in
 /// reports that the stored password failed (<see cref="IAutomationReaction.PasswordRejected"/>);</item>
 /// <item><see cref="IAutomationReaction.Unlocked"/> when the session unlocks soon after a request, otherwise
@@ -186,7 +186,7 @@ public sealed class ProximityUnlocker : IDisposable
         if (_lock is not { } current)
             return;
         var settings = _settings();
-        // A device followed by name may only lock, unless the user allows it (PLAN §6 decision 16).
+        // A device followed by name may only lock, unless the user allows it (DECISIONS.md 16).
         if (!_monitor.MayUnlock(settings.MayUnlockWith))
         {
             if (_monitor.HasStableUnlockEvidence())

@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// Phase 5: <see cref="BleService"/> fed by a real advertisement source (faked here).
+/// <see cref="BleService"/> fed by a real advertisement source (faked here).
 /// </summary>
 public sealed class BleServiceAdvertisementTests : IDisposable
 {

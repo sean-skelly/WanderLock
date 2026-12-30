@@ -51,7 +51,7 @@ public sealed class UpdateChecker
     /// <param name="currentVersion">This app's version, e.g. "1.2.0".</param>
     /// <param name="downloadTypes">The files this system can install, the best first: ".exe", ".msi".</param>
     /// <param name="log">Told about a check that failed: an automatic one shows nothing.</param>
-    /// <param name="enabled">False while the releases can't be read (PLAN §6 decision 11: the repository is private).</param>
+    /// <param name="enabled">False while the releases can't be read (DECISIONS.md 11: the repository is private).</param>
     public UpdateChecker(IReleaseSource source, ISettingsService settings, string currentVersion,
         IReadOnlyList<string> downloadTypes, Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
     {

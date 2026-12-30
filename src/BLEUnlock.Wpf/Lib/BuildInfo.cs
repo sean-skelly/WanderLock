@@ -9,7 +9,7 @@ public static class BuildInfo
 
     /// <summary>
     /// A Debug build, as used for development and the VM test; releases are published in Release
-    /// (README "Release Build"). Test-only shortcuts such as <c>--simulate --live</c> work only here.
+    /// (docs/RELEASING.md). Test-only shortcuts such as <c>--simulate --live</c> work only here.
     /// </summary>
 #if DEBUG
     public const bool IsDevelopmentBuild = true;

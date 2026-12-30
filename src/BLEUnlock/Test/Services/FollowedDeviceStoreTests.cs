@@ -4,7 +4,7 @@ namespace BLEUnlock.Test.Services;
 
 /// <summary>
 /// Devices followed by name are saved with the settings (name and maker) and handed to <see cref="BleService"/>
-/// at startup and after each change (PLAN §4 Risk 4 step 4).
+/// at startup and after each change (DECISIONS.md 20).
 /// </summary>
 public sealed partial class FollowedDeviceStoreTests : IDisposable
 {

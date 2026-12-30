@@ -1,0 +1,137 @@
+# User guide
+
+For a first setup, see the [README](../README.md#set-it-up). Everything here is in the menu of the padlock icon next to the clock.
+
+- [How it decides](#how-it-decides)
+- [Settings](#settings)
+- [Unlocking](#unlocking)
+- [If something isn't right](#if-something-isnt-right)
+- [Run your own script](#run-your-own-script)
+- [Files, and removing the app](#files-and-removing-the-app)
+
+## How it decides
+
+The first line of the menu shows your phone's signal, for example "MyPhone: -52dBm · Present". The number is always negative, and **closer to 0 means a stronger signal**: about -50 on your desk, and -80 or less in another room. Walls, pockets, and your own body weaken it, so it is a rough guide to distance.
+
+- **Away:** the signal stays below **Away Below** for as long as **Away After** says, or there is no signal at all for the **No-Signal Timeout**.
+- **Back:** the signal is above **Back Above** again.
+
+## Settings
+
+| Setting | What it does | At first |
+|---|---|---|
+| **Devices** | The devices to watch. Click one to start or stop | None |
+| **Devices › Minimum RSSI** | Hides devices with a weaker signal from the list | -70 dBm |
+| **Devices › Identify Nearby Devices** | Asks nearby devices for their name and model | |
+| **Away Below** | How weak the signal must be to count as away | -80 dBm |
+| **Back Above** | How strong it must be to count as back | -60 dBm |
+| **Away After** | How long the signal must stay weak | 5 seconds |
+| **No-Signal Timeout** | How long without any signal counts as away, or **Do Not Lock** | 1 minute |
+
+With two or more devices, **Away Below** and **Back Above** also let you choose between any device and all devices.
+
+| When Away | | At first |
+|---|---|---|
+| **Lock the PC** | | On |
+| **Turn Off the Display** | Also works without locking | Off |
+| **Pause Media While Locked** | Continues after you unlock | Off |
+| **Show a Notification** | | On |
+| **Prevent Locking While PC Is in Use** | Waits until you stop using the keyboard and mouse. Turn it off if someone else could take over your PC after you leave | On |
+
+| When Back | | At first |
+|---|---|---|
+| **Wake the Display** | | On |
+| **Unlock the PC** | Needs unlock support, see below | On |
+| **If Locked Another Way** | What happens after Win+L, or when Windows locked the PC by itself | Unlock after you leave and come back |
+| **Unlock with Devices Recognised by Name** | Anyone can give a device the same name, so this is less safe | Off |
+
+**Setup** has **Start with Windows**, unlock support, the log, and when the PC was last locked and unlocked.
+
+## Unlocking
+
+Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to your PC.
+
+1. Choose **Setup › Install Unlock Support…** and approve the administrator prompt.
+2. Enter your **Windows password, not your PIN**. If you sign in with a Microsoft account, it is that account's password.
+3. Lock the PC by walking away, and come back.
+
+- **If your Windows password changes,** enter the new one under **Setup › Set Password…**.
+- **To delete the stored password,** click **Remove Password** in the same window. **Remove Unlock Support…** deletes it for everyone who uses the PC.
+- **After a restart,** you always sign in yourself. The app only unlocks a PC that you are already signed in to.
+- **The PC can unlock with nobody in front of it,** if your phone counts as back from the next room. Set **Back Above** closer to 0 to make that less likely.
+
+## If something isn't right
+
+### My phone isn't in the list
+- Bring it closer. Weak devices are hidden; **Devices › Minimum RSSI › No Minimum** shows them all.
+- Check that Bluetooth is on, on the phone and on the PC.
+- It may be listed as "Apple iPhone, iPad or Mac". Choose **Identify Nearby Devices** to see its name.
+
+### My phone is gray, with "changing address"
+Most phones change their Bluetooth address all the time. Windows recognizes a phone that is paired with the PC, but not every pairing is enough for that. It can help to remove the phone from Windows' Bluetooth settings and pair it again.
+
+If that doesn't help, click it anyway. The app then recognizes it by its name, and such a device only locks the PC unless you allow more under **When Back**.
+
+### It locks too early, or while I'm here
+- Move **Away Below** further from 0, for example from -80 to -85, or choose a longer **Away After**.
+- If **Setup** says "lost" next to the last lock, the phone went silent. Choose a longer **No-Signal Timeout**, or **Do Not Lock**.
+
+### It locks too late, or not at all
+- Look at the signal in the menu from where you want the PC to lock, and set **Away Below** a little closer to 0 than that number.
+- The PC doesn't lock while it is in use, see **Prevent Locking While PC Is in Use**.
+
+### It doesn't unlock
+- **When Back** shows "(needs setup)" until unlock support is installed and a password is stored, and "(needs update)" when you have to choose **Setup › Update Unlock Support…**.
+- After Win+L, you have to walk away and come back first. **If Locked Another Way** changes that.
+- If the stored password was wrong, the app doesn't try again until the next lock. Enter the right one under **Set Password…**.
+- A phone recognized by its name doesn't unlock by default.
+
+### Windows warns about the app, or blocks it
+The app isn't code-signed yet, so Windows doesn't know who made it.
+
+- **"Windows protected your PC":** choose **More info**, then **Run anyway**.
+- **Smart App Control** blocks unsigned apps, and you can't make an exception. Don't turn it off for this app: you may have to reset Windows to turn it on again. Wait for a signed release instead.
+
+### Something else
+Choose **About BLE Unlock Win › Open Logs**. The log says why the PC was locked, or why it stayed locked. If that doesn't explain it, set **Setup › Log Detail** to **Detailed**, let it happen again, and attach that day's log to an [issue](https://github.com/sean-skelly/BLEUnlockWin/issues). The log contains no passwords, device names, or addresses, but have a look before you share it.
+
+You can also start the app with `--dry-run`. It then only shows what it would do, without locking anything.
+
+## Run your own script
+
+If there is a PowerShell script at `%APPDATA%\BLEUnlockWin\event.ps1`, the app runs it, hidden, each time one of these things happens:
+
+| `$args[0]` | What happened |
+|---|---|
+| `away` | You walked away, and the app locked the PC or turned off the display |
+| `lost` | The same, because the signal was lost |
+| `unlocked` | The app unlocked the PC |
+| `intruded` | Someone unlocked the PC by hand while **Unlock the PC** was on. That can be you |
+
+| Argument | Value, or empty if there is none |
+|---|---|
+| `$args[1]` | The strongest signal among your devices |
+| `$args[2]` | The device's name |
+| `$args[3]` | Its address |
+| `$args[4]` | Its signal |
+
+This example keeps a list of what happened:
+
+```powershell
+Add-Content "$env:APPDATA\BLEUnlockWin\events.txt" "$(Get-Date -Format s) $($args[0]) $($args[2])"
+```
+
+## Files, and removing the app
+
+| What | Where |
+|---|---|
+| Settings and your script | `%APPDATA%\BLEUnlockWin` |
+| Logs, kept for 31 days | `%LOCALAPPDATA%\BLEUnlockWin\logs` |
+| Unlock support, with the stored password | `C:\Program Files\BLEUnlockWin` |
+
+To remove the app:
+
+1. Choose **Setup › Remove Unlock Support…**, if you installed it.
+2. Turn off **Setup › Start with Windows**.
+3. Choose **Quit BLE Unlock Win**, and delete the exe.
+4. Delete the folders `%APPDATA%\BLEUnlockWin` and `%LOCALAPPDATA%\BLEUnlockWin`.

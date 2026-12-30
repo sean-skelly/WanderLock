@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// Asking nearby devices for their name and model on request (PLAN §2 "Identify Nearby Devices"): which are asked, one at a time, and what
+/// Asking nearby devices for their name and model on request (DECISIONS.md 22): which are asked, one at a time, and what
 /// becomes of the answers.
 /// </summary>
 public sealed class NearbyIdentifierTests : IDisposable

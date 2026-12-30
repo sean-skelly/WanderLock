@@ -18,7 +18,7 @@
     <!-- For the code [LibraryImport] generates for the Win32 calls; no hand-written unsafe code -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <UseWPF>true</UseWPF>
-    <!-- WinForms only for the tray icon (NotifyIcon, PLAN Risk 2) -->
+    <!-- WinForms only for the tray icon (NotifyIcon, DECISIONS.md 7) -->
     <UseWindowsForms>true</UseWindowsForms>
     <!-- The .exe's icon; made by tools/MakeAppIcon.cs from the same drawing as the tray icon -->
     <ApplicationIcon>Assets\BLEUnlockWin.ico</ApplicationIcon>
@@ -50,7 +50,7 @@
   </ItemGroup>
 
   <!--
-    Release as one self-contained exe (PLAN decision 13):
+    Release as one self-contained exe (DECISIONS.md 13):
       dotnet publish src/BLEUnlock.Wpf/Lib -c Release -r win-x64
     gives src/BLEUnlock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/BLEUnlockWin.exe, with no .NET install needed.
     WPF can't be compiled with Native AOT, so the exe is normal .NET packed into one file.

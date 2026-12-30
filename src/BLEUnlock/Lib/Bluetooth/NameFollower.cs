@@ -16,7 +16,7 @@ public interface IDeviceNameReader
 /// <summary>What a device gave over a connection: its name, and its model number if asked for and offered, or empty.</summary>
 public sealed record DeviceNameRead(string Name, string Model = "");
 
-/// <summary>A device followed by the name it gives (PLAN §4 Risk 4 step 4).</summary>
+/// <summary>A device followed by the name it gives (DECISIONS.md 20).</summary>
 /// <param name="Name">The name read from it, compared exactly.</param>
 /// <param name="CompanyId">Its maker's Bluetooth company ID from its advertisements; only addresses advertising
 /// with it are asked. Null: any rotating address may be asked.</param>
@@ -33,8 +33,8 @@ public sealed record FollowedIdentity(string Name, ushort? CompanyId = null, str
 public sealed record IdentifiedName(string Name, ushort? CompanyId, string Model = "");
 
 /// <summary>
-/// Follows devices whose rotating addresses can't be resolved with a key, by the name they give (PLAN §4 Risk 4
-/// step 4, D4). While a followed device has no address heard within <see cref="QuietAfter"/> (at start, or once
+/// Follows devices whose rotating addresses can't be resolved with a key, by the name they give (DECISIONS.md 20).
+/// While a followed device has no address heard within <see cref="QuietAfter"/> (at start, or once
 /// its address has gone quiet after a rotation), nearby rotating addresses with the same maker are asked their
 /// name, strongest first and one at a time, until one answers the followed name. Each address is asked at most
 /// <see cref="MaxAttempts"/> times, and a name once read is remembered for that address. Thread-safe: reads

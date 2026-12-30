@@ -4,7 +4,7 @@ using BLEUnlock.Windows.CredentialProvider;
 namespace BLEUnlock.Windows;
 
 /// <summary>
-/// The sign-in plug-in's own version, which follows SemVer and not the app's version (PLAN §6 decision 19). So an updated
+/// The sign-in plug-in's own version, which follows SemVer and not the app's version (DECISIONS.md 19). So an updated
 /// app rarely needs a new plug-in: a major version is a breaking change, a minor one adds something, a patch only fixes.
 /// </summary>
 public static class PlugInVersion

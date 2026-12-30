@@ -42,7 +42,7 @@ public enum DeviceKind
 public sealed record DeviceDescription(DeviceKind Kind, string Name = "");
 
 /// <summary>
-/// Describes a device from one advertisement, without connecting (PLAN §3 I3): Apple's data types, well-known
+/// Describes a device from one advertisement, without connecting: Apple's data types, well-known
 /// services, then the maker's Bluetooth company ID.
 /// </summary>
 public static class DeviceDescriptions

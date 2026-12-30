@@ -100,7 +100,7 @@ public enum UnlockRequestResult
 
 /// <summary>
 /// The PC-side actions the automation engine takes. The BLE device is only an RSSI source;
-/// nothing is sent to it (PLAN §4 Risk 1).
+/// nothing is sent to it (DECISIONS.md 8).
 /// </summary>
 public interface IWorkstation
 {

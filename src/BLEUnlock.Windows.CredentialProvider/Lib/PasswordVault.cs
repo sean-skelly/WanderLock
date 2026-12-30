@@ -6,7 +6,7 @@ using System.Security.Principal;
 namespace BLEUnlock.Windows.CredentialProvider;
 
 /// <summary>
-/// The Windows passwords that unlocking signs in with, one file per user (PLAN §6 decision 18). What protects them is who
+/// The Windows passwords that unlocking signs in with, one file per user (DECISIONS.md 18). What protects them is who
 /// may open the files: only SYSTEM, as which the plug-in runs, and administrators. A program running as the user can see
 /// that there is one, but can't read it, and so can't use it to become administrator. An elevated copy of the app writes
 /// them.

@@ -15,16 +15,16 @@ namespace BLEUnlock.Wpf;
 /// </remarks>
 public sealed class AppServices : IDisposable
 {
-    /// <summary>Where releases are published (PLAN §6 decision 11).</summary>
+    /// <summary>Where releases are published (DECISIONS.md 11).</summary>
     public const string ReleasesRepository = "sean-skelly/BLEUnlockWin";
 
     /// <summary>
     /// Update checks are built but off while the repository is private: GitHub's unauthenticated API can't see
-    /// its releases (PLAN §6 decision 11). Set to true once it is public; the Updates submenu then appears.
+    /// its releases (DECISIONS.md 11). Set to true once it is public; the Updates submenu then appears.
     /// </summary>
     public const bool UpdateChecksEnabled = false;
 
-    /// <summary>What an update can be downloaded as, the best first: the single exe (PLAN decision 13).</summary>
+    /// <summary>What an update can be downloaded as, the best first: the single exe (DECISIONS.md 13).</summary>
     private static readonly string[] DownloadTypes = [".exe", ".msi", ".zip"];
 
     private readonly List<IDisposable> _owned = [];
@@ -64,7 +64,7 @@ public sealed class AppServices : IDisposable
             Settings settings() => Settings.Settings; // the current settings, read when needed
 
             // Bluetooth. Real advertisements are posted to this thread; names are read over brief LE connections to
-            // follow phones whose address rotates (PLAN §4 Risk 4 step 4), and a paired device has the name Windows keeps.
+            // follow phones whose address rotates (DECISIONS.md 20), and a paired device has the name Windows keeps.
             Ble = simulateBluetooth
                 ? Own(new BleService(new SimulatedAdvertisementSource(), Log))
                 : Own(new BleService(Own(new WinRtAdvertisementSource(SynchronizationContext.Current)), Log,
@@ -77,7 +77,7 @@ public sealed class AppServices : IDisposable
             var display = Own(new WindowsDisplayEvents(Log));
             var urls = new ShellUrlOpener();
 
-            // The sign-in plug-in (Phase 11), once Install Unlock Support… has put it in place; the menu offers to
+            // The sign-in plug-in, once Install Unlock Support… has put it in place; the menu offers to
             // update it when this copy of the app carries a newer one
             var installer = UnlockSupportInstaller.ForThisComputer(untilRestart: BuildInfo.IsDevelopmentBuild);
             var developmentSource = BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null;
@@ -95,15 +95,15 @@ public sealed class AppServices : IDisposable
                     return WindowsToastNotifier.DefaultIconPath;
                 });
 
-            // Updates (Phase 12, macOS checkUpdate.swift)
+            // Updates (macOS checkUpdate.swift)
             var updates = new UpdateChecker(
                 new GitHubReleaseSource(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ReleasesRepository),
                 Settings, BuildInfo.Version, DownloadTypes, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled);
 
-            // Presence from the monitored devices' signal (Phase 6); the event script reports its strongest reading.
+            // Presence from the monitored devices' signal; the event script reports its strongest reading.
             Monitor = new ProximityMonitor(MonotonicClock.Now, Settings.Settings);
 
-            // The parts that react to automation and unlocking (Phase 9), told in this order once the engine and the
+            // The parts that react to automation and unlocking, told in this order once the engine and the
             // unlocker have acted. The notifier watches Bluetooth from here on, so a problem at startup is reported.
             Devices = new DeviceViewModel(Ble, Strings, Settings, toasts, Log);
             Automation = new AutomationViewModel(Workstation, Ble, Strings);
@@ -119,7 +119,7 @@ public sealed class AppServices : IDisposable
                 UpdateChecks,
             ], failed: ex => Log.UnexpectedError("A reaction to a lock or unlock failed", ex));
 
-            // The rest of the decision path (Phase 6 and 11): the engine and the unlocker
+            // The rest of the decision path: the engine and the unlocker
             Engine = Own(new ProximityAutomationEngine(Monitor, idle, Workstation, Settings.Settings,
                 Reactions));
             Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display,

@@ -28,7 +28,7 @@ public sealed class DeviceMenu(IBleService ble, ProximityMonitor monitor, Device
     {
         var items = new List<TrayMenuItem>
         {
-            // As on macOS: pairing is what lets a phone's rotating addresses be recognised (PLAN §4 Risk 4).
+            // As on macOS: pairing is what lets a phone's rotating addresses be recognised (DECISIONS.md 20).
             new(_strings[Text.PairForMacHint], _host.OpenBluetoothSettings),
             TrayMenuItem.Separator("separator-pair")
         };
@@ -122,7 +122,7 @@ public sealed class DeviceMenu(IBleService ble, ProximityMonitor monitor, Device
         var label = !string.IsNullOrWhiteSpace(device.Name) ? WithDetails(name, device.Address, id, showDetails)
             : device.Description is { } description ? WithDetails(Describe(description, device), device.Address, id, showDetails)
             : WithDetails(NameOf(id), device.Address, id, showDetails);
-        // Grey alone reads as "disabled": say why (ticking one follows it by name, PLAN §4 Risk 4 step 4).
+        // Grey alone reads as "disabled": say why (ticking one follows it by name, DECISIONS.md 20).
         return device.HasStableAddress ? label : label + " · " + _strings[Text.ChangingAddress];
     }
 

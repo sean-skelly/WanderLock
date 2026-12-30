@@ -1,0 +1,42 @@
+# Builds everything and runs all tests, for every pull request and for main after a merge.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run that is still going.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Build and test
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # First, so that the test of the plug-in's native build runs instead of being skipped.
+      - name: Publish the sign-in plug-in
+        run: dotnet publish src/BLEUnlock.Windows.CredentialProvider/Lib -c Release -r win-x64
+
+      - name: Build as for a release
+        run: dotnet build src/BLEUnlock.slnx -c Release
+
+      # The tests expect a development (Debug) build.
+      - name: Test
+        run: dotnet test --solution src/BLEUnlock.slnx --verbosity minimal

@@ -6,7 +6,7 @@ using Microsoft.Win32;
 namespace BLEUnlock.Windows;
 
 /// <summary>
-/// Installs and removes the sign-in plug-in (PLAN §6 decision 13): copies the native DLL to an admin-only
+/// Installs and removes the sign-in plug-in (DECISIONS.md 13): copies the native DLL to an admin-only
 /// folder (it runs as SYSTEM in LogonUI, so a user-writable copy would let any program take over the lock
 /// screen) and registers it as a COM class and a credential provider. Needs administrator rights: the app
 /// runs it from an elevated copy of itself (<c>--install-unlock-support</c>, <c>--uninstall-unlock-support</c>).

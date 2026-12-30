@@ -27,7 +27,7 @@ public static class DeviceIdentity
     }
 
     /// <summary>
-    /// The device ID for a device followed by its name (PLAN §4 Risk 4 step 4): like <see cref="IdFor"/>, of
+    /// The device ID for a device followed by its name (DECISIONS.md 20): like <see cref="IdFor"/>, of
     /// "name:" and the exact name, so it never equals an address's ID.
     /// </summary>
     public static Guid IdForName(string name)

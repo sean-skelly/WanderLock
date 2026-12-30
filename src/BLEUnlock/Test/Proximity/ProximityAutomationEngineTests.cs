@@ -2,7 +2,7 @@ namespace BLEUnlock.Test.Proximity;
 
 /// <summary>
 /// Tests for the automation loop ported from the macOS AppDelegate (updatePresence, evaluateAutomaticLock),
-/// with the Windows unlock strategy from PLAN §4 Risk 1.
+/// with the Windows unlock strategy from DECISIONS.md 8.
 /// </summary>
 public class ProximityAutomationEngineTests
 {

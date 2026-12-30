@@ -1,0 +1,46 @@
+name: Bug report
+description: Something doesn't work as it should
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues can be read by anyone. Leave out Bluetooth addresses, device names, email addresses and passwords.
+        **Is it a security problem?** Don't describe it here; see SECURITY.md.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to see it
+      placeholder: |
+        1. …
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: In the tray menu, under About BLE Unlock Win
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Settings › System › About, for example "Windows 11, 25H2"
+  - type: input
+    id: phone
+    attributes:
+      label: Phone or other device
+      description: The model only, for example "iPhone 17"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        About BLE Unlock Win › Open Logs. Attach that day's file or paste the lines around the problem.
+        Logs contain no passwords, device names or addresses, but have a look before posting.

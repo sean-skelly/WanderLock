@@ -3,7 +3,7 @@ using System.IO;
 namespace BLEUnlock.Wpf;
 
 /// <summary>
-/// The sign-in plug-in's native DLL carried inside the single exe (PLAN §6 decision 13). A publish for a
+/// The sign-in plug-in's native DLL carried inside the single exe (DECISIONS.md 13). A publish for a
 /// runtime (<c>dotnet publish src/BLEUnlock.Wpf/Lib -r win-x64</c>) builds it with Native AOT and embeds it under
 /// <see cref="ResourceName"/> (BLEUnlock.Wpf.csproj); a normal build has none.
 /// </summary>

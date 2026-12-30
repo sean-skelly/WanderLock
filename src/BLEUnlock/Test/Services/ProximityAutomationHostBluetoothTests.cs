@@ -1,7 +1,7 @@
 namespace BLEUnlock.Test.Services;
 
 /// <summary>
-/// Phase 5: the host drives a real advertisement source and suspends monitoring while Bluetooth is unavailable.
+/// The host drives a real advertisement source and suspends monitoring while Bluetooth is unavailable.
 /// </summary>
 public sealed class ProximityAutomationHostBluetoothTests : IDisposable
 {

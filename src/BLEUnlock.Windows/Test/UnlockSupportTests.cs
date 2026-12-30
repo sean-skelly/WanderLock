@@ -12,6 +12,7 @@ public sealed class UnlockSupportTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "BLEUnlockWinTests", Guid.NewGuid().ToString("N"));
     private readonly UnlockSupportInstaller _installer;
     private int _opened; // how often the carried plug-in was read
+    private int _installs;
 
     public UnlockSupportTests()
     {
@@ -38,7 +39,13 @@ public sealed class UnlockSupportTests : IDisposable
         return new Version(image[2], image[3], image[4]);
     }
 
-    private void Install(string version, byte build = 0) => _installer.Install(new MemoryStream(Image(version, build)));
+    private void Install(string version, byte build = 0)
+    {
+        _installer.Install(new MemoryStream(Image(version, build)));
+        // The file is read again when its size or time changes. All stand-ins have the same size, and two installs in one
+        // test can fall within the same tick of the clock, so each gets a time of its own.
+        File.SetLastWriteTimeUtc(_installer.InstalledDll, new DateTime(2026, 1, 1, 0, 0, ++_installs, DateTimeKind.Utc));
+    }
 
     /// <summary>The app, carrying this version of the plug-in.</summary>
     private UnlockSupport AppCarrying(string version, string required = "1.0", byte build = 0, bool isDevelopmentBuild = false) =>

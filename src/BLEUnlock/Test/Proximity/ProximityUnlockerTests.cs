@@ -2,7 +2,7 @@ namespace BLEUnlock.Test.Proximity;
 
 /// <summary>
 /// When to unlock (U1, U3, U4, C9, O11), ported from the macOS AppDelegate (<c>updatePresence</c>,
-/// <c>tryUnlockScreen</c>, <c>onDisplayWake</c>, <c>onUnlock</c>), with PLAN §6 decision 15 for
+/// <c>tryUnlockScreen</c>, <c>onDisplayWake</c>, <c>onUnlock</c>), with DECISIONS.md 15 for
 /// locks the app didn't make. The sign-in plug-in is faked: these tests only decide when it is asked.
 /// </summary>
 public class ProximityUnlockerTests
@@ -429,7 +429,7 @@ public class ProximityUnlockerTests
         Assert.Equal(0, _asked);
     }
 
-    // ----- Locks the app didn't make (Win+L, idle lock): PLAN §6 decisions 10 and 15 -----
+    // ----- Locks the app didn't make (Win+L, idle lock): DECISIONS.md 10 and 15 -----
 
     private void WindowsLock()
     {
@@ -985,7 +985,7 @@ public class ProximityUnlockerTests
         Assert.Equal(1, _asked);
     }
 
-    // ----- Devices followed by name: they lock, but unlock only if the user allows it (PLAN §6 decision 16) -----
+    // ----- Devices followed by name: they lock, but unlock only if the user allows it (DECISIONS.md 16) -----
 
     private static readonly FollowedDevice FollowedPhone = new("MyPhone", 0x004C);
 
