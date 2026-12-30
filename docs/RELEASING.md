@@ -44,9 +44,8 @@ The numbers say only what works together, not how urgent an update is. When `Req
    dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
    dotnet test --solution src\WanderLock.slnx --verbosity minimal
    ```
-3. If the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes, with the build being released.
-4. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
-5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
+3. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
+4. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
    - part 1 with `THIRD-PARTY-NOTICES.TXT` in the NuGet package `Microsoft.NETCore.App.Runtime.win-x64`;
    - part 2 with [.NET's list of files under other terms](https://github.com/dotnet/core/blob/main/license-information-windows.md).
 
@@ -68,7 +67,8 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
    ```
 2. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed. Its menu looks like the picture in the README.
 3. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
-4. **The checksum**, for the release notes:
+4. **The lock screen,** if the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes with this exe.
+5. **The checksum**, for the release notes:
    ```powershell
    Get-FileHash .\WanderLock.exe -Algorithm SHA256
    ```
