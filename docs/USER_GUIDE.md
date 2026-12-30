@@ -152,7 +152,7 @@ Windows starts without the plug-in, and **When Back › Unlock the PC** says "(n
 
 ## Run your own script
 
-If there is a PowerShell script at `%APPDATA%\WanderLock\on-event.ps1`, the app runs it, hidden, each time one of these things happens:
+If there is a PowerShell script at `%APPDATA%\WanderLock\event-actions.ps1`, the app runs it, hidden, each time one of these things happens:
 
 | `$args[0]` | What happened |
 |---|---|
@@ -168,10 +168,17 @@ If there is a PowerShell script at `%APPDATA%\WanderLock\on-event.ps1`, the app 
 | `$args[3]` | Its address |
 | `$args[4]` | Its signal |
 
-This example keeps a list of what happened:
+This example keeps a list of when you left and came back:
 
 ```powershell
-Add-Content "$env:APPDATA\WanderLock\events.txt" "$(Get-Date -Format s) $($args[0]) $($args[2])"
+# This one file handles all events. You can leave out the ones you don't need.
+$list = "$env:APPDATA\WanderLock\events.txt"
+
+switch ($args[0]) {
+    'away'     { Add-Content $list "$(Get-Date -Format s) Walked away with $($args[2])" }
+    'lost'     { Add-Content $list "$(Get-Date -Format s) Lost the signal of $($args[2])" }
+    'unlocked' { Add-Content $list "$(Get-Date -Format s) Came back with $($args[2])" }
+}
 ```
 
 ## Files, and removing the app

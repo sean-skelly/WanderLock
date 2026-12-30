@@ -107,7 +107,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
-| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `unlocked-manually`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\on-event.ps1`) |
+| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `unlocked-manually`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event-actions.ps1`) |
 | `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths and addresses; nothing with the simulated devices |
 | `RunLog` | The log's lines about the run itself: its start, its end, and at the next start that the last run had no end (a crash, ended by force, or the PC going off) |
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |

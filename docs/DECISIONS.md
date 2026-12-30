@@ -94,9 +94,9 @@ Only SYSTEM and administrators can read it. The aim: a program without administr
 It follows SemVer, separately from the app. The app knows the major and minor version it needs (`PlugInVersion.Required`) and works with that major version, from that minor version up. An update is required only when they don't fit; otherwise it is just offered in the menu. Comparing files was turned down, since every build differs. [`RELEASING.md`](./RELEASING.md) says which number to raise.
 
 ### 2. The event script is PowerShell
-At a fixed path, `%APPDATA%\WanderLock\on-event.ps1`, with the macOS app's arguments and event names. Two names differ from BLEUnlock's, because they were unclear:
+At a fixed path, `%APPDATA%\WanderLock\event-actions.ps1`, with the macOS app's arguments and event names. Two names differ from BLEUnlock's, because they were unclear:
 
-- *The file:* BLEUnlock's is called `event`, which doesn't say that it runs when something happens.
+- *The file:* BLEUnlock's is called `event`, which doesn't say what it is for. This one holds what to do for each event, all in one file.
 - *`unlocked-manually`:* BLEUnlock's `intruded` sounds like a break-in, but usually it is the user signing in by hand.
 
 ### 3. Starting with Windows

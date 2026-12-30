@@ -30,7 +30,7 @@ public sealed class EventScriptTests : IDisposable
 
     private static readonly Guid Tag = BleService.CreateDeviceGuid("12:34:56:78:9A:BC");
 
-    private string ScriptPath => Path.Combine(_dir, "on-event.ps1");
+    private string ScriptPath => Path.Combine(_dir, "event-actions.ps1");
 
     /// <summary>A command with two arguments of its own, before the event's.</summary>
     private EventScriptCommand Command => new(ScriptPath, "script-host", ["-File", ScriptPath]);
