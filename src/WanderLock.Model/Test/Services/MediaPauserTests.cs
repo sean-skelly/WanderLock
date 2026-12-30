@@ -13,6 +13,8 @@ public class MediaPauserTests
     private readonly Mock<ILog> _log = new();
     private readonly Settings _settings = new() { AwayAfter = 2000, PauseMediaWhileLocked = true };
     private readonly ProximityMonitor _monitor;
+    private int _waits; // between two looks for media that isn't back yet
+    private Action<int> _duringWait = _ => { }; // what happens meanwhile, given which wait it is
 
     public MediaPauserTests()
     {
@@ -24,6 +26,9 @@ public class MediaPauserTests
     {
         public readonly HashSet<string> Playing = ["Spotify", "Edge"];
         public readonly List<string> Resumed = [];
+
+        /// <summary>What Windows doesn't list at the moment, as a browser's paused video while the PC is locked.</summary>
+        public readonly HashSet<string> Hidden = [];
         public bool Throw;
         public bool ThrowOnResume;
 
@@ -41,23 +46,32 @@ public class MediaPauserTests
             return paused;
         }
 
-        public Task ResumeAsync(IReadOnlyCollection<string> sessions)
+        public Task<MediaResume> ResumeAsync(IReadOnlyCollection<string> sessions)
         {
             if (Throw || ThrowOnResume)
                 throw new InvalidOperationException("SMTC unavailable");
-            Resumed.AddRange(sessions.Order());
-            return Task.CompletedTask;
+            string[] resumed = [.. sessions.Except(Hidden).Order()];
+            Resumed.AddRange(resumed);
+            return Task.FromResult(new MediaResume(resumed, [.. sessions.Intersect(Hidden)]));
         }
     }
 
     /// <summary>The pauser, with an engine that reports its locks and returns to it.</summary>
     private MediaPauser Create(bool isDryRun = false)
     {
-        var pauser = new MediaPauser(_media, () => _settings, _log.Object);
+        var pauser = new MediaPauser(_media, () => _settings, _log.Object, delay: Wait);
         _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
             Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, pauser);
         return pauser;
     }
+
+    private Task Wait(TimeSpan time)
+    {
+        _duringWait(++_waits);
+        return Task.CompletedTask;
+    }
+
+    private IEnumerable<string> Logged => _log.Invocations.Select(i => (string)i.Arguments[1]!);
 
     private void Samples(int rssi, int from, int to)
     {
@@ -115,6 +129,87 @@ public class MediaPauserTests
         Assert.Equal(2, _media.Resumed.Count);
     }
 
+    [Fact]
+    public void MediaThatIsBackOnlyAfterTheUnlock_IsResumedThen()
+    {
+        // Browsers take a paused video out of Windows' media controls while the PC is locked, and notice the unlock
+        // up to a second late.
+        var pauser = Create();
+        Samples(-90, 0, 10);
+        _media.Hidden.Add("Edge");
+        _duringWait = wait =>
+        {
+            Assert.Equal(["Spotify"], _media.Resumed); // what is there doesn't wait for the rest
+            if (wait == 3)
+                _media.Hidden.Clear();
+        };
+
+        pauser.SessionUnlocked();
+
+        Assert.Equal(["Spotify", "Edge"], _media.Resumed);
+        Assert.Equal(3, _waits);
+        Assert.Equal(["Paused media in 2 app(s)", "Resumed media in 1 app(s)", "Resumed media in 1 app(s)"], Logged);
+    }
+
+    [Fact]
+    public void MediaThatDoesNotComeBack_IsGivenUp_AndTheLogSaysSo()
+    {
+        var pauser = Create();
+        Samples(-90, 0, 10);
+        _media.Hidden.UnionWith(["Edge", "Spotify"]); // closed meanwhile
+
+        pauser.SessionUnlocked();
+
+        Assert.Equal(MediaPauser.ResumeWindow / MediaPauser.ResumeInterval, _waits);
+        Assert.Equal(["Paused media in 2 app(s)", "Media in 2 app(s) didn't resume"], Logged);
+
+        _media.Hidden.Clear();
+        pauser.SessionUnlocked(); // much later, for another lock
+        Assert.Empty(_media.Resumed);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LockedAgainBeforeTheMediaIsBack_ResumesItAtTheNextUnlock(bool byApp)
+    {
+        var pauser = Create();
+        Samples(-90, 0, 10);
+        _media.Hidden.Add("Edge");
+        _duringWait = wait =>
+        {
+            pauser.SessionLocked(byApp);
+            _media.Hidden.Clear(); // even if it is back now: nothing plays on a locked PC
+        };
+
+        pauser.SessionUnlocked();
+        Assert.Equal(["Spotify"], _media.Resumed);
+        Assert.Equal(1, _waits);
+
+        pauser.SessionUnlocked();
+        Assert.Equal(["Spotify", "Edge"], _media.Resumed);
+    }
+
+    [Fact]
+    public void OnlyTheDisplay_AwayAgainBeforeTheMediaIsBack_ResumesItAtTheNextReturn()
+    {
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
+        var pauser = Create();
+        Samples(-90, 0, 10); // display off, media paused
+        _media.Hidden.Add("Edge");
+        _duringWait = wait =>
+        {
+            pauser.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, Phone, -90, IsSimulated: false));
+            _media.Hidden.Clear();
+        };
+        var back = new PresenceUpdate(true, false, Phone, -50);
+
+        pauser.UserReturned(back, wokeDisplay: true);
+        Assert.Equal(["Spotify"], _media.Resumed);
+
+        pauser.UserReturned(back, wokeDisplay: true);
+        Assert.Equal(["Spotify", "Edge"], _media.Resumed);
+    }
     [Fact]
     public void UnlockWithoutAnAppLock_ResumesNothing()
     {

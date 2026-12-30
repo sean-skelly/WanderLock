@@ -57,11 +57,34 @@ public class SmtcMediaSessionsTests
         var player = Session("Player", Status.Playing); // the user resumed it meanwhile
         var music = Session("Music", Status.Stopped); // the user stopped it meanwhile
 
-        await With(spotify, edge, player, music).ResumeAsync(["Spotify", "Player", "Music"]);
+        var result = await With(spotify, edge, player, music).ResumeAsync(["Spotify", "Player", "Music"]);
 
+        Assert.Equal(["Spotify"], result.Resumed);
+        Assert.Empty(result.NotReady); // the user decided about the others
         spotify.Verify(s => s.TryPlayAsync(), Times.Once());
         foreach (var other in new[] { edge, player, music })
             other.Verify(s => s.TryPlayAsync(), Times.Never());
+    }
+
+    [Fact]
+    public async Task Resume_ReportsWhatIsNotReady()
+    {
+        // Edge is missing: browsers take a paused video out of the flyout while the PC is locked.
+        var result = await With(Session("Teams", Status.Paused, succeeds: false), Session("Player", status: null),
+            Session("Radio", Status.Changing), Session("Spotify", Status.Paused))
+            .ResumeAsync(["Edge", "Teams", "Player", "Radio", "Spotify"]);
+
+        Assert.Equal(["Spotify"], result.Resumed);
+        Assert.Equal(["Edge", "Teams", "Player", "Radio"], result.NotReady);
+    }
+
+    [Fact]
+    public async Task Resume_WithTwoSessionsOfOneApp_ReportsTheAppOnce()
+    {
+        var result = await With(Session("Edge", Status.Paused), Session("Edge", Status.Paused)).ResumeAsync(["Edge"]);
+
+        Assert.Equal(["Edge"], result.Resumed);
+        Assert.Empty(result.NotReady);
     }
 
     [Fact]
