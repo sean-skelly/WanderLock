@@ -441,12 +441,12 @@
     <comment>Message after removing the sign-in plug-in.</comment>
   </data>
   <data name="unlock_with_name_devices" xml:space="preserve">
-    <value>Unlock with Devices Recognised by Name</value>
+    <value>Unlock with Devices Recognized by Name</value>
     <comment>When Back checkbox: whether a device recognised by the name it gives (followed as its address changes) may unlock the PC. Off by default.</comment>
   </data>
   <data name="unlock_with_name_devices_help" xml:space="preserve">
-    <value>Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.</value>
-    <comment>Tooltip of Unlock with Devices Recognised by Name.</comment>
+    <value>Anyone can give a device the same name. When this is off, a device recognized by its name only locks the PC.</value>
+    <comment>Tooltip of Unlock with Devices Recognized by Name.</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">
     <value>WanderLock {0} is available.</value>

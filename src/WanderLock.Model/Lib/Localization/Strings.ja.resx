@@ -524,12 +524,12 @@
   </data>
   <data name="unlock_with_name_devices" xml:space="preserve">
     <value>名前で認識したデバイスでロックを解除</value>
-    <comment>en: Unlock with Devices Recognised by Name
+    <comment>en: Unlock with Devices Recognized by Name
 [draft]</comment>
   </data>
   <data name="unlock_with_name_devices_help" xml:space="preserve">
     <value>デバイスには誰でも同じ名前を付けられます。オフの場合、名前で認識したデバイスは PC をロックするだけです。</value>
-    <comment>en: Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.
+    <comment>en: Anyone can give a device the same name. When this is off, a device recognized by its name only locks the PC.
 [draft]</comment>
   </data>
   <data name="update_available_message" xml:space="preserve">

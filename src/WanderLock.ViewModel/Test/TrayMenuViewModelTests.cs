@@ -472,7 +472,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         { "When Away", "Pause Media While Locked", false, s => s.PauseMediaWhileLocked },
         { "When Away", "Show a Notification", true, s => s.NotifyOnLock },
         { "When Back", "Wake the Display", true, s => s.WakeDisplayWhenBack },
-        { "When Back", "Unlock with Devices Recognised by Name", false, s => s.UnlockWithDevicesFollowedByName },
+        { "When Back", "Unlock with Devices Recognized by Name", false, s => s.UnlockWithDevicesFollowedByName },
     };
 
     [Theory]
@@ -538,7 +538,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         [
             "Wake the Display", "Unlock the PC (needs setup)",
             "---",
-            "If Locked Another Way", "Unlock with Devices Recognised by Name",
+            "If Locked Another Way", "Unlock with Devices Recognized by Name",
         ], texts);
     }
 
@@ -587,7 +587,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _settings.Change(s => (s.UnlockWhenBack, s.WakeDisplayWhenBack) = (unlocks, wakes));
 
         Assert.Equal(isEnabled, Submenu("When Back", "If Locked Another Way").IsEnabled);
-        Assert.Equal(isEnabled, Submenu("When Back", "Unlock with Devices Recognised by Name").IsEnabled);
+        Assert.Equal(isEnabled, Submenu("When Back", "Unlock with Devices Recognized by Name").IsEnabled);
     }
 
     [Theory]
@@ -1159,11 +1159,11 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void DevicesRecognisedByName_OnlyLockUntilAllowed_AndTheTooltipSaysWhy()
     {
         // DECISIONS.md 16
-        var item = Submenu("When Back", "Unlock with Devices Recognised by Name");
+        var item = Submenu("When Back", "Unlock with Devices Recognized by Name");
 
         Assert.False(item.IsChecked);
         Assert.Equal(
-            "Anyone can give a device the same name. When this is off, a device recognised by its name only locks the PC.",
+            "Anyone can give a device the same name. When this is off, a device recognized by its name only locks the PC.",
             item.ToolTip);
     }
 

@@ -58,7 +58,7 @@ public static class UnlockSupportCommand
         UnlockSupportExit.NoPlugIn => "failed, there was no plug-in to install",
         UnlockSupportExit.AccessDenied => "failed, Windows denied access",
         UnlockSupportExit.FileProblem => "failed, a file couldn't be read, written or deleted",
-        UnlockSupportExit.Cancelled => "cancelled",
+        UnlockSupportExit.Cancelled => "canceled",
         _ => FormattableString.Invariant($"ended unexpectedly, exit code {exitCode}"),
     };
 

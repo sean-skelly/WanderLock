@@ -87,7 +87,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
         {
-            _log.Info($"{what}: cancelled at Windows' administrator prompt, so nothing changed");
+            _log.Info($"{what}: canceled at Windows' administrator prompt, so nothing changed");
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         {
