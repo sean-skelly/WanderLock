@@ -1,4 +1,6 @@
-# Builds everything and runs all tests, for every pull request and for main after a merge.
+# Builds everything and runs all tests, for every pull request and for main after a merge. A pull request that changes
+# only documentation passes without them. It must still start this workflow, not be left out with "paths-ignore" above:
+# a required check that never starts would block the merge.
 name: Tests
 
 on:
@@ -25,18 +27,39 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2 # the merge of the pull request, and main before it
+
+      # Only files that neither the build nor a test reads. LICENSE and THIRD-PARTY-NOTICES.txt aren't among them: tests
+      # compare them with the app. If this step fails, so does the check. A check that documentation needs too goes
+      # below without the "if".
+      - name: Look for changes other than documentation
+        id: changes
+        if: github.event_name == 'pull_request'
+        run: |
+          $documentation = '\.md$', '^docs/images/[^/]+\.(png|jpg|gif|svg)$', '^\.github/ISSUE_TEMPLATE/[^/]+\.yml$'
+          $files = @(git diff --name-only --no-renames HEAD^1 HEAD)
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list the changed files.' }
+          $others = @($files | Where-Object { $file = $_; -not ($documentation | Where-Object { $file -cmatch $_ }) })
+          $only = $files.Count -gt 0 -and $others.Count -eq 0
+          "docs-only=$($only.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          if ($only) { 'Only documentation changed: no build and no tests.' } else { 'Build and test, because of:'; $others }
 
       - uses: actions/setup-dotnet@v6
+        if: steps.changes.outputs.docs-only != 'true'
         with:
           global-json-file: global.json
 
       # First, so that the test of the plug-in's native build runs instead of being skipped.
       - name: Publish the sign-in plug-in
+        if: steps.changes.outputs.docs-only != 'true'
         run: dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
 
       - name: Build as for a release
+        if: steps.changes.outputs.docs-only != 'true'
         run: dotnet build src/WanderLock.slnx -c Release
 
       # The tests expect a development (Debug) build.
       - name: Test
+        if: steps.changes.outputs.docs-only != 'true'
         run: dotnet test --solution src/WanderLock.slnx --verbosity minimal
