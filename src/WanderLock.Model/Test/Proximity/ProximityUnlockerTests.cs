@@ -44,7 +44,7 @@ public class ProximityUnlockerTests
         _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
         _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            _workstation, _settings, AutomationReactions.None);
+            _workstation, _settings, _reactions.Object);
         _unlocker = new ProximityUnlocker(_monitor, _engine, _workstation, _session, _display, _requester.Object,
             _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object);
         _monitor.SetMonitoredDevices([Phone]);
@@ -118,6 +118,19 @@ public class ProximityUnlockerTests
     {
         _workstation.IsLocked = false;
         _session.RaiseUnlocked();
+    }
+
+    [Fact]
+    public void TheReturn_IsToldBeforeTheUnlock()
+    {
+        LockByAutomation();
+        _reactions.Invocations.Clear();
+
+        Samples(-55, 11, 14);
+        UserUnlocks();
+
+        string[] news = [nameof(IAutomationReaction.UserReturned), nameof(IAutomationReaction.UnlockRequested), nameof(IAutomationReaction.Unlocked)];
+        Assert.Equal(news, _reactions.Invocations.Select(i => i.Method.Name).Where(news.Contains));
     }
 
     // ----- Why it stays locked although a device is close: told once per lock for each reason -----

@@ -104,6 +104,8 @@ At a fixed path, `%APPDATA%\WanderLock\event-actions.ps1`, with the macOS app's 
 - *The file:* BLEUnlock's is called `event`, which doesn't say what it is for. This one holds what to do for each event, all in one file.
 - *`unlocked-manually`:* BLEUnlock's `intruded` sounds like a break-in, but usually it is the user signing in by hand.
 
+One event is new, `back`: the device is close again after `away` or `lost`. BLEUnlock's script only hears about a return when the Mac is unlocked. Here unlocking is optional, and without it a script could never undo what it did when the user left. It is named after the When Back menu. It doesn't run after a lock the app didn't make, since the script didn't hear about that lock either.
+
 ### 3. Starting with Windows
 The Run key in the user's registry. Windows' own switch (Settings › Apps › Startup) is read too. It is stored in an undocumented format under `Explorer\StartupApproved\Run`, and ticking the menu entry clears it.
 

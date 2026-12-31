@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **Your own script also hears when you come back.** It now runs with `back` when your phone is close again after the app locked the PC or turned off the display, even without unlock support. See [Run your own script](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#run-your-own-script).
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.

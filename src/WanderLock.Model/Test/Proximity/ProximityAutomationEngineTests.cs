@@ -16,13 +16,15 @@ public class ProximityAutomationEngineTests
     private readonly Mock<IAutomationReaction> _reactions = new();
     private readonly List<AwayAction> _locks = [];
     private readonly List<PresenceUpdate> _returns = [];
+    private readonly List<AwayAction> _returnedFrom = [];
 
     public ProximityAutomationEngineTests()
     {
         var settings = new Settings { AwayAfter = 10_000, SignalTimeout = 60_000 };
         _monitor = new ProximityMonitor(() => _now, settings);
         _reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AwayAction>())).Callback((AwayAction locked) => _locks.Add(locked));
-        _reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>(), It.IsAny<bool>())).Callback((PresenceUpdate u, bool _) => _returns.Add(u));
+        _reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>(), It.IsAny<AwayAction>(), It.IsAny<bool>()))
+            .Callback((PresenceUpdate u, AwayAction from, bool _) => { _returns.Add(u); _returnedFrom.Add(from); });
         _engine = new ProximityAutomationEngine(_monitor, _idle, _workstation, settings, _reactions.Object);
         _monitor.SetMonitoredDevices([Phone]);
     }
@@ -608,6 +610,20 @@ public class ProximityAutomationEngineTests
         var update = Assert.Single(_returns);
         Assert.Equal(Phone, update.Device);
         Assert.Equal(0, _workstation.DisplayOnCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheReturn_SaysWhatItEnds(bool isSimulated)
+    {
+        _workstation.IsSimulated = isSimulated;
+        Samples(-90, 0, 10);
+
+        Samples(-55, 11, 14);
+
+        Assert.Equal(Assert.Single(_locks), Assert.Single(_returnedFrom));
+        Assert.Equal(isSimulated, _returnedFrom[0].IsSimulated);
     }
 
     [Fact]
