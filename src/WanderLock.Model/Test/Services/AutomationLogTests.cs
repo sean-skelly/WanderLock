@@ -95,6 +95,14 @@ public class AutomationLogTests
         Assert.StartsWith("Windows refused to lock, trying again", Line());
     }
 
+    [Fact]
+    public void ALockThatCameToNothing_IsNamed()
+    {
+        _automation.LockDelayed(new DelayedAwayAction(LockDelay.Unfinished, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -72));
+
+        Assert.StartsWith("Windows accepted the lock, but the PC isn't locked, trying again: device 1 away", Line());
+    }
+
     [Theory]
     [InlineData(false, "Back: device 1, -58 dBm (limit -65 dBm)")]
     [InlineData(true, "Back: device 1, -58 dBm (limit -65 dBm); woke the display")]

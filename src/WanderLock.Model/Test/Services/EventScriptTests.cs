@@ -319,6 +319,17 @@ public sealed class EventScriptTests : IDisposable
     }
 
     [Fact]
+    public void ALockReportedAgain_DoesNotRunTheScriptAgain()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        var script = Create();
+
+        script.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, Tag, -90, IsRepeat: true));
+
+        Assert.Empty(_launcher.Invocations); // the user left once
+    }
+
+    [Fact]
     public void LauncherFailure_IsSwallowed()
     {
         File.WriteAllText(ScriptPath, "# test");

@@ -61,9 +61,12 @@ public class ProximityUnlockerTests
             if (IsSimulated)
                 return true;
             IsLocked = true;
+            Progress = LockProgress.Started;
             Session?.RaiseLocked();
             return true;
         }
+        public LockProgress Progress { get; set; }
+        public LockProgress CheckLock() => Progress;
         public void TurnOffDisplay() { }
         public void WakeDisplay() => WakeCount++;
     }
@@ -968,6 +971,22 @@ public class ProximityUnlockerTests
 
         Samples(-55, 12, 17);
 
+        Assert.Equal(1, _asked);
+    }
+
+    [Fact]
+    public void TheAppsSecondTry_IsRecognised_WhenItsFirstLockCameToNothing()
+    {
+        _settings.OtherLockUnlock = OtherLockUnlock.Never; // holds for a Win+L lock, but not for this one
+        Samples(-90, 0, 14); // Windows accepts the lock at 10, but never reports it
+        (_workstation.IsLocked, _workstation.Progress) = (false, LockProgress.Failed);
+
+        Samples(-90, 15, 15); // the app tries again
+        WindowsLockAt(16);
+        _workstation.Progress = LockProgress.Locked;
+        Samples(-55, 17, 22);
+
+        Assert.Equal([true], _lockedByApp);
         Assert.Equal(1, _asked);
     }
 
