@@ -11,6 +11,9 @@ public interface ITrayHost
     /// <summary>Open Windows' Bluetooth settings, where the phone is paired.</summary>
     void OpenBluetoothSettings();
 
+    /// <summary>Edit Event Actions…: open the user's event script in an editor, and create it first if there is none.</summary>
+    void EditEventActions();
+
     /// <summary>
     /// Set Password…: ask for the user's password and store it (macOS <c>askPassword</c>), or remove the stored one. On
     /// Windows an elevated copy of the app does (one UAC prompt).

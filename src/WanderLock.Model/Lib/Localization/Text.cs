@@ -58,6 +58,8 @@ public static class Text
     public static readonly TextKey Farther = new("farther");
     public static readonly TextKey IdentifyNearby = new("identify_nearby");
     public static readonly TextKey ImportantUpdateAvailableTitle = new("important_update_available_title");
+    public static readonly TextKey EditEventActions = new("edit_event_actions");
+    public static readonly TextKey EventActionsFailed = new("event_actions_failed");
     public static readonly TextKey InstallUnlockSupport = new("install_unlock_support");
     public static readonly TextKey LastLock = new("last_lock");
     public static readonly TextKey LastUnlock = new("last_unlock");

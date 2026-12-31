@@ -12,7 +12,8 @@ public sealed class AppTrayHostTests
 
     public AppTrayHostTests()
     {
-        _host = new AppTrayHost(Mock.Of<IPasswordStore>(), TestStrings.English, _urls.Object, Mock.Of<ILogFolder>(), Mock.Of<IUnlockSupport>(), NoLog.Instance);
+        _host = new AppTrayHost(Mock.Of<IPasswordStore>(), TestStrings.English, _urls.Object, Mock.Of<ILogFolder>(), Mock.Of<IUnlockSupport>(),
+            new EventScriptEditor("unused", Mock.Of<IProcessLauncher>(), NoLog.Instance), NoLog.Instance);
     }
 
     [Fact]

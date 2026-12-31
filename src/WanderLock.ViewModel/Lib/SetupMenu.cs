@@ -1,8 +1,8 @@
 namespace WanderLock.ViewModel;
 
 /// <summary>
-/// The tray menu's Setup submenu, for what is done once: starting with Windows, unlock support, the password, how much
-/// is logged and what happened last, updates.
+/// The tray menu's Setup submenu, for what is done once: starting with Windows, the user's own script, unlock support,
+/// the password, how much is logged and what happened last, updates.
 /// </summary>
 public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel automation, IStrings strings, ILaunchAtLogin launchAtLogin, IUnlockSupport unlockSupport,
     IPasswordStore passwords, UpdateChecker updates, RequestedUpdateCheck updateCheck, ITrayHost host)
@@ -22,6 +22,7 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
     [
         new TrayMenuItem(_strings[Text.StartWithWindows],
             () => _settings.Try(() => _launchAtLogin.SetEnabled(!_launchAtLogin.IsEnabled)), isChecked: _launchAtLogin.IsEnabled),
+        new TrayMenuItem(_strings[Text.EditEventActions], _host.EditEventActions),
         TrayMenuItem.Separator("separator-unlock"),
         .. UnlockSupportEntries(),
         TrayMenuItem.Separator("separator-log"),

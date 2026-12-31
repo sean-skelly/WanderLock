@@ -63,7 +63,7 @@ public class AutomationViewModelTests
         Samples(tag, -81, 6);
         Assert.True(vm.LastActionHasItsOwnLine);
 
-        vm.UserReturned(new PresenceUpdate(true, false, tag, -55), wokeDisplay: true);
+        vm.UserReturned(new PresenceUpdate(true, false, tag, -55), new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, tag, -81), wokeDisplay: true);
         Assert.False(vm.LastActionHasItsOwnLine);
 
         vm.UnlockRequested(new UnlockRequest(tag, -55, IsSimulated: false));
@@ -193,6 +193,42 @@ public class AutomationViewModelTests
 
         Assert.Equal($"Last lock: {_wallClock:t}, lost (Simulated Tag)", vm.LastLockText);
         Assert.Equal("Locked the PC (lost: Simulated Tag)", vm.LastActionText);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_IsNotTheLastLock_UntilThePcIsLocked()
+    {
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
+        var locked = new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90);
+        var unfinished = new DelayedAwayAction(LockDelay.Unfinished, AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90);
+        vm.AutomaticallyLocked(locked);
+        vm.LockDelayed(unfinished);
+        Assert.Equal("", vm.LastLockText);
+        Assert.Equal("", vm.LastActionText);
+
+        vm.AutomaticallyLocked(locked with { IsRepeat = true });
+        var before = vm.LastLockText;
+        Assert.Equal($"Last lock: {_wallClock:t}, away (Simulated Tag, -90 dBm)", before);
+
+        _wallClock = _wallClock.AddMinutes(30);
+        vm.AutomaticallyLocked(locked);
+        vm.LockDelayed(unfinished);
+        Assert.Equal(before, vm.LastLockText); // the one that did happen
+    }
+
+    [Theory]
+    [InlineData(LockDelay.PcInUse)]
+    [InlineData(LockDelay.Refused)]
+    public void ALockThatIsOnlyHeldUp_LeavesTheLastLockAlone(LockDelay cause)
+    {
+        var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
+        vm.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90));
+        var before = vm.LastLockText;
+
+        vm.LockDelayed(new DelayedAwayAction(cause, AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90));
+
+        Assert.NotEqual("", before);
+        Assert.Equal(before, vm.LastLockText);
     }
 
     [Fact]

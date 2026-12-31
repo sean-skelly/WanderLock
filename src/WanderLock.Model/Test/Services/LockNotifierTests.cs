@@ -91,6 +91,20 @@ public class LockNotifierTests
         Assert.Empty(_toasts.Shown);
     }
 
+    [Theory]
+    [InlineData(LockDelay.Unfinished, true)]
+    [InlineData(LockDelay.PcInUse, false)]
+    [InlineData(LockDelay.Refused, false)]
+    public void ALockThatCameToNothing_IsNoLongerClaimed(LockDelay cause, bool isWithdrawn)
+    {
+        using var notifier = Create();
+        Samples(-90, 10);
+
+        notifier.LockDelayed(new DelayedAwayAction(cause, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -90));
+
+        Assert.Equal(isWithdrawn, _toasts.Shown.Count == 0);
+    }
+
     [Fact]
     public void NotifyOnLockOff_ShowsNothing()
     {
