@@ -1,0 +1,149 @@
+# Builds a release and puts it in a draft, which only people who can write to this repository see. Publishing the draft is
+# a step by hand: docs/RELEASING.md. It starts only by hand too, which also takes write access: no push, tag or pull
+# request may ever start it.
+#
+# Two jobs, so that the one that runs the project's code, its tests and its packages can change nothing on GitHub, and
+# the one that can runs none of them. A Mac build would be a third job beside "windows".
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, without a "v" (1.3.0 or 1.3.0-beta.2)
+        required: true
+        type: string
+      security:
+        description: It fixes a security problem that an earlier release has
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One release at a time. A second run waits; it never stops one that is going.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Build for Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+      VERSION: ${{ inputs.version }}
+    steps:
+      # The commit that this run was started on, never another one: the attestation names the run's commit as the source.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Everything that can be wrong before building. The first part of the notes comes from here as well.
+      - name: Check the version and take its changes from CHANGELOG.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SECURITY: ${{ inputs.security }}
+        run: |
+          if ($env:GITHUB_REF -cnotmatch '^refs/heads/(main|release/.+)$') { throw 'Releases are built from main, or from a release/ branch for a hot fix.' }
+          if ($env:VERSION -cnotmatch '^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}(-beta\.(0|[1-9][0-9]*))?\z') { throw 'The version must look like 1.3.0 or 1.3.0-beta.2.' }
+          $numbers, $beta = $env:VERSION -split '-', 2
+          if ($beta -and $env:SECURITY -eq 'true') { throw 'A beta does not get the line for important updates.' }
+
+          $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the latest release.' }
+          if ([version]$numbers -le [version]$latest.tag_name.TrimStart('v')) { throw "The number must be higher than the latest release, $($latest.tag_name)." }
+          $tags = @(gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v$env:VERSION" --jq '.[].ref')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the tags.' }
+          if ($tags -ccontains "refs/tags/v$env:VERSION") { throw "The tag v$env:VERSION is already there." }
+
+          # The line for important updates (docs/requirements/functional/updates.md, UPD-20 and UPD-21): a new one, or the
+          # latest release's.
+          $important = if ($env:SECURITY -eq 'true') { "**Important if you have a version before $env:VERSION.**" }
+            elseif (-not $beta) { $latest.body -split '\r?\n' | Where-Object { $_ -match '^\W*Important\s+if\s+you\s+have\s+a\s+version\s+before\b' } | Select-Object -First 1 }
+
+          $heading = if ($beta) { '^## Unreleased\s*$' } else { "^## $([regex]::Escape($numbers)) \(\d{4}-\d\d-\d\d\)\s*$" }
+          $lines = @(Get-Content CHANGELOG.md)
+          $start = 0..($lines.Count - 1) | Where-Object { $lines[$_] -cmatch $heading } | Select-Object -First 1
+          if ($null -eq $start) { throw "CHANGELOG.md has no section for this version: `"## $(if ($beta) { 'Unreleased' } else { "$numbers (date)" })`"." }
+          $changes = foreach ($line in $lines | Select-Object -Skip ($start + 1)) { if ($line -cmatch '^## ') { break }; $line }
+          $changes = ($changes -join "`n").Trim()
+          if (-not $changes) { throw 'The section in CHANGELOG.md is empty.' }
+
+          New-Item -ItemType Directory release | Out-Null
+          (@($important; $changes) | Where-Object { $_ }) -join "`n`n" | Set-Content release/notes.md
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json # the latest patch of the SDK that it names
+
+      # First, so that the test of the plug-in's native build runs instead of being skipped.
+      - name: Publish the sign-in plug-in
+        run: dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
+
+      - name: Test
+        run: dotnet test --solution src/WanderLock.slnx --verbosity minimal
+
+      # Signing (issue 7) would go here. The plug-in has to be signed before it is packed into the exe.
+      - name: Build the exe
+        run: dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64 "-p:Version=$env:VERSION"
+
+      - name: Check the exe and finish the notes
+        run: |
+          Copy-Item src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/WanderLock.exe release
+          $built = (Get-Item release/WanderLock.exe).VersionInfo.ProductVersion
+          if ($built -cne "$env:VERSION+$env:GITHUB_SHA") { throw "The exe says that it is $built." }
+          $guide = "https://github.com/$env:GITHUB_REPOSITORY/blob/main/docs/USER_GUIDE.md"
+          @(
+            ''
+            '## About this exe'
+            ''
+            "- **There is no installer.** Download ``WanderLock.exe`` below, and put it in a [folder where it can stay]($guide#where-to-keep-the-app). The [README](https://github.com/$env:GITHUB_REPOSITORY#set-it-up) shows how to set it up."
+            "- **It isn't code-signed yet,** so Windows doesn't know who made it, and [may warn about it or block it]($guide#windows-warns-about-the-app-or-blocks-it)."
+            "- **SHA-256:** ``$((Get-FileHash release/WanderLock.exe -Algorithm SHA256).Hash)``"
+            "- **Built on GitHub** from commit $env:GITHUB_SHA, with the .NET SDK $(dotnet --version). You can [check that]($guide#check-your-download)."
+          ) | Add-Content release/notes.md
+          Get-Content release/notes.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: release/
+          if-no-files-found: error
+          retention-days: 1 # only for the next job; the draft keeps the exe
+
+  draft:
+    name: Draft the release
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft
+      id-token: write # proves to the signing service that this workflow is asking
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+
+      # A public, signed record that this exe was built by this workflow, from this commit.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: WanderLock.exe
+
+      # The tag doesn't exist yet: GitHub makes it on this commit when the draft is published.
+      - name: Create the draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          $tags = @(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          if ($LASTEXITCODE -ne 0) { throw 'Could not list the releases.' }
+          if ($tags -ccontains "v$env:VERSION") { throw "There is already a release or a draft for v$env:VERSION. Delete the draft first." }
+          $kind = if ($env:VERSION -clike '*-beta.*') { '--prerelease' } else { @() }
+          gh release create "v$env:VERSION" WanderLock.exe --draft @kind --target $env:GITHUB_SHA --title "WanderLock $env:VERSION" --notes-file notes.md

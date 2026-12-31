@@ -2,16 +2,16 @@
 
 How a release of WanderLock is numbered, built, checked and published. The reasons are in [`DECISIONS.md`](./DECISIONS.md): GitHub releases (11), one exe with no installer (13), code signing (14). What users can expect from updates and version numbers is in the [update rules](./requirements/functional/updates.md). What still has to be done before the first release is in the [issues](https://github.com/sean-skelly/WanderLock/issues).
 
-Releases are built by hand; GitHub Actions only runs the tests.
+Releases are built on GitHub, by a workflow that is started by hand. It makes a draft; publishing it is a step by hand too.
 
-**Agents:** creating a tag, pushing, publishing a GitHub release or uploading a file is outward-facing and can't be taken back once others have downloaded it. Do none of it without the user's explicit instruction for that release. Building and checking a release locally (steps 1–4 below) is fine.
+**Agents:** creating a tag, pushing, starting the Release workflow, or publishing a GitHub release is outward-facing, and some of it can't be taken back. Do none of it without the user's explicit instruction for that release.
 
 ---
 
 ## Version numbers and tags
 
-- **Tags are `vMAJOR.MINOR.PATCH`**, for example `v1.3.0`. The version given to the build is the same number without the `v`: `-p:Version=1.3.0`. A `v` there fails the build.
-- **Pre-releases** are tagged `vMAJOR.MINOR.PATCH-beta.N` and published as **pre-releases** on GitHub. The app asks GitHub for the latest release, which leaves pre-releases out, so nobody is offered a beta automatically. Build them with the suffix (`-p:Version=1.3.0-beta.2`); **About** shows it, and the app needs it to know that it is a beta.
+- **Tags are `vMAJOR.MINOR.PATCH`**, for example `v1.3.0`. The version given to the build is the same number without the `v`.
+- **Pre-releases** are tagged `vMAJOR.MINOR.PATCH-beta.N` and published as **pre-releases** on GitHub. The app asks GitHub for the latest release, which leaves pre-releases out, so nobody is offered a beta automatically. Build them with the suffix; **About** shows it, and the app needs it to know that it is a beta.
 - **The app compares the numbers, and knows a beta from a final release** (`UpdateChecker.IsNewer`). A tag without a number is never an update. So:
   - a beta must have a higher number than the release before it, and the final release a number of its own or the same one;
   - someone running `1.3.0-beta.2` is offered the final `1.3.0`, as an important update, but never `1.3.0-beta.3`: tell beta users about the next beta directly.
@@ -41,8 +41,8 @@ A normal release is built from `main` and only gets a tag, no branch. For a hot 
 
 ### 1. Before building
 
-1. `main` is clean (`git status`) and up to date.
-2. All tests pass, with none skipped. The native plug-in check runs only once the plug-in has been published on its own, so publish it first:
+1. Everything for this release is merged into `main`.
+2. All tests pass on your own PC, with none skipped. The workflow runs them too, but one of them can't run on GitHub, because everything there has administrator rights. The native plug-in check runs only once the plug-in has been published on its own, so publish it first:
    ```bash
    dotnet publish src/WanderLock.Windows.CredentialProvider/Lib -c Release -r win-x64
    dotnet test --solution src\WanderLock.slnx --verbosity minimal
@@ -61,68 +61,52 @@ A normal release is built from `main` and only gets a tag, no branch. For a hot 
 
 ### 2. Build
 
-Build in a new clone, in a folder whose path says nothing about you, such as `C:\WanderLock-build`. The exe contains the full path of the folder it was built in, so a build under your user profile would publish your Windows account name.
-
-Needs the .NET 11 SDK that `global.json` names (11.0.101, or a later 11.0.1xx patch) and the Visual Studio C++ build tools (for the plug-in's Native AOT build). The SDK's patch also decides the .NET runtime built into the exe, so build releases with the latest 11.0.1xx patch, for its security fixes. From the repository root:
+On GitHub, open [**Actions › Release**](https://github.com/sean-skelly/WanderLock/actions/workflows/release.yml) and choose **Run workflow**. Or use the GitHub CLI:
 
 ```bash
-dotnet publish src/WanderLock.Wpf/Lib -c Release -r win-x64 -p:Version=1.3.0
+gh workflow run release.yml --ref main -f version=1.3.0
 ```
 
-The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64/publish/WanderLock.exe`. Always **Release**: test-only switches such as `--simulate --live` work only in Debug builds (`BuildInfo.IsDevelopmentBuild`).
+- **The version** is without the `v`; for a beta, with its suffix: `1.3.0-beta.2`.
+- **If the release fixes a security problem** that an earlier release has, tick that box, or add `-f security=true`.
+
+The workflow (`.github/workflows/release.yml`) builds the newest commit of the branch it is started on. It runs all tests, builds the exe, and records publicly and for good which commit the exe was built from (an attestation). Then it puts the exe in a **draft** release, which only the maintainer sees. It makes no tag and publishes nothing. It stops before building if the number isn't higher than the latest release, or if `CHANGELOG.md` has no section for it.
+
+It uses the latest 11.0.1xx patch of the .NET SDK, because that also decides the .NET runtime built into the exe, with its security fixes.
+
+**Don't publish an exe that you built yourself.** It contains the full path of the folder it was built in, which can include your Windows account name, and nobody can check where it came from.
+
+**To try the workflow** without making a release, run it on `main` with a beta number that no release will get, such as `1.3.0-beta.0`. Look at the draft, then delete it. Only the record of that build stays, which does no harm.
 
 ### 3. Check the exe
 
-1. **The version:** the exe's Properties › Details show 1.3.0.0, and **About** shows 1.3.0 (for a beta the full version, 1.3.0-beta.2). The product version ends with the commit it was built from, which has to be on `main`. Step 5 tags that commit:
-   ```powershell
-   (Get-Item .\WanderLock.exe).VersionInfo.ProductVersion   # 1.3.0+<commit>
+Download it from the draft, on the [releases page](https://github.com/sean-skelly/WanderLock/releases).
+
+1. **Where it comes from:** this names the repository and the workflow:
+   ```bash
+   gh attestation verify WanderLock.exe --repo sean-skelly/WanderLock
    ```
-2. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed. Its menu looks like the picture in the README.
-3. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
-4. **The lock screen,** if the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes with this exe.
-5. **No account name in it:** this prints nothing. Searching `WanderLock.exe` itself isn't enough, because the files inside it are compressed.
-   ```powershell
-   Select-String -Path src\WanderLock.Wpf\Lib\bin\Release\net11.0-windows10.0.19041.0\win-x64\WanderLock*.dll -Pattern $env:USERNAME -SimpleMatch -List
-   ```
-6. **The checksum**, for the release notes:
-   ```powershell
-   Get-FileHash .\WanderLock.exe -Algorithm SHA256
-   ```
+2. **The version:** **About** shows 1.3.0 (for a beta the full version, 1.3.0-beta.2).
+3. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed. Its menu looks like the picture in the README.
+4. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
+5. **The lock screen,** if the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes with this exe.
 
-### 4. Release notes
+If a check fails, delete the draft, fix the problem, and build again with the same number.
 
-Put them in `notes.md`, outside the repository:
+### 4. Check the release notes
 
-1. **The line for important updates,** at the top, if this release or an earlier one fixes a security problem: `**Important if you have a version before 1.2.1.**` The [update rules](./requirements/functional/updates.md#marking-a-release-as-important) give its exact words.
-   - If this release fixes a security problem, the line gets this release's number.
-   - Otherwise, copy the line unchanged from the latest release's notes. If they have none, leave it out:
-     ```bash
-     gh release view --json body --jq .body
-     ```
-2. **What changed:** this version's section of [`CHANGELOG.md`](../CHANGELOG.md), copied without its heading. For a beta, copy "Unreleased". If something is missing, add it to the changelog first, not only here.
-3. **About this exe:** its SHA-256, the SDK it was built with (`dotnet --version`, so it can be rebuilt the same way), and the note about unsigned builds from the user guide while builds aren't signed.
+The workflow has written them in the draft. If something is missing, add it to the changelog too, not only here.
 
-### 5. Tag (locally)
+1. **The line for important updates** is at the top if this release or an earlier one fixes a security problem: `**Important if you have a version before 1.2.1.**` The [update rules](./requirements/functional/updates.md#marking-a-release-as-important) give its exact words. It has this release's number if you ticked the box for a security problem; otherwise it is copied from the latest release. Betas don't get it.
+2. **What changed** is this version's section of [`CHANGELOG.md`](../CHANGELOG.md); for a beta, "Unreleased".
+3. **About this exe** has its SHA-256, the commit and the SDK it was built with, and the note about unsigned builds.
 
-Only now, when the exe has passed its checks: a failed check would leave the tag on the wrong commit. Tag the commit that the exe records (step 3), not simply the latest one:
-
-```bash
-git tag -a v1.3.0 -m "WanderLock 1.3.0" <commit>
-```
-
-Push it only in step 6.
-
-### 6. Publish (only when the user says so)
+### 5. Publish (only when the user says so)
 
 **A published release can't be changed.** Immutable releases are on in the repository's settings: the exe can't be replaced, and the tag can't be moved or used again. A mistake needs a new version number, so check everything first. Only the title and the notes can still be edited.
 
-1. Push the tag: `git push origin v1.3.0`.
-2. Create the GitHub release from the tag, in the web page or with the GitHub CLI:
-   ```bash
-   gh release create v1.3.0 WanderLock.exe --title "WanderLock 1.3.0" --notes-file notes.md
-   ```
-   Add `--prerelease` for a beta. The asset must end in `.exe`: the update check offers the first `.exe` asset as the download (`UpdateChecker.PickDownload`).
-3. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. For 0.1.0, the last beta is the older build, if it has the Updates menu.
+1. Open the draft on GitHub and choose **Publish release**. GitHub makes the tag now, on the commit that was built. For a beta, **Set as a pre-release** must be ticked; the workflow has done that.
+2. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. The update check offers the first `.exe` file of the release (`UpdateChecker.PickDownload`).
 
 ---
 
@@ -143,4 +127,4 @@ A hot fix is made on a `release/` branch, which exists only once a fix is needed
    - In `CHANGELOG.md`, the 1.3.1 section goes between "Unreleased" and 1.3.0. Don't repeat the fix under "Unreleased".
    - If `main` doesn't have the problem, bring over only that section.
    - Write `Fixes #12` in this pull request: GitHub closes an issue only when the merge is into `main`.
-4. **Release 1.3.1** with the [steps above](#steps-for-a-release). The line for important updates follows the same rule as always: it gets the number 1.3.1 only if the hot fix is for a security problem.
+4. **Release 1.3.1** with the [steps above](#steps-for-a-release), and start the workflow on `release/1.3`. The line for important updates follows the same rule as always: it gets the number 1.3.1 only if the hot fix is for a security problem.

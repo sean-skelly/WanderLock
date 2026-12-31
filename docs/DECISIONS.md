@@ -130,6 +130,7 @@ The update check reads them there. Automatic checks are off until the user turns
 
 - *The setting has a new name,* `CheckForUpdatesAutomatically`: the first betas saved the old one as on, without the user having chosen it.
 - *Marking a security fix in the release notes* needs no server or file of its own, and people read the same line. The notes are text from outside, so the app takes only the version number from them.
+- *Built on GitHub, not on one PC,* so that anyone can check which source an exe came from. The workflow only makes a draft. The tag comes with publishing: building from a pushed tag would leave it on the wrong commit when a check fails.
 
 ### 13. One exe, no installer
 The exe contains .NET and the sign-in plug-in, and runs from anywhere without administrator rights. *Install Unlock Support…* starts it again as administrator, to copy the plug-in to `C:\Program Files\WanderLock\` and register it.
