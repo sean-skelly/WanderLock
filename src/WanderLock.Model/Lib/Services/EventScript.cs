@@ -20,8 +20,7 @@ public sealed record EventScriptCommand(string ScriptPath, string Program, IRead
 
 /// <summary>
 /// Runs the user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), called with the macOS
-/// argument order and event names (<c>away</c>, <c>lost</c>, <c>unlocked</c>), but <c>unlocked-manually</c> instead of
-/// <c>intruded</c>, and with <c>back</c> as well (DECISIONS.md 2).
+/// argument order and one of the <see cref="Events"/>. DECISIONS.md 2 says how they differ from the macOS app's.
 /// </summary>
 public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher,
     EventScriptCommand command, ILog log) : IAutomationReaction
@@ -38,7 +37,7 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
     /// <summary>The same, because the signal was lost.</summary>
     public const string Lost = "lost";
 
-    /// <summary>The device is close again after <see cref="Away"/> or <see cref="Lost"/>. Not in the macOS app.</summary>
+    /// <summary>The device is close again after <see cref="Away"/> or <see cref="Lost"/>.</summary>
     public const string Back = "back";
 
     /// <summary>The app unlocked the PC.</summary>
