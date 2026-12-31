@@ -122,7 +122,7 @@ public sealed class AutomationViewModel : IAutomationReaction
         Refresh();
     }
 
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay)
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
     {
         var device = DeviceName(update.Device);
         SetAction(wokeDisplay

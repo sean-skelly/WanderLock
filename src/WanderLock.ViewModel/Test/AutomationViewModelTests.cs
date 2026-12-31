@@ -63,7 +63,7 @@ public class AutomationViewModelTests
         Samples(tag, -81, 6);
         Assert.True(vm.LastActionHasItsOwnLine);
 
-        vm.UserReturned(new PresenceUpdate(true, false, tag, -55), wokeDisplay: true);
+        vm.UserReturned(new PresenceUpdate(true, false, tag, -55), new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, tag, -81), wokeDisplay: true);
         Assert.False(vm.LastActionHasItsOwnLine);
 
         vm.UnlockRequested(new UnlockRequest(tag, -55, IsSimulated: false));

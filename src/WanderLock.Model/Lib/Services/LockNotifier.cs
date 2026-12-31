@@ -74,7 +74,7 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
     }
 
     // As on macOS: the notification is only about the time away.
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay) => _toasts.Remove(LockTag);
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) => _toasts.Remove(LockTag);
 
     private void OnBluetoothAvailabilityChanged(object? sender, EventArgs e)
     {

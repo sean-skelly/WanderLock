@@ -434,7 +434,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock"], LogEntries().Select(i => i.Key));
         Assert.Equal($"Last unlock (dry run): {_wallClock:t} (Simulated Tag, -55 dBm)", LogEntries()[3].Text);
 
-        _automation.UserReturned(new PresenceUpdate(true, false, SimulatedTag, -55), wokeDisplay: false);
+        _automation.UserReturned(new PresenceUpdate(true, false, SimulatedTag, -55),
+            new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -81, IsSimulated: true), wokeDisplay: false);
         Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock", "last-action"], LogEntries().Select(i => i.Key));
         Assert.Equal("Returned: Simulated Tag", LogEntries()[4].Text);
         Assert.All(LogEntries().Skip(2), i => Assert.False(i.IsEnabled));

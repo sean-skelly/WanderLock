@@ -78,7 +78,7 @@ public sealed class ProximityAutomationEngine : IDisposable
     private int? _pendingLockRssi;
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
     private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
-    private AwayOutcome _lastOutcome; // of the lock the user hasn't returned from yet; None without one
+    private AwayAction? _returnsFrom; // the lock the user hasn't returned from yet
     private AwayAction? _unconfirmedLock; // Windows accepted it, but hasn't said yet that the PC is locked
     private bool _isRepeating; // the lock reported last came to nothing, and the next one replaces it
     private bool _disposed;
@@ -267,7 +267,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         var isRepeat = _isRepeating && outcome == AwayOutcome.SessionLocked;
         CancelLockChecks();
         _isRepeating = isRepeat;
-        _lastOutcome = outcome;
+        _returnsFrom = locked;
         _unconfirmedLock = outcome == AwayOutcome.SessionLocked ? locked : null;
         _next.Current.AutomaticallyLocked?.Invoke(locked);
         if (!isRepeat)
@@ -298,15 +298,14 @@ public sealed class ProximityAutomationEngine : IDisposable
 
     private void OnUserReturned(PresenceUpdate update)
     {
-        if (_lastOutcome == AwayOutcome.None)
+        if (_returnsFrom is not { } left)
             return;
 
-        var onlyDisplayOff = _lastOutcome == AwayOutcome.DisplayOff;
-        _lastOutcome = AwayOutcome.None;
-        var wakes = onlyDisplayOff && _settings.WakeDisplayWhenBack;
+        _returnsFrom = null;
+        var wakes = left.Outcome == AwayOutcome.DisplayOff && _settings.WakeDisplayWhenBack;
         if (wakes)
             _workstation.WakeDisplay();
-        _reactions.UserReturned(update, wakes);
+        _reactions.UserReturned(update, left, wakes);
     }
 
     private void CancelLockChecks()

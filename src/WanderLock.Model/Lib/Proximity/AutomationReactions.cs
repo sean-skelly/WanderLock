@@ -37,9 +37,14 @@ public interface IAutomationReaction
     /// <summary>A lock is due but held up: once for each cause, until the device is back or the PC locks.</summary>
     void LockDelayed(DelayedAwayAction delayed) { }
 
-    /// <summary>Stable close evidence arrived after an automatic lock, or after only the display was turned off.</summary>
+    /// <summary>
+    /// Stable close evidence arrived after an automatic lock, or after only the display was turned off: once for each.
+    /// The PC may still be locked, or the user may have unlocked it by hand before.
+    /// </summary>
+    /// <param name="update">The device that came back.</param>
+    /// <param name="left">What the return ends, as it was told to <see cref="AutomaticallyLocked"/>.</param>
     /// <param name="wokeDisplay">Whether the engine turned the display back on (in a dry run: would have).</param>
-    void UserReturned(PresenceUpdate update, bool wokeDisplay) { }
+    void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) { }
 
     /// <summary>
     /// Windows locked the session, for whatever reason; after <see cref="AutomaticallyLocked"/>, or before it if Windows
@@ -108,7 +113,8 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void LockDelayed(DelayedAwayAction delayed) => Tell(part => part.LockDelayed(delayed));
 
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay) => Tell(part => part.UserReturned(update, wokeDisplay));
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) =>
+        Tell(part => part.UserReturned(update, left, wokeDisplay));
 
     public void SessionLocked(bool byApp) => Tell(part => part.SessionLocked(byApp));
 
