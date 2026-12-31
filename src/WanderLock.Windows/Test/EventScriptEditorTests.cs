@@ -115,7 +115,10 @@ public sealed class EventScriptEditorTests : IDisposable
         var command = WindowsEventScript.CommandFor(ScriptPath);
         var start = new ProcessStartInfo(command.Program)
         {
-            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
         string[] device = eventName == EventScript.UnlockedByHand ? [] : ["-55", "MyPhone", "00:11:22:33:44:55", "-55"];
         foreach (var argument in (string[])[.. command.Arguments, eventName, .. device])
