@@ -155,7 +155,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         var texts = Menu("Setup").Children.Select(i => i.IsSeparator ? "---" : i.Text);
 
-        Assert.Equal(["Start with Windows", "---", "Install Unlock Support…", "---", "Log Detail: Normal"], texts);
+        Assert.Equal(["Start with Windows", "Edit Event Actions…", "---", "Install Unlock Support…", "---", "Log Detail: Normal"], texts);
     }
 
     [Theory]
@@ -196,11 +196,12 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
         Submenu("Setup", "Set Password…").Invoke();
+        Submenu("Setup", "Edit Event Actions…").Invoke();
         Menu("About WanderLock").Invoke();
         Menu("Quit WanderLock").Invoke();
 
         Assert.Equal(
-            [nameof(ITrayHost.ShowSetPassword), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
+            [nameof(ITrayHost.ShowSetPassword), nameof(ITrayHost.EditEventActions), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
             _host.Invocations.Select(i => i.Method.Name));
     }
 
