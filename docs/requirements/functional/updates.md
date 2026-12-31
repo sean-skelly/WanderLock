@@ -89,6 +89,13 @@ The mark is a line in the release notes on GitHub:
 
 If the words are misspelled, the app sees no line at all. The notes can still be corrected after publishing, and the next check then reads the corrected line.
 
-## Not covered here
+## Unlock support
 
-A new version of the app can also bring a new sign-in plug-in, which the user then has to install with **Update Unlock Support…**. Telling users when that matters is [issue 16](https://github.com/sean-skelly/WanderLock/issues/16).
+*As a user who unlocks the PC with the phone, I want to know when unlock support needs an update too.*
+
+A new version of the app can bring a new sign-in plug-in. The app can't replace the installed one by itself: that needs administrator rights, so the user has to choose **Update Unlock Support…**.
+
+- **UPD-27:** If the app has a newer plug-in than the installed one, it must show a notification when it starts, but only once for each version of the plug-in. The notification must say if unlocking doesn't work until the update. The menu entry must stay until then.
+- **UPD-28:** Clicking this notification must do the same as **Setup › Update Unlock Support…**, unless there is nothing left to update.
+
+UPD-26 applies to this notification too. It doesn't depend on automatic checks, because the app compares only what is on the PC.

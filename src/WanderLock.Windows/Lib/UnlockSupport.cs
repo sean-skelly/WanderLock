@@ -23,7 +23,6 @@ public sealed class UnlockSupport(UnlockSupportInstaller installer, Func<Stream?
 
     private readonly UnlockSupportInstaller _installer = installer ?? throw new ArgumentNullException(nameof(installer));
     private readonly Func<Stream?> _openCarried = openCarried ?? throw new ArgumentNullException(nameof(openCarried));
-    private readonly Version _carried = carried ?? throw new ArgumentNullException(nameof(carried));
     private readonly Version _required = required ?? throw new ArgumentNullException(nameof(required));
     private readonly Func<string, Version> _versionOf = versionOf ?? PlugInVersion.Of;
 
@@ -37,14 +36,16 @@ public sealed class UnlockSupport(UnlockSupportInstaller installer, Func<Stream?
 
     public bool RequiresUpdate => Installed() is { } installed && !Works(installed);
 
+    public Version CarriedVersion { get; } = carried ?? throw new ArgumentNullException(nameof(carried));
+
     /// <summary>The installation in a few words, with the versions, for the log.</summary>
     public string Description =>
         !IsInstalled ? "not installed"
         : Installed() is not { } installed ? "installed (version unknown)"
         : !Works(installed) ? $"installed, but needs an update ({installed.Version}, this app needs {_required})"
         : !HasUpdateFor(installed) ? $"installed ({installed.Version})"
-        : installed.Version == _carried ? $"installed ({installed.Version}, another build)"
-        : $"installed ({installed.Version}, this app has {_carried})";
+        : installed.Version == CarriedVersion ? $"installed ({installed.Version}, another build)"
+        : $"installed ({installed.Version}, this app has {CarriedVersion})";
 
     private bool Works(Build installed) => PlugInVersion.Works(installed.Version, _required);
 
@@ -53,7 +54,7 @@ public sealed class UnlockSupport(UnlockSupportInstaller installer, Func<Stream?
         _carriedHash ??= HashCarried();
         if (_carriedHash.Length == 0)
             return false;
-        return _carried > installed.Version
+        return CarriedVersion > installed.Version
             || (isDevelopmentBuild && !installed.Hash.AsSpan().SequenceEqual(_carriedHash));
     }
 

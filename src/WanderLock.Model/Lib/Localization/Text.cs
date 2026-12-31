@@ -85,6 +85,8 @@ public static class Text
     public static readonly TextKey NotificationLocked = new("notification_locked");
     public static readonly TextKey NotificationLostSignal = new("notification_lost_signal");
     public static readonly TextKey NotificationImportantUpdateAvailable = new("notification_important_update_available");
+    public static readonly TextKey NotificationUnlockSupportRequired = new("notification_unlock_support_required");
+    public static readonly TextKey NotificationUnlockSupportUpdate = new("notification_unlock_support_update");
     public static readonly TextKey NotificationUpdateAvailable = new("notification_update_available");
     public static readonly TextKey Ok = new("ok");
     public static readonly TextKey OpenLogs = new("open_logs");

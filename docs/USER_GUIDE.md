@@ -68,6 +68,7 @@ Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to 
 
 - **If your Windows password changes,** enter the new one under **Setup › Set Password…**.
 - **To delete the stored password,** click **Remove Password** in the same window. **Remove Unlock Support…** deletes it for everyone who uses the PC.
+- **A new version of the app can bring new unlock support.** The app tells you once with a notification: click it, or choose **Setup › Update Unlock Support…**, and approve the administrator prompt.
 - **After a restart,** you always sign in yourself. The app only unlocks a PC that you are already signed in to.
 - **The PC can unlock with nobody in front of it,** if your phone counts as back from the next room. Set **Back Above** closer to 0 to make that less likely.
 

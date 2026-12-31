@@ -351,6 +351,16 @@
     <comment>en: An important update is available.
 [draft]</comment>
   </data>
+  <data name="notification_unlock_support_required" xml:space="preserve">
+    <value>Das Entsperren funktioniert erst wieder, wenn Sie die Entsperrunterstützung aktualisieren.</value>
+    <comment>en: Unlocking doesn't work until you update unlock support.
+[draft]</comment>
+  </data>
+  <data name="notification_unlock_support_update" xml:space="preserve">
+    <value>Ein Update für die Entsperrunterstützung ist verfügbar.</value>
+    <comment>en: An update for unlock support is available.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update verfügbar</value>
     <comment>en: Update is available.</comment>

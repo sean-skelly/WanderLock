@@ -350,6 +350,16 @@
     <comment>en: An important update is available.
 [draft]</comment>
   </data>
+  <data name="notification_unlock_support_required" xml:space="preserve">
+    <value>Opplåsing virker ikke før du oppdaterer støtte for opplåsing.</value>
+    <comment>en: Unlocking doesn't work until you update unlock support.
+[draft]</comment>
+  </data>
+  <data name="notification_unlock_support_update" xml:space="preserve">
+    <value>En oppdatering av støtte for opplåsing er tilgjengelig.</value>
+    <comment>en: An update for unlock support is available.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Oppdatering er tilgjengelig.</value>
     <comment>en: Update is available.</comment>

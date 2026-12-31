@@ -182,6 +182,12 @@ public class Settings
     public PendingUpdate? PendingUpdate { get; set; }
 
     /// <summary>
+    /// The version of the sign-in plug-in that the user has been told about, so that each one is announced once;
+    /// empty for none
+    /// </summary>
+    public string AnnouncedUnlockSupport { get; set; } = "";
+
+    /// <summary>
     /// Set of monitored UUIDs for the device
     /// </summary>
     public HashSet<Guid> MonitoredDevices { get; set; } = [];

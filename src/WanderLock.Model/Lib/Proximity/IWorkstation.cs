@@ -68,6 +68,9 @@ public interface IUnlockSupport
 
     /// <summary>Installed, but this app can't work with it until it is updated.</summary>
     bool RequiresUpdate { get; }
+
+    /// <summary>The version of the plug-in that this app would install.</summary>
+    Version CarriedVersion { get; }
 }
 
 /// <summary>

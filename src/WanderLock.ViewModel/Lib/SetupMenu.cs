@@ -5,7 +5,7 @@ namespace WanderLock.ViewModel;
 /// the password, how much is logged and what happened last, updates.
 /// </summary>
 public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel automation, IStrings strings, ILaunchAtLogin launchAtLogin, IUnlockSupport unlockSupport,
-    IPasswordStore passwords, UpdateChecker updates, RequestedUpdateCheck updateCheck, ITrayHost host)
+    IPasswordStore passwords, UpdateChecker updates, RequestedUpdateCheck updateCheck, UnlockSupportUpdate supportUpdate, ITrayHost host)
 {
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly AutomationViewModel _automation = automation ?? throw new ArgumentNullException(nameof(automation));
@@ -15,6 +15,7 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
     private readonly IPasswordStore _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
     private readonly UpdateChecker _updates = updates ?? throw new ArgumentNullException(nameof(updates));
     private readonly RequestedUpdateCheck _updateCheck = updateCheck ?? throw new ArgumentNullException(nameof(updateCheck));
+    private readonly UnlockSupportUpdate _supportUpdate = supportUpdate ?? throw new ArgumentNullException(nameof(supportUpdate));
     private readonly ITrayHost _host = host ?? throw new ArgumentNullException(nameof(host));
 
     /// <summary>Build the submenu from the current state.</summary>
@@ -37,8 +38,8 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
         if (!isInstalled)
             yield return new TrayMenuItem(_strings[Text.InstallUnlockSupport], _host.InstallUnlockSupport);
         // Installing again puts this copy's plug-in in place of the installed one.
-        else if (_unlockSupport.HasUpdate || _unlockSupport.RequiresUpdate)
-            yield return new TrayMenuItem(_strings[Text.UpdateUnlockSupport], _host.InstallUnlockSupport);
+        else if (_supportUpdate.IsOffered)
+            yield return new TrayMenuItem(_strings[Text.UpdateUnlockSupport], _supportUpdate.Run);
 
         // Without the plug-in a password can be left behind: a development build's registration ends at a restart.
         if (isInstalled || _passwords.HasPassword)

@@ -49,6 +49,8 @@ The plug-in is the other end of the app's `IUnlockRequester`. It takes part only
 | Works, but the exe carries a newer one | **Setup › Update Unlock Support…**, above **Remove Unlock Support…**. Optional |
 | Another major version, or an older minor version than the app needs | The same entry, and **When Back** says **Unlock the PC (needs update)**, in grey, as if the plug-in weren't installed. **Set Password…** is hidden, and the app doesn't ask the plug-in to unlock |
 
+In both cases a notification says so when the app starts, once for each version of the plug-in (`UnlockSupportUpdate`).
+
 Updating runs the same install, which replaces the DLL. A Debug build also offers another build of the same version, compared by SHA-256, for work on the plug-in; for users that would be an update without a change, since any two builds differ. The installed DLL is read again only when its size or time changes. Its product version in the file properties ends with the commit it was built from. `RELEASING.md` says which number to raise.
 
 ## Testing unlock in a VM
