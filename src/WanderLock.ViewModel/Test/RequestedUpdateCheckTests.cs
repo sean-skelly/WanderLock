@@ -72,7 +72,7 @@ public sealed class RequestedUpdateCheckTests
 
         var first = _check.RunAsync();
         await _check.RunAsync();
-        answer.SetResult("""{"tag_name":"v1.3.0","html_url":"https://github.com/owner/repo/r"}""");
+        answer.SetResult(/*lang=json,strict*/ """{"tag_name":"v1.3.0","html_url":"https://github.com/owner/repo/r"}""");
         await first;
 
         Assert.Single(_shown);
