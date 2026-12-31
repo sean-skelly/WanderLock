@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **You can check where the app comes from.** It is now built on GitHub, which records the source code that each version was built from. The [user guide](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#check-your-download) shows how to check your download.
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.
