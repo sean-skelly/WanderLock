@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **Knows more Macs by name,** such as the MacBook Neo.
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.
