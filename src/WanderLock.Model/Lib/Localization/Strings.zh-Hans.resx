@@ -733,6 +733,16 @@
     <comment>en: Start with Windows
 [draft]</comment>
   </data>
+  <data name="edit_event_actions" xml:space="preserve">
+    <value>编辑事件操作…</value>
+    <comment>en: Edit Event Actions…
+[draft]</comment>
+  </data>
+  <data name="event_actions_failed" xml:space="preserve">
+    <value>无法打开事件操作：{0}</value>
+    <comment>en: The event actions can't be opened: {0}
+[draft]</comment>
+  </data>
   <data name="identify_nearby" xml:space="preserve">
     <value>识别附近的设备</value>
     <comment>en: Identify Nearby Devices
