@@ -4,6 +4,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 
 ## Unreleased
 
+- **Knows more Macs by name,** such as the MacBook Neo.
 - **Your own script can react when you come back.** It runs with `back` when your phone is close again after the app locked the PC or turned off the display, even without unlock support. See [Run your own script](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#run-your-own-script).
 - **Your own script is easier to start with.** **Setup › Edit Event Actions…** opens it in Notepad. If you have none yet, the app creates it, with an example that you can switch on.
 
