@@ -69,6 +69,10 @@ public sealed class UnlockSupportTests : IDisposable
     }
 
     [Fact]
+    public void TheCarriedVersion_IsKnown_WhetherOrNotAnythingIsInstalled() =>
+        Assert.Equal(new Version(1, 2, 3), AppCarrying("1.2.3", required: "1.2").CarriedVersion);
+
+    [Fact]
     public void NotInstalled_ThereIsNothingToUpdate()
     {
         var support = AppCarrying("2.0.0", required: "2.0");

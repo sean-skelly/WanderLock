@@ -25,9 +25,9 @@ The plug-in follows [SemVer](https://semver.org) separately from the app (DECISI
 
 | Raise | When | `PlugInVersion.Required` | What users see |
 |---|---|---|---|
-| MAJOR | An app and a plug-in from either side of the change don't understand each other: the unlock request, or where or how the password is stored | Raise it to the new version | "Unlock the PC (needs update)", and no automatic unlock until they choose **Update Unlock Support…** |
-| MINOR | It can do something new, and still works with older apps. | Raise it only if the app can't do without the new part | The same if raised; otherwise only the **Update Unlock Support…** entry |
-| PATCH | Fixes only, security fixes included: nothing new, nothing broken | Leave it: it has no patch number | Only the **Update Unlock Support…** entry |
+| MAJOR | An app and a plug-in from either side of the change don't understand each other: the unlock request, or where or how the password is stored | Raise it to the new version | "Unlock the PC (needs update)", a notification once, and no automatic unlock until they choose **Update Unlock Support…** |
+| MINOR | It can do something new, and still works with older apps. | Raise it only if the app can't do without the new part | The same if raised; otherwise the **Update Unlock Support…** entry, and a notification once |
+| PATCH | Fixes only, security fixes included: nothing new, nothing broken | Leave it: it has no patch number | The **Update Unlock Support…** entry, and a notification once |
 
 **Raising a number sets the ones after it back to 0:** after 1.4.2 comes 1.4.3, 1.5.0 or 2.0.0.
 

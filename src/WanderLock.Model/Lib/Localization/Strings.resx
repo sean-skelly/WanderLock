@@ -240,6 +240,14 @@
     <value>An important update is available.</value>
     <comment>Notification text, instead of "Update is available." when the update fixes a security problem or replaces a beta.</comment>
   </data>
+  <data name="notification_unlock_support_required" xml:space="preserve">
+    <value>Unlocking doesn't work until you update unlock support.</value>
+    <comment>Notification text, shown when the app starts: the installed sign-in plug-in is too old for this app. Clicking it does the same as "Update Unlock Support…".</comment>
+  </data>
+  <data name="notification_unlock_support_update" xml:space="preserve">
+    <value>An update for unlock support is available.</value>
+    <comment>Notification text, shown once when the app starts: this app has a newer sign-in plug-in than the installed one, which still works. Clicking it does the same as "Update Unlock Support…".</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>Update is available.</value>
     <comment>Notification text.</comment>

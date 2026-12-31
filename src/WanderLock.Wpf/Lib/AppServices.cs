@@ -141,9 +141,10 @@ public sealed class AppServices : IDisposable
             TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport,
                 new EventScriptEditor(files.EventScript, processes, Log), Log);
             RequestedUpdateCheck = new RequestedUpdateCheck(updates, TrayHost);
+            UnlockSupportUpdate = Own(new UnlockSupportUpdate(UnlockSupport, Settings, TrayHost, toasts, Strings));
             var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
-                launchAtLogin, TrayHost, Strings, updates, RequestedUpdateCheck,
+                launchAtLogin, TrayHost, Strings, updates, RequestedUpdateCheck, UnlockSupportUpdate,
                 UnlockSupport, Passwords);
 
             string state() => $"State: unlock support {unlockSupport.Description}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
@@ -189,6 +190,9 @@ public sealed class AppServices : IDisposable
 
     /// <summary>Check for Updates…, and the same by clicking the notification about a new version.</summary>
     public RequestedUpdateCheck RequestedUpdateCheck { get; }
+
+    /// <summary>Update Unlock Support…, and the notification about it.</summary>
+    public UnlockSupportUpdate UnlockSupportUpdate { get; }
 
     /// <summary>The parts that react to automation and unlocking, in the order they hear the news.</summary>
     public AutomationReactions Reactions { get; }

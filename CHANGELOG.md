@@ -11,6 +11,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **Your own script is easier to start with.** **Setup › Edit Event Actions…** opens it in Notepad. If you have none yet, the app creates it, with an example that you can switch on.
 - **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
 - **A click on the notification about a new version now shows the update,** as **Check for Updates…** does. Before, it did nothing.
+- **The app tells you when unlock support needs an update.** A new version of the app can bring one, and until now only an entry in the **Setup** menu said so. You get one notification for each update, and a click on it starts the update.
 
 ## 0.1.0 (2026-12-30)
 

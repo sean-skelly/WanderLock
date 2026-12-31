@@ -340,6 +340,16 @@
     <comment>en: An important update is available.
 [draft]</comment>
   </data>
+  <data name="notification_unlock_support_required" xml:space="preserve">
+    <value>更新解锁支持之前，解锁功能无法使用。</value>
+    <comment>en: Unlocking doesn't work until you update unlock support.
+[draft]</comment>
+  </data>
+  <data name="notification_unlock_support_update" xml:space="preserve">
+    <value>解锁支持有可用的更新。</value>
+    <comment>en: An update for unlock support is available.
+[draft]</comment>
+  </data>
   <data name="notification_update_available" xml:space="preserve">
     <value>发现新版本。</value>
     <comment>en: Update is available.</comment>
