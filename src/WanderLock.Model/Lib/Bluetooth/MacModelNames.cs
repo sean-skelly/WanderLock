@@ -4,7 +4,8 @@ namespace WanderLock.Bluetooth;
 /// Marketing names for Mac model identifiers, for <see cref="AppleModelNames"/>. From Apple's "Identify your …
 /// model" support pages (read 2026-12-28), back to the first Macs with Bluetooth LE (2011). The chip is given
 /// where those pages (for the 2024 Mac mini: EveryMac) tie it to the identifier. Where one identifier covers two
-/// models, the name says both years.
+/// models, the name says both years. Four identifiers aren't on those pages and come from AppleDB (read
+/// 2026-12-30): the MacBook Neo, iMac13,3, iMac14,3, and Mac18,2, an M6 iMac that Apple lists as Mac18,3 and Mac18,4.
 /// </summary>
 internal static class MacModelNames
 {
@@ -26,6 +27,7 @@ internal static class MacModelNames
 
         ["Mac18,4"] = "iMac (24-inch, M6, Four ports)",
         ["Mac18,3"] = "iMac (24-inch, M6, Two ports)",
+        ["Mac18,2"] = "iMac (24-inch, M6)",
         ["Mac16,3"] = "iMac (24-inch, 2024, Four ports)",
         ["Mac16,2"] = "iMac (24-inch, 2024, Two ports)",
         ["Mac15,5"] = "iMac (24-inch, 2023, Four ports)",
@@ -47,8 +49,10 @@ internal static class MacModelNames
         ["iMac14,4"] = "iMac (21.5-inch, Mid 2014)",
         ["iMac14,2"] = "iMac (27-inch, Late 2013)",
         ["iMac14,1"] = "iMac (21.5-inch, Late 2013)",
+        ["iMac14,3"] = "iMac (21.5-inch, Late 2013)",
         ["iMac13,2"] = "iMac (27-inch, Late 2012)",
         ["iMac13,1"] = "iMac (21.5-inch, Late 2012)",
+        ["iMac13,3"] = "iMac (21.5-inch, Early 2013)",
 
         ["Mac17,14"] = "Mac Studio (M5 Max)",
         ["Mac17,15"] = "Mac Studio (M5 Ultra)",
@@ -61,6 +65,7 @@ internal static class MacModelNames
         ["Mac14,8"] = "Mac Pro (2023)",
         ["MacPro7,1"] = "Mac Pro (2019)",
         ["MacPro6,1"] = "Mac Pro (Late 2013)",
+        ["MacPro5,1"] = "Mac Pro (Mid 2010 or Mid 2012)",
 
         ["Mac18,1"] = "MacBook Pro (14-inch, M6)",
         ["Mac17,11"] = "MacBook Pro (14-inch PROLED XDR, M5 Pro or M5 Max)",
@@ -119,6 +124,7 @@ internal static class MacModelNames
         ["MacBookPro9,1"] = "MacBook Pro (15-inch, Mid 2012)",
         ["MacBookPro9,2"] = "MacBook Pro (13-inch, Mid 2012)",
 
+        ["Mac17,5"] = "MacBook Neo",
         ["Mac17,4"] = "MacBook Air (15-inch, M5)",
         ["Mac17,3"] = "MacBook Air (13-inch, M5)",
         ["Mac16,13"] = "MacBook Air (15-inch, M4, 2025)",

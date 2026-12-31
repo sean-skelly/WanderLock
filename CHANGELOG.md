@@ -4,6 +4,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 
 ## Unreleased
 
+- **Knows more Macs by name,** such as the MacBook Neo.
 - **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
 
 ## 0.1.0 (2026-12-30)
