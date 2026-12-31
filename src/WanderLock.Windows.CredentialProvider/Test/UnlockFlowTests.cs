@@ -591,7 +591,7 @@ public sealed unsafe partial class UnlockFlowTests
         Assert.Equal(HResults.E_NOTIMPL, credential.GetBitmapValue(0, out var bitmap));
         Assert.Equal(0, bitmap);
         Assert.Equal(HResults.E_NOTIMPL, credential.GetCheckboxValue(0, out var isChecked, out var checkboxLabel));
-        Assert.Equal((0, (nint)0), (isChecked, checkboxLabel));
+        Assert.Equal((0, 0), (isChecked, checkboxLabel));
         Assert.Equal(HResults.E_NOTIMPL, credential.GetSubmitButtonValue(0, out var adjacentTo));
         Assert.Equal(0u, adjacentTo);
         Assert.Equal(HResults.E_NOTIMPL, credential.GetComboBoxValueCount(0, out var items, out var selected));

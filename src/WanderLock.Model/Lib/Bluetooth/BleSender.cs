@@ -6,12 +6,10 @@ namespace WanderLock.Bluetooth;
 /// </summary>
 public readonly record struct BleSender
 {
-    private readonly string? _address; // null only in default(BleSender)
-
     private BleSender(Guid id, string address, BleAddressType addressType, bool isRotating, bool isResolvable)
     {
         Id = id;
-        _address = address;
+        Address = address;
         AddressType = addressType;
         IsRotating = isRotating;
         IsResolvable = isResolvable;
@@ -34,7 +32,7 @@ public readonly record struct BleSender
     public Guid Id { get; }
 
     /// <summary>"AA:BB:CC:DD:EE:FF", or empty where the system hides it.</summary>
-    public string Address => _address ?? "";
+    public string Address => field ?? ""; // null only in default(BleSender)
 
     public BleAddressType AddressType { get; }
 

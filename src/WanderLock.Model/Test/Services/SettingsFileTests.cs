@@ -17,8 +17,8 @@ public sealed class SettingsFileTests : IDisposable
     [Fact]
     public void WhatIsWritten_IsReadAgain_AndReplacesWhatWasThere()
     {
-        new SettingsFile(FilePath).Write("""{ "AwayAfter": 30000, "LockWhenAway": false }""");
-        Assert.Equal("""{ "AwayAfter": 30000, "LockWhenAway": false }""", new SettingsFile(FilePath).Read());
+        new SettingsFile(FilePath).Write(/*lang=json,strict*/ """{ "AwayAfter": 30000, "LockWhenAway": false }""");
+        Assert.Equal(/*lang=json,strict*/ """{ "AwayAfter": 30000, "LockWhenAway": false }""", new SettingsFile(FilePath).Read());
 
         new SettingsFile(FilePath).Write("{ }");
         Assert.Equal("{ }", new SettingsFile(FilePath).Read());

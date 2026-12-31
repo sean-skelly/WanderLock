@@ -8,17 +8,12 @@ namespace WanderLock.Windows;
 /// can see whether there is one; storing and removing it takes an elevated copy of the app
 /// (<c>--set-password</c>).
 /// </summary>
-public sealed class WindowsPasswordStore : IPasswordStore
+/// <param name="owner">Who owns the files; null keeps the default, for tests (see <see cref="PasswordVault"/>).</param>
+/// <param name="extraAccess">Tests only: someone else who may read the files.</param>
+public sealed class WindowsPasswordStore(string folder, SecurityIdentifier user, SecurityIdentifier? owner,
+    SecurityIdentifier? extraAccess = null) : IPasswordStore
 {
-    private readonly PasswordVault _vault;
-
-    /// <param name="owner">Who owns the files; null keeps the default, for tests (see <see cref="PasswordVault"/>).</param>
-    /// <param name="extraAccess">Tests only: someone else who may read the files.</param>
-    public WindowsPasswordStore(string folder, SecurityIdentifier user, SecurityIdentifier? owner, SecurityIdentifier? extraAccess = null)
-    {
-        _vault = new PasswordVault(folder, owner, extraAccess);
-        User = user ?? throw new ArgumentNullException(nameof(user));
-    }
+    private readonly PasswordVault _vault = new(folder, owner, extraAccess);
 
     /// <summary>For the app: the user it runs as.</summary>
     public static WindowsPasswordStore ForThisUser(string folder)
@@ -37,7 +32,7 @@ public sealed class WindowsPasswordStore : IPasswordStore
             SignedInUser.OfThisSession() ?? throw new InvalidOperationException("Nobody is signed in to this Windows session."),
             PasswordVault.Administrators);
 
-    public SecurityIdentifier User { get; }
+    public SecurityIdentifier User { get; } = user ?? throw new ArgumentNullException(nameof(user));
 
     public bool HasPassword => _vault.Has(User);
 

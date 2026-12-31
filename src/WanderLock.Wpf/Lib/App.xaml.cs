@@ -32,7 +32,7 @@ public partial class App : Application
             WindowsPasswordStore.ForSignedInUser, strings,
             (text, isError) => MessageBox.Show(text, AppInfo.Name, MessageBoxButton.OK,
                 isError ? MessageBoxImage.Error : MessageBoxImage.Information),
-            passwords => new View.SetPasswordWindow(new SetPasswordViewModel(passwords, strings)).ShowDialog() == true,
+            passwords => new SetPasswordWindow(new SetPasswordViewModel(passwords, strings)).ShowDialog() == true,
             BundledUnlockSupport.Open, BuildInfo.IsDevelopmentBuild ? UnlockSupportInstaller.DefaultSource : null);
         if (exitCode is { } code)
         {

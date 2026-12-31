@@ -55,9 +55,9 @@ public class RecordedWalkTests
             monitor.OnSample(phone, rssi);
         }
 
-        var locked = Assert.Single(locks);
-        Assert.Equal(AwayReason.Away, locked.Reason);
-        Assert.InRange(locked.At, 60, 90);       // it left at about 40 s
+        var (lockedAt, reason) = Assert.Single(locks);
+        Assert.Equal(AwayReason.Away, reason);
+        Assert.InRange(lockedAt, 60, 90);        // it left at about 40 s
         Assert.InRange(Assert.Single(returns), 205, 220); // and was back at about 210 s
         Assert.True(monitor.Presence);
     }

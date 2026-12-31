@@ -125,7 +125,7 @@ public sealed class UpdateCheckerTests
     [InlineData(/*lang=json,strict*/ """{"tag_name":"v2.0"}""")]
     [InlineData(/*lang=json,strict*/ """{"tag_name":"v2.0","html_url":"not a url"}""")]
     [InlineData(/*lang=json,strict*/ """{"message":"Not Found"}""")]
-    [InlineData("""{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","body":"\ud800"}""")] // half a character
+    [InlineData(/*lang=json,strict*/ """{"tag_name":"v2.0","html_url":"https://github.com/owner/repo/r","body":"\ud800"}""")] // half a character
     public void ParseRelease_InvalidResponse_ReturnsNull(string json)
     {
         Assert.Null(UpdateChecker.ParseRelease(json));
@@ -244,7 +244,7 @@ public sealed class UpdateCheckerTests
     ];
 
     [Theory]
-    [MemberData(nameof(NetworkErrors))]
+    [MemberData(nameof(NetworkErrors), DisableDiscoveryEnumeration = true)] // an exception can't be listed as a test of its own
     public async Task CheckNow_NetworkError_FailsWithTheMessageAndKeepsTheLastCheckTime(Exception error)
     {
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ThrowsAsync(error);
