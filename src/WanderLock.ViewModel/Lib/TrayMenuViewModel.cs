@@ -19,7 +19,7 @@ public sealed class TrayMenuViewModel
 
     public TrayMenuViewModel(IBleService ble, DeviceViewModel devices, NearbyIdentifier identifier, ISettingsService settings,
         ProximityMonitor monitor, AutomationViewModel automation, ILaunchAtLogin launchAtLogin, ITrayHost host, IStrings strings, UpdateChecker updates,
-        IUnlockSupport unlockSupport, IPasswordStore passwords)
+        RequestedUpdateCheck updateCheck, IUnlockSupport unlockSupport, IPasswordStore passwords)
     {
         _automation = automation ?? throw new ArgumentNullException(nameof(automation));
         _host = host ?? throw new ArgumentNullException(nameof(host));
@@ -30,7 +30,7 @@ public sealed class TrayMenuViewModel
         _signalMenu = new SignalMenu(ble, _settings, strings);
         _whenAwayMenu = new WhenAwayMenu(_settings, strings);
         _whenBackMenu = new WhenBackMenu(_settings, strings, unlockSupport, passwords);
-        _setupMenu = new SetupMenu(_settings, automation, strings, launchAtLogin, unlockSupport, passwords, updates, host);
+        _setupMenu = new SetupMenu(_settings, automation, strings, launchAtLogin, unlockSupport, passwords, updates, updateCheck, host);
     }
 
     /// <summary>The first menu line, and the icon's state and tooltip.</summary>

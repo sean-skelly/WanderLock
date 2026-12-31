@@ -76,7 +76,7 @@ Read [`SECURITY.md`](../SECURITY.md) first: unlocking makes your phone a key to 
 The app can tell you about a new version, but it never downloads or installs one by itself.
 
 - **To look now,** choose **Setup › Updates › Check for Updates…**. It always shows a result.
-- **To hear about new versions,** turn on **Automatically Check for Updates** in the same place. It is off at first. The app then looks when it starts and after the PC is unlocked, at most once a day. When there is a new version, you get a notification, and the menu shows **Updates (Available)**.
+- **To hear about new versions,** turn on **Automatically Check for Updates** in the same place. It is off at first. The app then looks when it starts and after the PC is unlocked, at most once a day. When there is a new version, you get a notification, and the menu shows **Updates (Available)**. Click the notification to do the same as **Check for Updates…**.
 
 **While automatic checks are off, the app can't tell you about a security fix.** If you leave them off, look for updates yourself now and then.
 

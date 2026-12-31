@@ -65,10 +65,37 @@ public class WindowsToastNotifierTests
     }
 
     [Fact]
+    public void AClick_IsReportedOnTheAppsThread_WithTheTag()
+    {
+        // Windows reports it on a thread of its own, and the update dialog needs the UI thread.
+        var uiThread = new RecordingContext();
+        var notifier = new WindowsToastNotifier(NoLog.Instance, uiThread);
+        var clicked = new List<string>();
+        notifier.Clicked += clicked.Add;
+
+        notifier.ReportClick("update");
+        Assert.Empty(clicked);
+
+        uiThread.RunAll();
+        Assert.Equal(["update"], clicked);
+    }
+
+    [Fact]
+    public void AClickThatNobodyWaitsFor_IsHarmless() =>
+        new WindowsToastNotifier(NoLog.Instance, context: null).ReportClick("lock");
+
+    private sealed class RecordingContext : SynchronizationContext
+    {
+        private readonly List<Action> _posted = [];
+        public override void Post(SendOrPostCallback d, object? state) => _posted.Add(() => d(state));
+        public void RunAll() => _posted.ForEach(action => action());
+    }
+
+    [Fact]
     public void RemovingAToastThatIsntThere_IsHarmless()
     {
         // The lock toast is withdrawn on return even when it was never shown (or Windows dropped it).
-        var notifier = new WindowsToastNotifier(NoLog.Instance);
+        var notifier = new WindowsToastNotifier(NoLog.Instance, context: null);
 
         notifier.Remove($"no-such-toast-{Guid.NewGuid():N}");
     }

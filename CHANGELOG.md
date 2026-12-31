@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **A click on the notification about a new version now shows the update,** as **Check for Updates…** does. Before, it did nothing.
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.

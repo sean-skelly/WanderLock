@@ -74,9 +74,11 @@ internal static class Program
         var engine = new ProximityAutomationEngine(monitor, Mock.Of<IIdleTimeSource>(), workstation, settings.Settings, automation);
         using var binding = new SettingsBinding(settings, ble, engine);
 
+        var host = Mock.Of<ITrayHost>();
+        var updates = new UpdateChecker(Mock.Of<IReleaseSource>(), settings, "0.0.0", [".exe"], () => DateTimeOffset.Now, toasts, strings, log, false);
         var tray = new TrayMenuViewModel(ble, new DeviceViewModel(ble, strings, settings, toasts, log),
-            new NearbyIdentifier(ble), settings, monitor, automation, Mock.Of<ILaunchAtLogin>(), Mock.Of<ITrayHost>(), strings,
-            new UpdateChecker(Mock.Of<IReleaseSource>(), settings, "0.0.0", [".exe"], () => DateTimeOffset.Now, toasts, strings, log, false),
+            new NearbyIdentifier(ble), settings, monitor, automation, Mock.Of<ILaunchAtLogin>(), host, strings,
+            updates, new RequestedUpdateCheck(updates, host, toasts),
             Mock.Of<IUnlockSupport>(support => support.IsInstalled), Mock.Of<IPasswordStore>(passwords => passwords.HasPassword));
 
         tray.BuildMenu().Single(item => item.Text == "Devices")

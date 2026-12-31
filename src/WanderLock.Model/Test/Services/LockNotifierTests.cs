@@ -29,6 +29,7 @@ public class LockNotifierTests
         public int ShowCount;
         public void Show(string tag, string title, string text) { Shown[tag] = (title, text); ShowCount++; }
         public void Remove(string tag) => Shown.Remove(tag);
+        public event Action<string>? Clicked { add { } remove { } }
     }
 
     /// <summary>The notifier, with an engine that reports its locks and returns to it.</summary>

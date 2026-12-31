@@ -5,7 +5,7 @@ namespace WanderLock.ViewModel;
 /// is logged and what happened last, updates.
 /// </summary>
 public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel automation, IStrings strings, ILaunchAtLogin launchAtLogin, IUnlockSupport unlockSupport,
-    IPasswordStore passwords, UpdateChecker updates, ITrayHost host)
+    IPasswordStore passwords, UpdateChecker updates, RequestedUpdateCheck updateCheck, ITrayHost host)
 {
     private readonly SettingsEditor _settings = settings ?? throw new ArgumentNullException(nameof(settings));
     private readonly AutomationViewModel _automation = automation ?? throw new ArgumentNullException(nameof(automation));
@@ -14,6 +14,7 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
     private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
     private readonly IPasswordStore _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
     private readonly UpdateChecker _updates = updates ?? throw new ArgumentNullException(nameof(updates));
+    private readonly RequestedUpdateCheck _updateCheck = updateCheck ?? throw new ArgumentNullException(nameof(updateCheck));
     private readonly ITrayHost _host = host ?? throw new ArgumentNullException(nameof(host));
 
     /// <summary>Build the submenu from the current state.</summary>
@@ -91,7 +92,7 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
                 new TrayMenuItem(_strings[Text.AutomaticallyCheckForUpdates],
                     () => _settings.Change(s => s.CheckForUpdatesAutomatically = !s.CheckForUpdatesAutomatically),
                     isChecked: _settings.Current.CheckForUpdatesAutomatically),
-                new TrayMenuItem(_strings[Text.CheckForUpdates], () => _ = CheckForUpdatesAsync()),
+                new TrayMenuItem(_strings[Text.CheckForUpdates], () => _ = _updateCheck.RunAsync()),
             ]);
     }
 
@@ -102,12 +103,4 @@ public sealed class SetupMenu(SettingsEditor settings, AutomationViewModel autom
         { PendingUpdate: not null } => Text.UpdatesAvailable,
         _ => Text.Updates,
     };
-
-    /// <summary>
-    /// Check for Updates… (macOS <c>checkForUpdates</c>): always asks GitHub, then shows the result.
-    /// </summary>
-    private async Task CheckForUpdatesAsync()
-    {
-        _host.ShowUpdateResult(await _updates.CheckNowAsync());
-    }
 }

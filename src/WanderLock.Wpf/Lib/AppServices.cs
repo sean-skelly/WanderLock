@@ -87,7 +87,8 @@ public sealed class AppServices : IDisposable
             // Toasts, with the tray balloon as the fallback once the tray icon exists
             var toasts = new WindowsToastNotifier(
                 Log,
-                (title, text) => Tray?.Notify(title, text),
+                SynchronizationContext.Current,
+                (title, text, clicked) => Tray?.Notify(title, text, clicked),
                 iconPath: () =>
                 {
                     var path = WindowsToastNotifier.DefaultIconPath;
@@ -136,9 +137,10 @@ public sealed class AppServices : IDisposable
             var identifier = new NearbyIdentifier(Ble);
             IdentifyLog = new IdentifyLog(Log, identifier, settings, MonotonicClock.Now);
             TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport, Log);
+            RequestedUpdateCheck = Own(new RequestedUpdateCheck(updates, TrayHost, toasts));
             var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
-                launchAtLogin, TrayHost, Strings, updates,
+                launchAtLogin, TrayHost, Strings, updates, RequestedUpdateCheck,
                 UnlockSupport, Passwords);
 
             string state() => $"State: unlock support {unlockSupport.Description}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
@@ -181,6 +183,9 @@ public sealed class AppServices : IDisposable
     public AutomationViewModel Automation { get; }
 
     public AutomaticUpdateChecks UpdateChecks { get; }
+
+    /// <summary>Check for Updates…, and the same by clicking the notification about a new version.</summary>
+    public RequestedUpdateCheck RequestedUpdateCheck { get; }
 
     /// <summary>The parts that react to automation and unlocking, in the order they hear the news.</summary>
     public AutomationReactions Reactions { get; }

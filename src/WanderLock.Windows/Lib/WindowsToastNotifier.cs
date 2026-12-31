@@ -9,22 +9,29 @@ namespace WanderLock.Windows;
 /// Windows toasts that can be withdrawn, for an unpackaged app. Windows needs an app ID for that: it is
 /// registered once under <c>HKCU\Software\Classes\AppUserModelId</c> (the app's name for the toast header),
 /// and every toast carries a tag and group so <see cref="Remove"/> can find it, on screen or in Notification
-/// Center. If toasts fail, the tray balloon is the fallback (it can't be withdrawn).
+/// Center. A click reaches the running app from both places, without a COM class or a shortcut (tried on Windows 11);
+/// after the app has quit, nothing hears it. If toasts fail, the tray balloon is the fallback (it can't be withdrawn).
 /// </summary>
 /// <param name="log">Told when Windows refuses a toast.</param>
-/// <param name="fallback">Shows a title and text another way (the tray balloon) if toasts fail.</param>
+/// <param name="context">The thread that <see cref="Clicked"/> is raised on; null for the one Windows uses.</param>
+/// <param name="fallback">Shows a title and text another way (the tray balloon) if toasts fail, and calls the action when
+/// that is clicked.</param>
 /// <param name="iconPath">Provides the icon file for the toast header, once; null for no icon.</param>
-public sealed class WindowsToastNotifier(ILog log, Action<string, string>? fallback = null, Func<string?>? iconPath = null)
-    : IToastNotifier
+public sealed class WindowsToastNotifier(ILog log, SynchronizationContext? context, Action<string, string, Action>? fallback = null,
+    Func<string?>? iconPath = null) : IToastNotifier
 {
     public const string AppId = "WanderLock";
     public const string AppIdKeyPath = @"Software\Classes\AppUserModelId\" + AppId;
     private const string Group = "WanderLock";
 
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
-    private readonly Action<string, string>? _fallback = fallback;
+    private readonly SynchronizationContext? _context = context;
+    private readonly Action<string, string, Action>? _fallback = fallback;
     private readonly Func<string?>? _iconPath = iconPath;
+    private readonly Dictionary<string, ToastNotification> _shown = []; // the last one of each tag, kept so that its click arrives
     private ToastNotifier? _notifier;
+
+    public event Action<string>? Clicked;
 
     /// <summary>Where the app writes its icon for the toast header: Windows needs an image file.</summary>
     public static string DefaultIconPath { get; } = Path.Combine(
@@ -71,13 +78,25 @@ public sealed class WindowsToastNotifier(ILog log, Action<string, string>? fallb
             }
             var xml = new XmlDocument();
             xml.LoadXml(BuildToastXml(title, text));
-            _notifier.Show(new ToastNotification(xml) { Tag = tag, Group = Group });
+            var toast = new ToastNotification(xml) { Tag = tag, Group = Group };
+            toast.Activated += (_, _) => ReportClick(tag);
+            _notifier.Show(toast);
+            _shown[tag] = toast;
         }
         catch (Exception ex)
         {
             _log.Problem("Windows refused a notification, so the tray icon shows it", ex);
-            _fallback?.Invoke(title, text);
+            _fallback?.Invoke(title, text, () => ReportClick(tag));
         }
+    }
+
+    /// <summary>Raise <see cref="Clicked"/> on the app's thread: Windows reports a click on one of its own.</summary>
+    public void ReportClick(string tag)
+    {
+        if (_context is null)
+            Clicked?.Invoke(tag);
+        else
+            _context.Post(_ => Clicked?.Invoke(tag), null);
     }
 
     public void Remove(string tag)

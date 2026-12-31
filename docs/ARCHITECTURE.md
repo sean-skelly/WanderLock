@@ -129,6 +129,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `DeviceMenu` | The Devices submenu: the pairing hint, nearby and monitored devices, how each is named and described, Identify Nearby Devices, and Minimum RSSI |
 | `SignalMenu` | Away Below, Back Above, Away After and No-Signal Timeout, each line showing the value chosen |
 | `WhenAwayMenu`, `WhenBackMenu`, `SetupMenu` | The submenu of each name |
+| `RequestedUpdateCheck` | A check that the user asks for, with Check for Updates… or a click on the notification about a new version (`IToastNotifier.Clicked`): asks GitHub and shows the result, one at a time. It also removes that notification when the app quits |
 | `SettingsEditor` | Makes the changes for those parts, and keeps the error of the last one that could not be saved |
 | `TrayMenuReconciler` | Updates an open menu in place by item key, so it can refresh every second without closing submenus |
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |

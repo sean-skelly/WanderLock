@@ -10,6 +10,9 @@ public interface IToastNotifier
 
     /// <summary>Remove the notification with this tag, if it is still shown or in Notification Center.</summary>
     void Remove(string tag);
+
+    /// <summary>The user clicked the notification with this tag. Raised on the UI thread, and only while the app runs.</summary>
+    event Action<string>? Clicked;
 }
 
 /// <summary>
