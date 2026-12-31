@@ -53,8 +53,8 @@ A rule's number is never changed or used again. Tests name the rule they check; 
   | Goes up | Example | What it means for the user |
   |---|---|---|
   | First | 1.4.2 to 2.0.0 | You have to do something, such as install unlock support again |
-  | Second | 1.4.2 to 1.5.0 | There is something new |
-  | Third | 1.4.2 to 1.4.3 | Only fixes |
+  | Second | 1.4.2 to 1.5.0 | There is something new, or there are small fixes that could wait |
+  | Third | 1.4.2 to 1.4.3 | Only fixes that shouldn't wait |
 
 - **UPD-18:** Every release must have a higher number than the one before it. (manual)
 - **UPD-19:** A beta must have a higher number than the last release, followed by `-beta.` and a count: 0.1.0-beta.2. (manual)

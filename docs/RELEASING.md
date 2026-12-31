@@ -16,7 +16,8 @@ Releases are built by hand; GitHub Actions only runs the tests.
   - a beta must have a higher number than the release before it, and the final release a number of its own or the same one;
   - someone running `1.3.0-beta.2` is offered the final `1.3.0`, as an important update, but never `1.3.0-beta.3`: tell beta users about the next beta directly.
 - **Never reuse or move a tag** once it has been pushed: the update check and anyone's download refer to it.
-- **What the parts mean,** for the app, which doesn't follow SemVer: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for fixes.
+- **What the parts mean,** for the app, which doesn't follow SemVer: MAJOR for a change that needs the user to act (settings that don't carry over, a new plug-in that must be installed again); MINOR for new features; PATCH for a hot fix.
+- **A normal release never raises PATCH,** so that this number stays free for [hot fixes](#hot-fixes). After 1.3.0 comes 1.4.0, even if it has only small fixes.
 
 ### The sign-in plug-in's own version
 
@@ -35,6 +36,8 @@ The numbers say only what works together, not how urgent an update is. When `Req
 ---
 
 ## Steps for a release
+
+A normal release is built from `main` and only gets a tag, no branch. For a hot fix, read [Hot fixes](#hot-fixes) first: its `release/` branch takes the place of `main` in these steps.
 
 ### 1. Before building
 
@@ -58,6 +61,8 @@ The numbers say only what works together, not how urgent an update is. When `Req
 
 ### 2. Build
 
+Build in a new clone, in a folder whose path says nothing about you, such as `C:\WanderLock-build`. The exe contains the full path of the folder it was built in, so a build under your user profile would publish your Windows account name.
+
 Needs the .NET 11 SDK that `global.json` names (11.0.101, or a later 11.0.1xx patch) and the Visual Studio C++ build tools (for the plug-in's Native AOT build). The SDK's patch also decides the .NET runtime built into the exe, so build releases with the latest 11.0.1xx patch, for its security fixes. From the repository root:
 
 ```bash
@@ -75,7 +80,11 @@ The exe is `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x
 2. **It starts:** run it with `--simulate`; the tray icon appears and the three simulated devices are listed. Its menu looks like the picture in the README.
 3. **The plug-in inside it installs:** **Install Unlock Support…** then **Remove Unlock Support…** both report success. Over a plug-in installed by the previous release, the menu offers **Update Unlock Support…**, and after it only **Remove Unlock Support…**.
 4. **The lock screen,** if the sign-in plug-in, its pipe, the installer or the unlock rules changed since the last release: the lock-screen test in [`CREDENTIAL_PROVIDER.md`](../src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) passes with this exe.
-5. **The checksum**, for the release notes:
+5. **No account name in it:** this prints nothing. Searching `WanderLock.exe` itself isn't enough, because the files inside it are compressed.
+   ```powershell
+   Select-String -Path src\WanderLock.Wpf\Lib\bin\Release\net11.0-windows10.0.19041.0\win-x64\WanderLock*.dll -Pattern $env:USERNAME -SimpleMatch -List
+   ```
+6. **The checksum**, for the release notes:
    ```powershell
    Get-FileHash .\WanderLock.exe -Algorithm SHA256
    ```
@@ -114,3 +123,24 @@ Push it only in step 6.
    ```
    Add `--prerelease` for a beta. The asset must end in `.exe`: the update check offers the first `.exe` asset as the download (`UpdateChecker.PickDownload`).
 3. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. For 0.1.0, the last beta is the older build, if it has the Updates menu.
+
+---
+
+## Hot fixes
+
+A hot fix repairs a problem in the latest release that shouldn't wait for the next normal one, such as a security problem. A small fix that can wait goes into `main` as usual, and comes out with the next normal release. Older releases get no hot fixes, because every release needs a higher number than the one before it.
+
+A hot fix is made on a `release/` branch, which exists only once a fix is needed. It is named after the first two numbers: `release/1.3` is for 1.3.1, 1.3.2 and so on.
+
+1. **Create the branch from the release's tag,** if it isn't there yet:
+   ```bash
+   git switch -c release/1.3 v1.3.0
+   git push -u origin release/1.3
+   ```
+   Then give it the same protection as `main`, in the repository's settings on GitHub. The Tests and Changelog checks run for pull requests into any branch. The code scan is certain to run only for `main`, so see whether it starts for the first pull request into `release/1.3`.
+2. **Make the fix there,** with a branch from `release/1.3` and a pull request into it. The same pull request adds the new version to the top of `CHANGELOG.md`, as `## 1.3.1 (2027-01-20)`, with a line for the fix.
+3. **Bring the fix into `main` before publishing the hot fix,** so that the next release can't lose it: cherry-pick its commit onto a branch from `main`, and open a second pull request.
+   - In `CHANGELOG.md`, the 1.3.1 section goes between "Unreleased" and 1.3.0. Don't repeat the fix under "Unreleased".
+   - If `main` doesn't have the problem, bring over only that section.
+   - Write `Fixes #12` in this pull request: GitHub closes an issue only when the merge is into `main`.
+4. **Release 1.3.1** with the [steps above](#steps-for-a-release). The line for important updates follows the same rule as always: it gets the number 1.3.1 only if the hot fix is for a security problem.
