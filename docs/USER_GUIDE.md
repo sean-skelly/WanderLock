@@ -111,6 +111,20 @@ If that doesn't help, click it anyway. The app then recognizes it by its name, a
 - If the stored password was wrong, the app doesn't try again until the next lock. Enter the right one under **Set Password…**.
 - A phone recognized by its name doesn't unlock by default.
 
+### Edge holds back the download
+Edge warns about files that few people have downloaded yet. WanderLock is new and isn't code-signed, so Edge may stop the download and wait for your decision. Until then, the file in your Downloads folder can have a name like "Unconfirmed 12345.crdownload".
+
+1. Make sure that the file comes from [WanderLock's releases page](https://github.com/sean-skelly/WanderLock/releases).
+2. Open Edge's downloads page with **Ctrl+J**, and find `WanderLock.exe`.
+3. Choose **Keep** in the file's **…** menu, and then **Keep anyway**. You may have to open **Show more**, or the arrow next to **Delete**, to see it.
+
+These names and places can differ between versions of Edge. **If a click deletes the file,** download it again and use the keyboard: **Tab** and the arrow keys move between the choices, and **Enter** picks one.
+
+To check that you got the right file, open PowerShell in its folder and run the line below. The result must be the same as the SHA-256 in the release's notes.
+```powershell
+Get-FileHash .\WanderLock.exe
+```
+
 ### Windows warns about the app, or blocks it
 The app isn't code-signed yet, so Windows doesn't know who made it.
 
