@@ -145,5 +145,5 @@ jobs:
           $tags = @(gh release list --limit 1000 --json tagName --jq '.[].tagName')
           if ($LASTEXITCODE -ne 0) { throw 'Could not list the releases.' }
           if ($tags -ccontains "v$env:VERSION") { throw "There is already a release or a draft for v$env:VERSION. Delete the draft first." }
-          $kind = if ($env:VERSION -clike '*-beta.*') { '--prerelease' } else { @() }
+          $kind = @(if ($env:VERSION -clike '*-beta.*') { '--prerelease' }) # always a list: @kind splits a single text into letters
           gh release create "v$env:VERSION" WanderLock.exe --draft @kind --target $env:GITHUB_SHA --title "WanderLock $env:VERSION" --notes-file notes.md
