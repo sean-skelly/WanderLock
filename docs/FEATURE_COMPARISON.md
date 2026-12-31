@@ -50,7 +50,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 |---|---|---|
 | Menu bar app | Tray app with the same padlock icons; the open menu updates every second | ✅ |
 | Launch at Login | **Start with Windows** | ✅ |
-| Script on `away`, `lost`, `unlocked`, `intruded` | The same events and arguments, in PowerShell; `intruded` is called `unlocked-manually` | ✅ |
+| Script on `away`, `lost`, `unlocked`, `intruded` | Script on `away`, `lost`, `back`, `unlocked`, `unlocked-manually` (the Mac's `intruded`), with the same arguments, in PowerShell | ✅ |
 | Checks for updates | The same, but automatic checks are off until you turn them on. Security fixes are marked as important | ✅ |
 | 8 languages | The same 8. Most texts are AI drafts that a speaker of the language still has to check | 🟡 |
 | About box | The same, with the licence and a button for the logs | ✅ |

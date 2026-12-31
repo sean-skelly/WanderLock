@@ -36,22 +36,31 @@ public sealed class EventScriptTests : IDisposable
     private EventScriptCommand Command => new(ScriptPath, "script-host", ["-File", ScriptPath]);
 
     /// <summary>The script, with an engine that reports its locks to it.</summary>
-    private EventScript Create(bool isDryRun = false)
+    private EventScript Create(bool isDryRun = false, bool isLocked = false)
     {
         var script = new EventScript(_monitor, _ble, _launcher.Object, Command, NoLog.Instance);
-        _ = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.Lock()), _settings, script);
+        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
+            Mock.Of<IWorkstation>(w => w.IsSimulated == isDryRun && w.IsLocked == isLocked && w.Lock()), _settings, script);
         return script;
     }
 
-    private void WalkAway()
+    private ProximityAutomationEngine _engine = null!;
+
+    private void Samples(int rssi, int seconds)
     {
-        for (var t = 0; t <= 10; t++)
+        for (var t = 0; t < seconds; t++)
         {
-            _now = TimeSpan.FromSeconds(1000 + t);
-            _monitor.OnSample(Tag, -90);
+            _now += TimeSpan.FromSeconds(1);
+            _monitor.OnSample(Tag, rssi);
         }
     }
+
+    private void WalkAway() => Samples(-90, 11);
+
+    private void ComeBack() => Samples(-55, 5);
+
+    /// <summary>The events the script ran for, in order.</summary>
+    private IEnumerable<string> Events => _launcher.Invocations.Select(i => ((IReadOnlyList<string>)i.Arguments[1]!)[2]);
 
     // ----- Arguments, as documented in the macOS README -----
 
@@ -179,6 +188,145 @@ public sealed class EventScriptTests : IDisposable
         WalkAway();
 
         Assert.Empty(_launcher.Invocations);
+    }
+
+    // ----- back: the device is close again after away or lost -----
+
+    [Fact]
+    public void AReturn_RunsBack_WithTheDeviceThatCameBack()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        WalkAway();
+
+        ComeBack();
+
+        Assert.Equal(["away", "back"], Events);
+        var args = (IReadOnlyList<string>)_launcher.Invocations[1].Arguments[1]!;
+        Assert.Equal(["back", "-55", "Simulated Tag", "12:34:56:78:9A:BC", "-55"], args.Skip(2));
+    }
+
+    [Fact]
+    public void AReturnAfterALostSignal_RunsBack()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        _now += TimeSpan.FromSeconds(31); // no signal for the 30 s timeout
+        _monitor.Tick();
+
+        ComeBack();
+
+        Assert.Equal(["lost", "back"], Events);
+    }
+
+    [Fact]
+    public void Back_RunsOnceForEachTimeAway_NotEachTimeTheSignalGoesUpAndDown()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        WalkAway();
+        ComeBack();
+        for (var i = 0; i < 5; i++)
+        {
+            Samples(-90, 1); // weak, but not for long enough to count as away
+            ComeBack();
+        }
+        Assert.Equal(["away", "back"], Events);
+
+        WalkAway();
+        ComeBack();
+
+        Assert.Equal(["away", "back", "away", "back"], Events);
+    }
+
+    [Fact]
+    public void AReturn_RunsBack_AlsoIfOnlyTheDisplayWasTurnedOff()
+    {
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        WalkAway();
+
+        ComeBack();
+
+        Assert.Equal(["away", "back"], Events);
+    }
+
+    [Fact]
+    public void AReturn_DoesNotRunBack_IfTheAppDidNotLock()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create(isLocked: true); // Win+L: the script didn't hear about it either
+        WalkAway();
+
+        ComeBack();
+
+        Assert.Empty(Events);
+    }
+
+    [Fact]
+    public void AReturn_AfterSigningInByHand_StillRunsBack()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        var script = Create();
+        WalkAway();
+        script.UnlockedManually(); // the phone is still too far away
+
+        ComeBack();
+
+        Assert.Equal(["away", "unlocked-manually", "back"], Events);
+    }
+
+    [Fact]
+    public void AReturn_AfterSleep_RunsBack()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create();
+        WalkAway();
+        _engine.Suspend();
+        _now += TimeSpan.FromHours(1);
+        _engine.Resume();
+
+        ComeBack();
+
+        Assert.Equal(["away", "back"], Events);
+    }
+
+    [Fact]
+    public void DryRun_DoesNotRunBack()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        Create(isDryRun: true);
+        WalkAway();
+
+        ComeBack();
+
+        Assert.Empty(Events);
+    }
+
+    [Fact]
+    public void TheEventsAreListed_ForTheGuideAndTheExample()
+    {
+        Assert.Equal(["away", "lost", "back", "unlocked", "unlocked-manually"], EventScript.Events);
+    }
+
+    [Fact]
+    public void TheUserGuide_NamesEveryEvent()
+    {
+        var guide = File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, "docs", "USER_GUIDE.md"));
+
+        Assert.All(EventScript.Events, name => Assert.Contains($"| `{name}` |", guide));
+    }
+
+    [Fact]
+    public void ALockReportedAgain_DoesNotRunTheScriptAgain()
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        var script = Create();
+
+        script.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, Tag, -90, IsRepeat: true));
+
+        Assert.Empty(_launcher.Invocations); // the user left once
     }
 
     [Fact]

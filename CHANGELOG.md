@@ -5,6 +5,8 @@ What is new in each version of WanderLock, for the people who use it. The newest
 ## Unreleased
 
 - **Knows more Macs by name,** such as the MacBook Neo.
+- **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
+- **Your own script can react when you come back.** It runs with `back` when your phone is close again after the app locked the PC or turned off the display, even without unlock support. See [Run your own script](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#run-your-own-script).
 - **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
 
 ## 0.1.0 (2026-12-30)

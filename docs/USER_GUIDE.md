@@ -186,8 +186,11 @@ If there is a PowerShell script at `%APPDATA%\WanderLock\event-actions.ps1`, the
 |---|---|
 | `away` | You walked away, and the app locked the PC or turned off the display |
 | `lost` | The same, because the signal was lost |
-| `unlocked` | The app unlocked the PC |
+| `back` | Your device is close again after `away` or `lost`. The PC may still be locked |
+| `unlocked` | The app unlocked the PC. `back` comes first |
 | `unlocked-manually` | Someone unlocked the PC by hand while **Unlock the PC** was on. That can be you |
+
+`back` works without unlock support, and runs once for each time you were away. If you sign in by hand before your phone is close enough, it comes after that. **It only means that the device is near, not who has it or that you are at the PC.** So use it for things like the lights, not for anything that should stay closed to others.
 
 | Argument | Value, or empty if there is none |
 |---|---|
@@ -205,7 +208,7 @@ $list = "$env:APPDATA\WanderLock\events.txt"
 switch ($args[0]) {
     'away'     { Add-Content $list "$(Get-Date -Format s) Walked away with $($args[2])" }
     'lost'     { Add-Content $list "$(Get-Date -Format s) Lost the signal of $($args[2])" }
-    'unlocked' { Add-Content $list "$(Get-Date -Format s) Came back with $($args[2])" }
+    'back'     { Add-Content $list "$(Get-Date -Format s) Came back with $($args[2])" }
 }
 ```
 

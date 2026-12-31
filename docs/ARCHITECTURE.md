@@ -108,7 +108,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
-| `EventScript` | Runs the user's script on `away`, `lost`, `unlocked` and `unlocked-manually`, with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event-actions.ps1`) |
+| `EventScript` | Runs the user's script on `away`, `lost`, `back`, `unlocked` and `unlocked-manually` (`EventScript.Events`), with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event-actions.ps1`) |
 | `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths and addresses; nothing with the simulated devices |
 | `RunLog` | The log's lines about the run itself: its start, its end, and at the next start that the last run had no end (a crash, ended by force, or the PC going off) |
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |
@@ -165,9 +165,9 @@ The decision path runs in a written order: the monitor reports each presence upd
 1. `WinRtAdvertisementSource` reports the sender (`BleSender`), RSSI, name, services and manufacturer data to `BleService`.
 2. `BleService` drops Exposure Notification beacons, recognises a device followed by name under its current address, updates the device list and names, and reports an `RssiSample(deviceId, rssi)` to its listener.
 3. `ProximityAutomationHost` passes the sample to `ProximityMonitor.OnSample`, which updates that device's evidence and deadlines. A sample that counts also goes to `SignalLog`.
-4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then does what is ticked under When Away: lock, then turn the display off, or either alone. If the lock does not work (Windows refuses the lock), nothing is reported and the engine tries again each second while the lock rule holds.
+4. When the lock rule is met (all or any devices away, or the signal lost), the monitor reports a presence update to the engine; the engine checks once a second until a lock is confirmed (idle time, already locked) and then does what is ticked under When Away: lock, then turn the display off, or either alone. If the lock does not work (Windows refuses the lock), nothing is reported and the engine tries again each second while the lock rule holds. If Windows accepts it, that only means the lock was started: when no session lock is reported within 5 seconds (`WindowsWorkstation.ConfirmWithin`), Windows is asked, and if the PC is still open the engine takes the report back (`LockDelay.Unfinished`) and tries again.
 5. The engine tells the unlocker, then the reactions (`AutomaticallyLocked`: reason, outcome, device, RSSI, `IsSimulated`): the status line, notifier, media pauser and event script, ignoring simulated locks where they would act on the PC.
-6. When the device is stably close again the engine reports `UserReturned`; if the PC wasn't locked, it first wakes the display when Wake the Display is on. The lock toast is removed.
+6. When the device is stably close again the engine reports `UserReturned`, once for each lock, with the `AwayAction` it ends (script `back`, unless that was simulated); if the PC wasn't locked, it first wakes the display when Wake the Display is on. The lock toast is removed.
 
 ### From return to unlock
 
