@@ -83,6 +83,10 @@ The exe is then in `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041
 | [`CREDENTIAL_PROVIDER.md`](./src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in, and testing it safely |
 | [`LOCALIZATION.md`](./src/WanderLock.Model/Docs/LOCALIZATION.md) | Languages and translating |
 
+## Conduct
+
+Everyone who takes part follows the [Code of Conduct](./CODE_OF_CONDUCT.md). It also says how to report a problem privately.
+
 ## Personal details
 
 Issues, pull requests, commits and branch names are public, or will be. Leave out Bluetooth addresses, device names, email addresses, account and computer names, passwords and local paths. Use "MyPhone" and `00:11:22:33:44:55` in examples, and a GitHub no-reply address for commits.
