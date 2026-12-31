@@ -10,6 +10,7 @@ public sealed class AutomationViewModel : IAutomationReaction
     private readonly IStrings _strings;
     private readonly Func<DateTime> _clock;
     private (DateTime At, string What, string Why)? _lastLock;
+    private (DateTime At, string What, string Why)? _lockBefore; // in case the last one comes to nothing
     private (DateTime At, string What, string For)? _lastUnlock;
 
     /// <param name="clock">Local wall-clock time, for the times of the last lock and unlock (default <see cref="DateTime.Now"/>).</param>
@@ -50,8 +51,7 @@ public sealed class AutomationViewModel : IAutomationReaction
     /// <summary>Bring the times up to date (they gain the date once they are from an earlier day).</summary>
     public void Refresh()
     {
-        if (_lastLock is { } locked)
-            LastLockText = $"{locked.What}: {TimeOf(locked.At)}, {locked.Why}";
+        LastLockText = _lastLock is { } locked ? $"{locked.What}: {TimeOf(locked.At)}, {locked.Why}" : "";
         if (_lastUnlock is { } unlocked)
             LastUnlockText = $"{unlocked.What}: {TimeOf(unlocked.At)} ({unlocked.For})";
     }
@@ -107,11 +107,22 @@ public sealed class AutomationViewModel : IAutomationReaction
         SetAction($"{action} ({ReasonText(locked.Reason)}: {DeviceName(locked.Device)}{rssi})", hasItsOwnLine: true);
 
         // The time is added in Refresh, which also adds the date once the lock is from an earlier day.
+        _lockBefore = _lastLock;
         _lastLock = (_clock(), $"{what}{DryRunSuffix}", $"{ReasonText(locked.Reason)} ({DeviceName(locked.Device)}{rssi})");
         Refresh();
     }
 
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay)
+    /// <summary>Take back a lock that came to nothing; it is reported again once the PC is locked.</summary>
+    public void LockDelayed(DelayedAwayAction delayed)
+    {
+        if (delayed.Cause != LockDelay.Unfinished)
+            return;
+        _lastLock = _lockBefore;
+        SetAction("");
+        Refresh();
+    }
+
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
     {
         var device = DeviceName(update.Device);
         SetAction(wokeDisplay

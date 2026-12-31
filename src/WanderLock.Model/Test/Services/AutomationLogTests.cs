@@ -7,6 +7,7 @@ public class AutomationLogTests
 {
     private static readonly Guid Phone = Guid.NewGuid();
     private static readonly Guid Tag = Guid.NewGuid();
+    private static readonly AwayAction Left = new(AwayReason.Away, AwayOutcome.SessionLocked, Phone, -72);
 
     private readonly Mock<ILog> _log = new();
     private readonly Settings _settings = new() { AwayRssiThreshold = -70, BackRssiThreshold = -65, SignalTimeout = 60_000 };
@@ -94,12 +95,20 @@ public class AutomationLogTests
         Assert.StartsWith("Windows refused to lock, trying again", Line());
     }
 
+    [Fact]
+    public void ALockThatCameToNothing_IsNamed()
+    {
+        _automation.LockDelayed(new DelayedAwayAction(LockDelay.Unfinished, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -72));
+
+        Assert.StartsWith("Windows accepted the lock, but the PC isn't locked, trying again: device 1 away", Line());
+    }
+
     [Theory]
     [InlineData(false, "Back: device 1, -58 dBm (limit -65 dBm)")]
     [InlineData(true, "Back: device 1, -58 dBm (limit -65 dBm); woke the display")]
     public void AReturn_IsNamed(bool wokeDisplay, string expected)
     {
-        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), wokeDisplay);
+        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, wokeDisplay);
 
         Assert.Equal(expected, Line());
     }
@@ -107,9 +116,9 @@ public class AutomationLogTests
     [Fact]
     public void Devices_KeepTheirNumbers()
     {
-        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), false);
-        _automation.UserReturned(new PresenceUpdate(true, false, Tag, -58), false);
-        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), false);
+        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, false);
+        _automation.UserReturned(new PresenceUpdate(true, false, Tag, -58), Left, false);
+        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, false);
 
         Assert.Equal(["device 1", "device 2", "device 1"],
             _log.Invocations.Select(i => ((string)i.Arguments[1]!).Split(": ")[1].Split(',')[0]));

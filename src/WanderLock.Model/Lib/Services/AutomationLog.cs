@@ -32,13 +32,16 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
     public void LockDelayed(DelayedAwayAction delayed)
     {
         var held = delayed.Outcome == AwayOutcome.DisplayOff ? "Display not turned off yet" : "Not locked yet";
-        var what = delayed.Cause == LockDelay.Refused
-            ? "Windows refused to lock, trying again"
-            : FormattableString.Invariant($"{held}, the PC is in use (idle for {IdleSeconds} s)");
+        var what = delayed.Cause switch
+        {
+            LockDelay.Refused => "Windows refused to lock, trying again",
+            LockDelay.Unfinished => "Windows accepted the lock, but the PC isn't locked, trying again",
+            _ => FormattableString.Invariant($"{held}, the PC is in use (idle for {IdleSeconds} s)"),
+        };
         _log.Info($"{what}: {_devices.Of(delayed.Device)} {Why(delayed.Reason, delayed.Rssi)}");
     }
 
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay) =>
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) =>
         _log.Info($"Back: {_devices.Of(update.Device)}, {Signal(update.Rssi, _settings().BackRssiThreshold)}{(wokeDisplay ? "; woke the display" : "")}");
 
     public void SessionLocked(bool byApp) =>

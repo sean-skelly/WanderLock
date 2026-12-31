@@ -66,8 +66,15 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
         _toasts.Show(LockTag, title, text);
     }
 
+    // It says that the PC has been locked, which turned out not to be so.
+    public void LockDelayed(DelayedAwayAction delayed)
+    {
+        if (delayed.Cause == LockDelay.Unfinished)
+            _toasts.Remove(LockTag);
+    }
+
     // As on macOS: the notification is only about the time away.
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay) => _toasts.Remove(LockTag);
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) => _toasts.Remove(LockTag);
 
     private void OnBluetoothAvailabilityChanged(object? sender, EventArgs e)
     {

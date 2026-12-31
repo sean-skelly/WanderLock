@@ -181,8 +181,11 @@ public sealed class ProximityUnlocker : IDisposable
     private void TryUnlock()
     {
         var now = _clock();
-        if (_lock is null && _workstation.IsLocked && !_workstation.IsSimulated)
-            _lock = new SessionLock(LockKind.Other, now); // locked before the app knew (e.g. started on a locked session)
+        // Locked before the app knew (e.g. started on a locked session). Not while Windows has yet to report the app's
+        // own lock: it may come to nothing, and the next try must not be taken for someone else's.
+        var awaitsOwnLock = _appLockedAt is { } at && now - at <= AppLockWindow;
+        if (_lock is null && !awaitsOwnLock && _workstation.IsLocked && !_workstation.IsSimulated)
+            _lock = new SessionLock(LockKind.Other, now);
         if (_lock is not { } current)
             return;
         var settings = _settings();

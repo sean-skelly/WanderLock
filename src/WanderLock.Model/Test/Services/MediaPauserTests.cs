@@ -195,19 +195,20 @@ public class MediaPauserTests
     {
         (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         var pauser = Create();
+        var left = new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, Phone, -90);
         Samples(-90, 0, 10); // display off, media paused
         _media.Hidden.Add("Edge");
         _duringWait = wait =>
         {
-            pauser.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, Phone, -90, IsSimulated: false));
+            pauser.AutomaticallyLocked(left);
             _media.Hidden.Clear();
         };
         var back = new PresenceUpdate(true, false, Phone, -50);
 
-        pauser.UserReturned(back, wokeDisplay: true);
+        pauser.UserReturned(back, left, wokeDisplay: true);
         Assert.Equal(["Spotify"], _media.Resumed);
 
-        pauser.UserReturned(back, wokeDisplay: true);
+        pauser.UserReturned(back, left, wokeDisplay: true);
         Assert.Equal(["Spotify", "Edge"], _media.Resumed);
     }
     [Fact]
