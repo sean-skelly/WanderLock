@@ -3,7 +3,7 @@ namespace WanderLock.Services;
 /// <summary>
 /// When automatic update checks run, as in the macOS app: at startup (<c>applicationDidFinishLaunching</c>) and
 /// two seconds after each unlock (<c>onUnlock</c>). <see cref="UpdateChecker.CheckIfDueAsync"/> decides whether
-/// GitHub is actually contacted.
+/// GitHub is actually contacted. Only the running app hears a click on the notification, so it goes when the app quits.
 /// </summary>
 /// <param name="delay">Waits before the check after an unlock; <see cref="Task.Delay(TimeSpan, CancellationToken)"/> by default.</param>
 public sealed class AutomaticUpdateChecks(UpdateChecker checker, Func<TimeSpan, CancellationToken, Task>? delay = null) : IAutomationReaction, IDisposable
@@ -19,11 +19,15 @@ public sealed class AutomaticUpdateChecks(UpdateChecker checker, Func<TimeSpan, 
     /// <summary>The most recent automatic check, for tests and shutdown.</summary>
     public Task LastCheck { get; private set; } = Task.CompletedTask;
 
-    /// <summary>Run the startup check; from then on, check after each unlock too.</summary>
+    /// <summary>
+    /// Run the startup check; from then on, check after each unlock too. A notification that an earlier run left, because it
+    /// didn't end with Quit, goes first.
+    /// </summary>
     public Task StartAsync()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _started = true;
+        _checker.RemoveNotification();
         return LastCheck = RunAsync(TimeSpan.Zero);
     }
 
@@ -34,6 +38,8 @@ public sealed class AutomaticUpdateChecks(UpdateChecker checker, Func<TimeSpan, 
         _disposed = true;
         _stop.Cancel();
         _stop.Dispose();
+        if (_started)
+            _checker.RemoveNotification();
     }
 
     public void SessionUnlocked()

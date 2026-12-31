@@ -40,7 +40,7 @@ public sealed class UpdateCheckerTests
             .ReturnsAsync(System.Text.Json.JsonSerializer.Serialize(new { tag_name = tag, html_url = ReleaseUrl, body = notes }));
 
     private void VerifyToasts(string text, int times) =>
-        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", text), Times.Exactly(times));
+        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", text, It.IsAny<Action?>()), Times.Exactly(times));
 
     // --- The log ---
 
@@ -209,7 +209,7 @@ public sealed class UpdateCheckerTests
     {
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action?>()), Times.Never());
     }
 
     [Fact]
@@ -283,6 +283,23 @@ public sealed class UpdateCheckerTests
         VerifyToasts("Update is available.", 1);
         // The macOS app stops checking here; this one goes on, as the next update may be important.
         _source.Verify(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
+    public async Task TheNotification_IsGivenWhatAClickDoes() // UPD-25
+    {
+        var clicks = 0;
+        Action? onClick = null;
+        _toasts.Setup(t => t.Show(UpdateChecker.ToastTag, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action?>()))
+            .Callback<string, string, string, Action?>((_, _, _, clicked) => onClick = clicked);
+        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", DownloadTypes, () => _now, _toasts.Object, TestStrings.English, _log.Object,
+            notificationClicked: () => clicks++);
+
+        await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(0, clicks);
+
+        onClick?.Invoke();
+        Assert.Equal(1, clicks);
     }
 
     [Fact]
@@ -465,7 +482,7 @@ public sealed class UpdateCheckerTests
         await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
-        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never());
+        _toasts.Verify(t => t.Show(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Action?>()), Times.Never());
     }
 
     [Fact]
@@ -502,7 +519,7 @@ public sealed class UpdateCheckerTests
         await checker.CheckIfDueAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal("v1.3.0", checker.PendingUpdate?.Version);
-        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", "Update is available."), Times.Once());
+        _toasts.Verify(t => t.Show(UpdateChecker.ToastTag, "WanderLock", "Update is available.", It.IsAny<Action?>()), Times.Once());
     }
 
     // --- The pending update ---

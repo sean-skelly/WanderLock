@@ -26,6 +26,7 @@ public sealed partial class TrayIcon : IDisposable
     // Polls Shift while the menu is open: a menu gets no key events for a modifier key alone.
     private readonly System.Windows.Forms.Timer _shiftTimer = new() { Interval = 100 };
     private TrayIconState? _shownState;
+    private Action? _balloonClicked;
     private bool _disposed;
 
     public TrayIcon(TrayMenuViewModel viewModel, ILog log)
@@ -58,6 +59,7 @@ public sealed partial class TrayIcon : IDisposable
 
         _notifyIcon = new NotifyIcon { ContextMenuStrip = _menu };
         _notifyIcon.MouseUp += OnMouseUp;
+        _notifyIcon.BalloonTipClicked += (_, _) => _balloonClicked?.Invoke();
         Refresh();
         _notifyIcon.Visible = true;
     }
@@ -87,14 +89,16 @@ public sealed partial class TrayIcon : IDisposable
     }
 
     /// <summary>Show a notification from the icon, e.g. to point first-time users at the tray.</summary>
-    public void ShowHint(string title, string text) =>
-        _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
+    public void ShowHint(string title, string text) => Notify(title, text, clicked: null);
 
     /// <summary>A balloon tip: the fallback when Windows toasts fail (a balloon can't be withdrawn).</summary>
-    public void Notify(string title, string text)
+    /// <param name="clicked">Called when it is clicked; null to do nothing then.</param>
+    public void Notify(string title, string text, Action? clicked)
     {
-        if (!_disposed)
-            _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
+        if (_disposed)
+            return;
+        _balloonClicked = clicked;
+        _notifyIcon.ShowBalloonTip(5000, title, text, ToolTipIcon.Info);
     }
 
     public void Dispose()

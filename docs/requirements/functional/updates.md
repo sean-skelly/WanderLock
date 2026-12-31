@@ -26,6 +26,8 @@ A rule's number is never changed or used again. Tests name the rule they check; 
 - **UPD-7:** When an automatic check finds a new version, the app must show a notification and mark **Updates** in the menu. It must not repeat the notification until it is started again.
 - **UPD-8:** The app must not download or install anything by itself. It opens the download or the release's page only when the user chooses that.
 - **UPD-9:** The app must open only links that lead to GitHub over HTTPS.
+- **UPD-25:** Clicking the notification about a new version must do the same as **Check for Updates…**. It asks GitHub again, because the notification can be days old.
+- **UPD-26:** The notification must go away when the app quits, because only the running app can answer a click. If one is left from an earlier run, the app must remove it when it starts.
 
 ## Important updates
 

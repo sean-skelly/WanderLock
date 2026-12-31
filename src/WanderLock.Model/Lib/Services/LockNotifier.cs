@@ -6,7 +6,8 @@ namespace WanderLock.Services;
 public interface IToastNotifier
 {
     /// <summary>Show a notification, replacing any shown with the same tag.</summary>
-    void Show(string tag, string title, string text);
+    /// <param name="clicked">What a click on it does, called on the UI thread, and only while the app runs; null for nothing.</param>
+    void Show(string tag, string title, string text, Action? clicked = null);
 
     /// <summary>Remove the notification with this tag, if it is still shown or in Notification Center.</summary>
     void Remove(string tag);

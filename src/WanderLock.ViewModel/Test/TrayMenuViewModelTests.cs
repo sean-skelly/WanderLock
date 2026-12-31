@@ -22,6 +22,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     private SettingsBinding? _binding;
     private readonly Mock<IReleaseSource> _releases = new();
     private UpdateChecker _updates = null!;
+    private RequestedUpdateCheck _updateCheck = null!;
 
     public TrayMenuViewModelTests() => Create(new BleService(new SimulatedAdvertisementSource(), NoLog.Instance));
 
@@ -44,7 +45,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     }
 
     private void CreateTray() =>
-        _tray = new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object, _passwords.Object);
+        _tray = new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _updateCheck, _unlockSupport.Object, _passwords.Object);
 
     /// <summary>Rebuild the menu with update checks on (they are off in the default fixture).</summary>
     private void UseUpdates(bool enabled = true, string release = "v1.3.0", string notes = "")
@@ -52,6 +53,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
             $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r","body":"{{notes}}"}""");
         _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", [".exe", ".msi"], () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance, enabled);
+        _updateCheck = new RequestedUpdateCheck(_updates, _host.Object);
         CreateTray();
     }
 
@@ -1519,7 +1521,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Menu_UsesTheLanguageItIsGiven()
     {
         var german = new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));
-        var tray = new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, german, _updates, _unlockSupport.Object, _passwords.Object);
+        var tray = new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, german, _updates, _updateCheck, _unlockSupport.Object, _passwords.Object);
 
         var texts = tray.BuildMenu().Select(i => i.Text).ToList();
 
@@ -1531,16 +1533,18 @@ public sealed class TrayMenuViewModelTests : IDisposable
     public void Constructor_RejectsNullArguments()
     {
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(null!, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object, _passwords.Object));
+            new TrayMenuViewModel(null!, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _updateCheck, _unlockSupport.Object, _passwords.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, null!, TestStrings.English, _updates, _unlockSupport.Object, _passwords.Object));
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, null!, TestStrings.English, _updates, _updateCheck, _unlockSupport.Object, _passwords.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, null!, _updates, _unlockSupport.Object, _passwords.Object));
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, null!, _updates, _updateCheck, _unlockSupport.Object, _passwords.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, null!, _unlockSupport.Object, _passwords.Object));
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, null!, _updateCheck, _unlockSupport.Object, _passwords.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, null!, _passwords.Object));
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, null!, _unlockSupport.Object, _passwords.Object));
         Assert.Throws<ArgumentNullException>(() =>
-            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _unlockSupport.Object, null!));
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _updateCheck, null!, _passwords.Object));
+        Assert.Throws<ArgumentNullException>(() =>
+            new TrayMenuViewModel(_ble, _devices, new NearbyIdentifier(_ble), _settings, _monitor, _automation, _launch, _host.Object, TestStrings.English, _updates, _updateCheck, _unlockSupport.Object, null!));
     }
 }
