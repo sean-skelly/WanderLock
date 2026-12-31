@@ -117,7 +117,7 @@ public class AutomationLogTests
 
     [Theory]
     [InlineData(true, "Windows reports the PC locked, by the app")]
-    [InlineData(false, "Windows reports the PC locked, not by the app: Win+L, Windows itself or another program")]
+    [InlineData(false, "Windows reports the PC locked, not by the app: Win+L, Windows itself or another program; PC idle for 21 s")]
     public void ALockWindowsReports_SaysWhetherItWasTheApps(bool byApp, string expected)
     {
         _automation.SessionLocked(byApp);

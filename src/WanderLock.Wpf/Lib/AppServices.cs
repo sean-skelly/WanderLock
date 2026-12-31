@@ -124,7 +124,7 @@ public sealed class AppServices : IDisposable
             // The rest of the decision path: the engine and the unlocker
             Engine = Own(new ProximityAutomationEngine(Monitor, idle, Workstation, Settings.Settings,
                 Reactions));
-            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display,
+            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display, idle,
                 new PipeUnlockRequester(), UnlockSupport, Passwords, MonotonicClock.Now, settings, Reactions));
 
             // The saved monitored and followed devices go to Bluetooth, and the settings to the engine, now and after

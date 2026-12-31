@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.

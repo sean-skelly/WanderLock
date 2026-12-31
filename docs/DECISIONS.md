@@ -79,6 +79,17 @@ Replaced by 15.
 ### 15. After Win+L or an idle lock
 The device must have gone away and come back before the app unlocks; otherwise a phone on the desk would undo every Win+L. *If Locked Another Way* offers two other choices: unlock when someone wakes the screen, or never. Nothing wakes the display for a lock that may not be undone yet.
 
+A device that was already away when Windows locked the PC also counts as gone, but only if nobody was using the PC. Someone who presses Win+L with a weak signal is still there, and the PC must not unlock by itself when the signal improves.
+
+"In use" means the same as before the app's own locks (decision 24): the PC must have been unused for the time under *Prevent Locking While PC Is in Use* and for *Away After*, and without any signal for the *No-Signal Timeout*. This holds even if those locks are turned off. A lock that the app may hear about late, because it hung or the PC slept, doesn't count, since the idle time then says nothing about the moment of the lock.
+
+**Turned down:**
+
+- *A time of its own, such as 1 minute:* a second meaning of "in use" would be harder to explain.
+- *Only the in-use time:* it can be as short as 5 seconds. A phone can go quiet next to someone who reads for a moment and then closes the lid, which locks the PC without a key press.
+
+**What remains:** if the signal is weak or gone, and someone at the PC doesn't touch it for longer than that before closing the lid, the PC can unlock when the signal is back.
+
 ### 24. Preventing false locks while the PC is in use
 *Prevent Locking While PC Is in Use* keeps the PC from locking at random while someone sits at it with a weak signal. It isn't meant to decide how fast the PC locks after they leave; *Away After* does that. So its longest choice is 1 minute, and both are 15 seconds by default. *Away After* is 5 seconds on the Mac; at 15, a short dip in the signal doesn't lock the PC.
 
