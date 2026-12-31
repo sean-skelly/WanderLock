@@ -13,8 +13,11 @@ public sealed record WindowsAppFiles(string Settings, string Passwords, string E
     /// <c>%APPDATA%\WanderLock</c>, but the logs in <see cref="WindowsLogFolder"/> and the passwords with the plug-in.
     /// </summary>
     public static WindowsAppFiles Default { get; } = Beside(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WanderLock", "settings.json"))
-        with { Logs = WindowsLogFolder.DefaultPath, Passwords = PasswordVault.DefaultFolder };
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WanderLock", "settings.json")) with
+    {
+        Logs = WindowsLogFolder.DefaultPath,
+        Passwords = PasswordVault.DefaultFolder,
+    };
 
     /// <summary>Everything in the folder of this settings file, so that a test never touches the user's own files.</summary>
     public static WindowsAppFiles Beside(string settingsFile)

@@ -162,7 +162,7 @@ public class Settings
 
     /// <summary>
     /// Whether to look for updates without being asked; only the user turns it on. The first betas saved another setting
-    /// for this, as on (<see cref="Services.RetiredSettings"/>)
+    /// for this, as on (<see cref="RetiredSettings"/>)
     /// </summary>
     public bool CheckForUpdatesAutomatically { get; set; } = false;
 
@@ -323,7 +323,7 @@ public sealed record FollowedDevice(string Name, ushort? CompanyId, string Model
 /// <param name="Version">The release tag, e.g. "v1.3.0".</param>
 /// <param name="DownloadUrl">Its installer, if the release has one.</param>
 /// <param name="ReleaseUrl">Its release page.</param>
-/// <param name="ImportantBefore">The versions it is important for, as <see cref="Services.ImportantUpdateLine.Read"/> gives them; empty
+/// <param name="ImportantBefore">The versions it is important for, as <see cref="ImportantUpdateLine.Read"/> gives them; empty
 /// if none. Not simply yes or no: another version of the app may be running when it is read.</param>
 public sealed record PendingUpdate(string Version, string? DownloadUrl, string ReleaseUrl, string ImportantBefore = "")
 {

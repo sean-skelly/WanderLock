@@ -1,5 +1,3 @@
-using Moq;
-
 namespace WanderLock.Test.Services;
 
 /// <summary>
