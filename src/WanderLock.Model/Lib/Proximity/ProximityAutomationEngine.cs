@@ -5,8 +5,10 @@ namespace WanderLock.Proximity;
 /// </summary>
 /// <param name="Reason">Why; never <see cref="AwayReason.None"/>.</param>
 /// <param name="Outcome">What came of it (in a dry run: would have); never <see cref="AwayOutcome.None"/>.</param>
+/// <param name="IsRepeat">The user left once, but this lock was reported before: Windows didn't finish the first one
+/// (<see cref="LockDelay.Unfinished"/>).</param>
 public sealed record AwayAction(AwayReason Reason, AwayOutcome Outcome, Guid? Device, int? Rssi,
-    bool IsSimulated = false)
+    bool IsSimulated = false, bool IsRepeat = false)
 {
     public AwayReason Reason { get; } = Reason != AwayReason.None
         ? Reason
@@ -26,6 +28,11 @@ public enum LockDelay
     PcInUse,
     /// <summary>Windows refused the lock; each tick tries again.</summary>
     Refused,
+    /// <summary>
+    /// Windows accepted the lock, and it was reported, but the PC didn't lock. The engine tries again, and reports the
+    /// lock once more when the PC really is locked (<see cref="AwayAction.IsRepeat"/>).
+    /// </summary>
+    Unfinished,
 }
 
 /// <summary>A lock that is due but held up.</summary>
@@ -72,6 +79,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
     private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
     private AwayOutcome _lastOutcome; // of the lock the user hasn't returned from yet; None without one
+    private AwayAction? _unconfirmedLock; // Windows accepted it, but hasn't said yet that the PC is locked
+    private bool _isRepeating; // the lock reported last came to nothing, and the next one replaces it
     private bool _disposed;
 
     /// <param name="reactions">Told about each lock and return, after the unlocker.</param>
@@ -121,9 +130,40 @@ public sealed class ProximityAutomationEngine : IDisposable
     public void Tick()
     {
         _monitor.Tick();
+        CheckLastLock();
         ResumeLockChecksIfDue();
         if (_lockChecksActive)
             EvaluateAutomaticLock();
+    }
+
+    /// <summary>
+    /// Windows only starts a lock. If it came to nothing, start the lock checks again: nothing else would, since the
+    /// device stays away.
+    /// </summary>
+    private void CheckLastLock()
+    {
+        if (_unconfirmedLock is not { } last)
+            return;
+        var progress = _workstation.CheckLock();
+        if (progress == LockProgress.Started)
+            return;
+        _unconfirmedLock = null;
+
+        if (progress != LockProgress.Failed)
+        {
+            if (!_isRepeating)
+                return;
+            _isRepeating = false;
+            _reactions.AutomaticallyLocked(last with { IsRepeat = true });
+        }
+        else if (_monitor.IsAway && _settings.LockWhenAway)
+        {
+            (_pendingLockDevice, _pendingLockRssi) = (last.Device, last.Rssi);
+            _lockChecksActive = true;
+            if (!_isRepeating)
+                ReportDelay(LockDelay.Unfinished, last.Reason);
+            _isRepeating = true;
+        }
     }
 
     private void ResumeLockChecksIfDue()
@@ -211,7 +251,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     }
 
     /// <summary>
-    /// Lock, and report it if it worked. If not, the lock checks go on, so the next tick tries again.
+    /// Lock, and report it if it worked. If not, the lock checks go on, so the next tick tries again. The reactions
+    /// don't hear of a repeated lock until it is confirmed (<see cref="CheckLastLock"/>): they were told once already.
     /// </summary>
     private void Act(AwayReason reason)
     {
@@ -223,10 +264,14 @@ public sealed class ProximityAutomationEngine : IDisposable
         }
 
         var locked = new AwayAction(reason, outcome, _pendingLockDevice, _pendingLockRssi, _workstation.IsSimulated);
+        var isRepeat = _isRepeating && outcome == AwayOutcome.SessionLocked;
         CancelLockChecks();
+        _isRepeating = isRepeat;
         _lastOutcome = outcome;
+        _unconfirmedLock = outcome == AwayOutcome.SessionLocked ? locked : null;
         _next.Current.AutomaticallyLocked?.Invoke(locked);
-        _reactions.AutomaticallyLocked(locked);
+        if (!isRepeat)
+            _reactions.AutomaticallyLocked(locked);
     }
 
     private void ReportDelay(LockDelay cause, AwayReason reason)
@@ -269,6 +314,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         _lockResumesAt = null;
         _lockChecksActive = false;
         _reportedDelay = LockDelay.None;
+        _isRepeating = false;
         _pendingLockDevice = null;
         _pendingLockRssi = null;
     }

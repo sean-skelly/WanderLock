@@ -39,7 +39,12 @@ public class ProximityAutomationEngineTests
         public bool LockWorks { get; set; } = true;
         public bool IsSimulated { get; set; }
         public bool IsLocked { get; set; }
-        public bool Lock() { LockCount++; IsLocked = LockWorks; return LockWorks; }
+        public LockProgress Progress { get; set; }
+        public bool Lock() { LockCount++; IsLocked = LockWorks; Progress = LockWorks ? LockProgress.Started : LockProgress.None; return LockWorks; }
+        public LockProgress CheckLock() => Progress;
+
+        /// <summary>Windows accepted the lock, but the session stays open.</summary>
+        public void TheLockCameToNothing() => (IsLocked, Progress) = (false, LockProgress.Failed);
         public void TurnOffDisplay() => DisplayOffCount++;
         public void WakeDisplay() => DisplayOnCount++;
     }
@@ -525,6 +530,150 @@ public class ProximityAutomationEngineTests
 
         Assert.Equal(tries, _workstation.LockCount);
         Assert.Empty(_returns); // nothing was locked, so there is nothing to return to
+    }
+
+    // ----- A lock that Windows accepts, but doesn't finish -----
+
+    [Fact]
+    public void ALockThatCameToNothing_IsTriedAgain_UntilThePcIsLocked()
+    {
+        Samples(-90, 0, 10);
+        TickAt(11);
+        Assert.Equal(1, _workstation.LockCount); // Windows still has time
+
+        _workstation.TheLockCameToNothing();
+        TickAt(15);
+        Assert.Equal(2, _workstation.LockCount);
+        _workstation.TheLockCameToNothing();
+        TickAt(20);
+        Assert.Equal(3, _workstation.LockCount);
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(21);
+        TickAt(60);
+        Assert.Equal(3, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_IsSaidOnce_AndReportedAgainOnceThePcIsLocked()
+    {
+        Samples(-90, 0, 10);
+        var first = Assert.Single(_locks);
+        Assert.False(first.IsRepeat);
+
+        for (var t = 15; t <= 30; t += 5)
+        {
+            _workstation.TheLockCameToNothing();
+            TickAt(t);
+        }
+        _reactions.Verify(r => r.LockDelayed(new DelayedAwayAction(LockDelay.Unfinished, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -90)), Times.Once);
+        Assert.Single(_locks); // a further try is no news until it works
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(31);
+        TickAt(32);
+        Assert.Equal([first, first with { IsRepeat = true }], _locks);
+    }
+
+    [Fact]
+    public void ALockThatWorks_IsReportedOnce()
+    {
+        Samples(-90, 0, 10);
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(11);
+        TickAt(12);
+
+        Assert.Single(_locks);
+        _reactions.Verify(r => r.LockDelayed(It.IsAny<DelayedAwayAction>()), Times.Never);
+    }
+
+    [Fact]
+    public void EachTry_ReachesTheNextStep_SoThatTheUnlockerKnowsWhoseLockItIs()
+    {
+        var locks = 0;
+        using var listening = _engine.Listen(_ => { }, _ => locks++);
+        Samples(-90, 0, 10);
+
+        _workstation.TheLockCameToNothing();
+        TickAt(15);
+
+        Assert.Equal(2, locks);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_IsNotTriedAgain_OnceTheDeviceIsBack()
+    {
+        Samples(-90, 0, 10);
+        Samples(-55, 11, 14);
+        _workstation.TheLockCameToNothing();
+
+        TickAt(15);
+        TickAt(16);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_IsNotTriedAgain_WithLockingTurnedOff()
+    {
+        Samples(-90, 0, 10);
+        _engine.Configure(LockingOn(false));
+        _workstation.TheLockCameToNothing();
+
+        TickAt(15);
+        TickAt(16);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_WaitsWhileThePcIsInUse()
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
+        Samples(-90, 0, 10);
+        Assert.Equal(1, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(1); // someone is there after all
+        _workstation.TheLockCameToNothing();
+        TickAt(15);
+        TickAt(16);
+        Assert.Equal(1, _workstation.LockCount);
+
+        _idle.Idle = TimeSpan.FromSeconds(10);
+        TickAt(17);
+        Assert.Equal(2, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void AnUnlockByHand_WhileTheDeviceIsStillAway_DoesNotLockAgain()
+    {
+        Samples(-90, 0, 10);
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(11);
+
+        _workstation.IsLocked = false; // the phone's battery is empty: the user signs in by hand
+        Samples(-90, 12, 60);
+        TickAt(61);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void TheNextTimeTheUserLeaves_ItIsANewLock_NotARepeat()
+    {
+        Samples(-90, 0, 10);
+        _workstation.TheLockCameToNothing();
+        TickAt(15);                           // tried again…
+        Samples(-55, 16, 20);                 // …but the user is back before Windows reports it
+        _workstation.IsLocked = false;
+        _locks.Clear();
+
+        Samples(-90, 21, 40);
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(41);
+
+        Assert.False(Assert.Single(_locks).IsRepeat);
     }
 
     // ----- Only turning the display off -----

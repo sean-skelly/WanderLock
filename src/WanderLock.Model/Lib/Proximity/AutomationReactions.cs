@@ -28,7 +28,10 @@ public enum UnlockObstacle
 /// </summary>
 public interface IAutomationReaction
 {
-    /// <summary>The engine locked the PC or turned the display off (in a dry run: would have).</summary>
+    /// <summary>
+    /// The engine locked the PC or turned the display off (in a dry run: would have). Told again
+    /// (<see cref="AwayAction.IsRepeat"/>) only if <see cref="LockDelayed"/> took it back as <see cref="LockDelay.Unfinished"/>.
+    /// </summary>
     void AutomaticallyLocked(AwayAction locked) { }
 
     /// <summary>A lock is due but held up: once for each cause, until the device is back or the PC locks.</summary>

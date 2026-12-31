@@ -5,6 +5,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 ## Unreleased
 
 - **Knows more Macs by name,** such as the MacBook Neo.
+- **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
 
 ## 0.1.0 (2026-12-30)
 
