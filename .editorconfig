@@ -64,3 +64,7 @@ dotnet_diagnostic.IDE0010.severity = none
 # "Could be static" (CA1822) only for private and internal members: public ones may be used where the
 # analyzer can't see, such as WPF bindings in XAML, which can't find a static property
 dotnet_code_quality.CA1822.api_surface = private, internal
+
+# A list that isn't changed says so with its type, such as IReadOnlyList; CA1859 would make it an array or a List for
+# speed, which makes no difference for the few items here
+dotnet_diagnostic.CA1859.severity = none

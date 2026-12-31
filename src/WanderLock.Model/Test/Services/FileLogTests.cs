@@ -21,7 +21,7 @@ public sealed class FileLogTests : IDisposable
     }
 
     private string[] Files() =>
-        Directory.Exists(Folder) ? [.. Directory.GetFiles(Folder).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)] : [];
+        Directory.Exists(Folder) ? [.. Directory.GetFiles(Folder).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal)] : [];
 
     private string Read(string name) => File.ReadAllText(Path.Combine(Folder, name));
 

@@ -53,7 +53,7 @@ public sealed class SettingsServiceTests
     [Theory]
     [InlineData("null")]
     [InlineData("{ }")]
-    [InlineData("""{ "Name": " " }""")]
+    [InlineData(/*lang=json,strict*/ """{ "Name": " " }""")]
     public void ADamagedFollowedDevice_IsLeftOut_AndTheRestKept(string entry)
     {
         _store.Json = $$"""{ "AwayRssiThreshold": -85, "FollowedDevices": [{{entry}}, { "Name": "MyPhone" }] }""";
@@ -66,8 +66,8 @@ public sealed class SettingsServiceTests
 
     [Theory]
     [InlineData("{ }")]
-    [InlineData("""{ "Version": "v1.3.0" }""")]
-    [InlineData("""{ "ReleaseUrl": "https://github.com/owner/repo/r" }""")]
+    [InlineData(/*lang=json,strict*/ """{ "Version": "v1.3.0" }""")]
+    [InlineData(/*lang=json,strict*/ """{ "ReleaseUrl": "https://github.com/owner/repo/r" }""")]
     public void ADamagedPendingUpdate_IsForgotten(string update)
     {
         _store.Json = $$"""{ "AwayRssiThreshold": -85, "PendingUpdate": {{update}} }""";
@@ -81,7 +81,7 @@ public sealed class SettingsServiceTests
     [Fact]
     public void DamagedEntries_AreLogged_WithTheirNumber()
     {
-        _store.Json = """{ "FollowedDevices": [null, { "Name": "MyPhone" }], "PendingUpdate": { } }""";
+        _store.Json = /*lang=json,strict*/ """{ "FollowedDevices": [null, { "Name": "MyPhone" }], "PendingUpdate": { } }""";
         var log = new Mock<ILog>();
 
         _ = new SettingsService(_store, log.Object);
@@ -93,7 +93,7 @@ public sealed class SettingsServiceTests
     [Fact]
     public void AnUndamagedFile_IsNotAProblem()
     {
-        _store.Json = """{ "FollowedDevices": [{ "Name": "MyPhone" }] }""";
+        _store.Json = /*lang=json,strict*/ """{ "FollowedDevices": [{ "Name": "MyPhone" }] }""";
         var log = new Mock<ILog>();
 
         _ = new SettingsService(_store, log.Object);
@@ -153,7 +153,7 @@ public sealed class SettingsServiceTests
     [Fact]
     public void Constructor_AFileThatCantBeOpened_FallsBackToDefaults()
     {
-        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""";
         _store.ReadError = new IOException("Another program has it.");
 
         var service = new SettingsService(_store, NoLog.Instance);
@@ -182,32 +182,32 @@ public sealed class SettingsServiceTests
     [Fact]
     public void AFileHeldAtTheStart_IsBackedUp_OnceItIsFree()
     {
-        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""";
         _store.ReadError = new IOException("Another program has it.");
         var service = new SettingsService(_store, NoLog.Instance);
 
         _store.ReadError = null;
         service.Change(s => s.NotifyOnLock = false);
 
-        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Backup);
+        Assert.Equal(/*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""", _store.Backup);
     }
 
     [Fact]
     public void WhatCantBeBackedUp_IsNotReplaced()
     {
-        _store.Json = """{ "BackRssiThreshold": -50 }""";
+        _store.Json = /*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""";
         _store.ReadError = new IOException("Another program has it.");
         var service = new SettingsService(_store, NoLog.Instance);
 
         Assert.Equal("Another program has it.", service.Change(s => s.NotifyOnLock = false));
 
-        Assert.Equal("""{ "BackRssiThreshold": -50 }""", _store.Json);
+        Assert.Equal(/*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""", _store.Json);
         Assert.False(service.Settings.NotifyOnLock); // applied until the app stops, like any change that can't be saved
     }
 
     [Theory]
     [InlineData(null)]
-    [InlineData("""{ "BackRssiThreshold": -50 }""")]
+    [InlineData(/*lang=json,strict*/ """{ "BackRssiThreshold": -50 }""")]
     public void WithoutAProblem_NoBackupIsMade(string? saved)
     {
         _store.Json = saved;

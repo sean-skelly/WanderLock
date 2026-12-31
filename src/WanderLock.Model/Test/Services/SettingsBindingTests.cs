@@ -9,7 +9,7 @@ public sealed class SettingsBindingTests
     private static readonly Guid Followed = DeviceIdentity.IdForName("MyPhone");
 
     private readonly BleService _ble = new(new SimulatedAdvertisementSource(), NoLog.Instance);
-    private readonly SettingsService _settings = new SettingsService(new InMemorySettingsStore(), NoLog.Instance);
+    private readonly SettingsService _settings = new(new InMemorySettingsStore(), NoLog.Instance);
 
     [Fact]
     public void Constructor_RegistersSavedMonitoredAndFollowedDevices()

@@ -42,7 +42,9 @@ public sealed record DeviceReading(Guid Device, DevicePresence Presence, int? Rs
 /// <para>Difference from macOS: changing the monitored set keeps existing devices' evidence and only
 /// starts newly added devices as present, instead of resetting every device.</para>
 /// </remarks>
-public sealed class ProximityMonitor
+/// <param name="clock">Monotonic time source.</param>
+/// <param name="settings">Thresholds, delays and device logic; a copy is taken.</param>
+public sealed class ProximityMonitor(Func<TimeSpan> clock, Settings settings)
 {
     private sealed class DeviceState(TimeSpan now, TimeSpan signalTimeout)
     {
@@ -53,17 +55,9 @@ public sealed class ProximityMonitor
         public TimeSpan? SignalDeadline { get; set; } = now + signalTimeout;
     }
 
-    private readonly Func<TimeSpan> _clock;
+    private readonly Func<TimeSpan> _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     private readonly Dictionary<Guid, DeviceState> _states = [];
-    private Settings _settings; // a copy: later edits to the caller's object don't leak in
-
-    /// <param name="clock">Monotonic time source.</param>
-    /// <param name="settings">Thresholds, delays and device logic; a copy is taken.</param>
-    public ProximityMonitor(Func<TimeSpan> clock, Settings settings)
-    {
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
-        _settings = ValidCopy(settings);
-    }
+    private Settings _settings = ValidCopy(settings); // a copy, used instead of the parameter: later edits to the caller's object don't leak in
 
     private readonly SingleListener<Action<PresenceUpdate>> _listener = new();
 

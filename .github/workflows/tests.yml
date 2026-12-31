@@ -63,3 +63,9 @@ jobs:
       - name: Test
         if: steps.changes.outputs.docs-only != 'true'
         run: dotnet test --solution src/WanderLock.slnx --verbosity minimal
+
+      # The suggestions that Visual Studio lists under Messages. A build doesn't report all of them. Follow the rule, or
+      # switch it off in .editorconfig with a reason. Last, so that the tests run even if there is a message.
+      - name: Look for analyzer messages
+        if: steps.changes.outputs.docs-only != 'true'
+        run: dotnet format src/WanderLock.slnx --verify-no-changes --severity info --no-restore

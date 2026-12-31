@@ -16,16 +16,16 @@ public sealed class RetiredSettingsTests
 
     [Theory]
     // what was saved -> lock, turn off the display, wake the display
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0 }""", true, false, false)]
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0, "TurnOffScreenOnLock": true }""", true, true, false)]
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1 }""", false, true, true)] // the display only, and it came back on at the return
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "UnlockEnabled": false }""", false, true, false)] // it stayed off
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "TurnOffScreenOnLock": true }""", false, true, true)]
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 0, "LockEnabled": false, "TurnOffScreenOnLock": true }""", false, false, false)]
-    [InlineData("""{ "WakeOnProximity": false, "UnlockStrategy": 1, "LockEnabled": false }""", false, false, false)] // disabled: nothing happened
-    [InlineData("""{ "WakeOnProximity": false, "UseScreensaverToLock": true }""", true, false, false)] // the screensaver is gone: the PC is locked
-    [InlineData("""{ "WakeOnProximity": false, "UseScreensaverToLock": true, "TurnOffScreenOnLock": true }""", true, false, false)] // it was greyed out
-    [InlineData("""{ "WakeOnProximity": false, "unlockstrategy": 1 }""", false, true, true)] // names are read in any case, like the others
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 0 }""", true, false, false)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 0, "TurnOffScreenOnLock": true }""", true, true, false)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 1 }""", false, true, true)] // the display only, and it came back on at the return
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 1, "UnlockEnabled": false }""", false, true, false)] // it stayed off
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 1, "TurnOffScreenOnLock": true }""", false, true, true)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 0, "LockEnabled": false, "TurnOffScreenOnLock": true }""", false, false, false)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockStrategy": 1, "LockEnabled": false }""", false, false, false)] // disabled: nothing happened
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UseScreensaverToLock": true }""", true, false, false)] // the screensaver is gone: the PC is locked
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UseScreensaverToLock": true, "TurnOffScreenOnLock": true }""", true, false, false)] // it was greyed out
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "unlockstrategy": 1 }""", false, true, true)] // names are read in any case, like the others
     public void WhatHappensWhenAway_StaysTheSame(string json, bool locks, bool turnsOffDisplay, bool wakes)
     {
         var settings = Load(json).Settings;
@@ -36,10 +36,10 @@ public sealed class RetiredSettingsTests
     }
 
     [Theory]
-    [InlineData("""{ "WakeWithoutUnlocking": true, "WakeOnProximity": true }""", false, true)]
-    [InlineData("""{ "WakeOnProximity": false, "WakeWithoutUnlocking": true }""", false, false)]
-    [InlineData("""{ "WakeWithoutUnlocking": false, "WakeOnProximity": true }""", true, true)]
-    [InlineData("""{ "WakeOnProximity": false, "UnlockEnabled": false }""", false, false)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeWithoutUnlocking": true, "WakeOnProximity": true }""", false, true)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "WakeWithoutUnlocking": true }""", false, false)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeWithoutUnlocking": false, "WakeOnProximity": true }""", true, true)]
+    [InlineData(/*lang=json,strict*/ """{ "WakeOnProximity": false, "UnlockEnabled": false }""", false, false)]
     public void WakeWithoutUnlocking_IsUnlockingTurnedOff(string json, bool unlocks, bool wakes)
     {
         var settings = Load(json).Settings;
@@ -49,11 +49,11 @@ public sealed class RetiredSettingsTests
     }
 
     [Theory]
-    [InlineData("""{ "UnlockRssiThreshold": -70, "LockRssiThreshold": -75 }""", -70, -75)]
-    [InlineData("""{ "UnlockRssiThreshold": -55 }""", -55, -80)]
-    [InlineData("""{ "LockRssiThreshold": -90 }""", -60, -90)]
-    [InlineData("""{ "UnlockRssiThreshold": -80, "LockRssiThreshold": -70 }""", -60, -80)] // contradictory: both defaults
-    [InlineData("""{ "BackRssiThreshold": -65, "AwayRssiThreshold": -85 }""", -65, -85)]
+    [InlineData(/*lang=json,strict*/ """{ "UnlockRssiThreshold": -70, "LockRssiThreshold": -75 }""", -70, -75)]
+    [InlineData(/*lang=json,strict*/ """{ "UnlockRssiThreshold": -55 }""", -55, -80)]
+    [InlineData(/*lang=json,strict*/ """{ "LockRssiThreshold": -90 }""", -60, -90)]
+    [InlineData(/*lang=json,strict*/ """{ "UnlockRssiThreshold": -80, "LockRssiThreshold": -70 }""", -60, -80)] // contradictory: both defaults
+    [InlineData(/*lang=json,strict*/ """{ "BackRssiThreshold": -65, "AwayRssiThreshold": -85 }""", -65, -85)]
     public void TheSignalLevels_AreKeptUnderTheirNewNames(string json, int back, int away)
     {
         var service = Load(json);
@@ -110,8 +110,8 @@ public sealed class RetiredSettingsTests
     }
 
     [Theory]
-    [InlineData("""{ "AutoCheckUpdates": true }""")] // every beta saved it like this, with the menu entry hidden
-    [InlineData("""{ "AutoCheckUpdates": false }""")]
+    [InlineData(/*lang=json,strict*/ """{ "AutoCheckUpdates": true }""")] // every beta saved it like this, with the menu entry hidden
+    [InlineData(/*lang=json,strict*/ """{ "AutoCheckUpdates": false }""")]
     [InlineData("{ }")]
     public void AutomaticUpdateChecks_AreOffUntilTheUserTurnsThemOn(string saved) // UPD-1
     {
@@ -128,11 +128,11 @@ public sealed class RetiredSettingsTests
     public void UnlockAfterADelay_GoesBackToTheDefault()
     {
         // It could unlock a PC with nobody there. Its number is not used again, so it can't turn into another choice.
-        Assert.Equal(OtherLockUnlock.AwayAndBack, Load("""{ "OtherLockUnlock": 2 }""").Settings.OtherLockUnlock);
+        Assert.Equal(OtherLockUnlock.AwayAndBack, Load(/*lang=json,strict*/ """{ "OtherLockUnlock": 2 }""").Settings.OtherLockUnlock);
     }
 
     [Theory]
-    [InlineData("""[{ "IdentityAddress": "00:11:22:33:44:55", "Name": "MyPhone", "ProtectedIrk": "AAAA" }]""")]
+    [InlineData(/*lang=json,strict*/ """[{ "IdentityAddress": "00:11:22:33:44:55", "Name": "MyPhone", "ProtectedIrk": "AAAA" }]""")]
     [InlineData("[null]")]
     [InlineData("null")]
     public void PairedDevices_AreForgotten_AndTheRestKept(string paired)
@@ -149,7 +149,7 @@ public sealed class RetiredSettingsTests
     [Fact]
     public void AFileSavedByThisVersion_IsReadAsItIs()
     {
-        var service = Load("""{ "UnlockStrategy": 1, "WakeWithoutUnlocking": true }""");
+        var service = Load(/*lang=json,strict*/ """{ "UnlockStrategy": 1, "WakeWithoutUnlocking": true }""");
 
         service.Change(s =>
         {

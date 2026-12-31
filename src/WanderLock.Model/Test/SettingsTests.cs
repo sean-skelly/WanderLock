@@ -49,8 +49,8 @@ public class SettingsTests
     }
 
     [Theory]
-    [InlineData("""{ "PreventLockWhileInUse": false }""", false)]
-    [InlineData("""{ "PreventLockWhileInUse": true }""", true)]
+    [InlineData(/*lang=json,strict*/ """{ "PreventLockWhileInUse": false }""", false)]
+    [InlineData(/*lang=json,strict*/ """{ "PreventLockWhileInUse": true }""", true)]
     public void AFileSavedBeforeInUseFor_KeepsTheChoice_WithTheDefaultTime(string json, bool prevents)
     {
         var settings = JsonSerializer.Deserialize<Settings>(json)!;
