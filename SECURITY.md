@@ -4,6 +4,8 @@
 
 WanderLock can unlock a PC, so please don't describe a security flaw in a public issue. Report it privately: on the repository's **Security** tab, choose **Report a vulnerability**. Say which version you use and how to reproduce it. Leave out passwords, Bluetooth addresses and device names.
 
+Problems with someone's behavior can be reported in the same place: start the title with "Code of conduct". The [Code of Conduct](./CODE_OF_CONDUCT.md) says what happens then.
+
 Only the latest release gets security fixes.
 
 ## What the app protects, and what it can't
