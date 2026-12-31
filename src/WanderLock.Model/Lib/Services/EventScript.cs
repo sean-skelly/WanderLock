@@ -80,7 +80,7 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
 
     public void AutomaticallyLocked(AwayAction locked)
     {
-        if (locked.IsSimulated)
+        if (locked.IsSimulated || locked.IsRepeat) // the user left once, whatever Windows made of the first lock
             return;
         Run(locked.Reason == AwayReason.Away ? "away" : "lost", locked.Device, locked.Rssi);
     }

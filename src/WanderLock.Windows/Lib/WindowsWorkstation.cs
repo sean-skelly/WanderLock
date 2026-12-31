@@ -10,38 +10,81 @@ namespace WanderLock.Windows;
 /// </summary>
 public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
 {
+    /// <summary>
+    /// How long Windows gets to report a lock it accepted. After that it is asked whether the session is locked.
+    /// </summary>
+    public static readonly TimeSpan ConfirmWithin = TimeSpan.FromSeconds(5);
+
     private readonly ILog _log;
+    private readonly Func<bool> _startLock;
+    private readonly Func<bool> _asksIfLocked;
+    private readonly Func<TimeSpan> _clock;
+    private readonly Lock _gate = new(); // Windows reports session switches on another thread
     private volatile bool _isLocked;
+    private LockProgress _progress; // of the last lock that Windows accepted
+    private TimeSpan _startedAt;
     private bool _disposed;
 
     /// <summary>For the session the app runs in, which may be locked already.</summary>
     [ExcludeFromCodeCoverage(Justification = "Asks Windows; SaysLocked and the other constructor are tested")]
-    public WindowsWorkstation(ILog log) : this(IsSessionLocked(log), log)
+    public WindowsWorkstation(ILog log) : this(log, () => StartLock(log), () => IsSessionLocked(log), MonotonicClock.Now)
     {
     }
 
-    /// <param name="isLocked">Whether the session is locked now.</param>
     /// <param name="log">Told when Windows refuses something.</param>
-    public WindowsWorkstation(bool isLocked, ILog log)
+    /// <param name="startLock">Asks Windows to lock the session; false if it refuses.</param>
+    /// <param name="asksIfLocked">Asks Windows whether the session is locked now; false if Windows doesn't know.</param>
+    /// <param name="clock">Monotonic time source.</param>
+    public WindowsWorkstation(ILog log, Func<bool> startLock, Func<bool> asksIfLocked, Func<TimeSpan> clock)
     {
         _log = log ?? throw new ArgumentNullException(nameof(log));
-        _isLocked = isLocked;
+        _startLock = startLock ?? throw new ArgumentNullException(nameof(startLock));
+        _asksIfLocked = asksIfLocked ?? throw new ArgumentNullException(nameof(asksIfLocked));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _isLocked = asksIfLocked();
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
     public bool IsLocked => _isLocked;
 
-    [ExcludeFromCodeCoverage(Justification = "Calls Win32 LockWorkStation, which would lock the test machine")]
     public bool Lock()
     {
-        // LockWorkStation is asynchronous; record the lock now so a second check can't lock again
-        // before the SessionLock notification arrives.
-        if (LockWorkStation())
+        // Before the call, because Windows may report the lock before it returns.
+        lock (_gate)
+            (_progress, _startedAt) = (LockProgress.Started, _clock());
+        var accepted = _startLock();
+        lock (_gate)
         {
-            _isLocked = true;
-            return true;
+            // LockWorkStation is asynchronous; record the lock now so a second check can't lock again
+            // before the SessionLock notification arrives. CheckLock finds out if it never does.
+            if (_progress == LockProgress.Started)
+                (_progress, _isLocked) = accepted ? (LockProgress.Started, true) : (LockProgress.None, _isLocked);
         }
-        _log.Info($"LockWorkStation failed, Windows error {Marshal.GetLastPInvokeError()}");
+        return accepted;
+    }
+
+    public LockProgress CheckLock()
+    {
+        lock (_gate)
+        {
+            if (_progress != LockProgress.Started || _clock() - _startedAt < ConfirmWithin)
+                return _progress;
+        }
+        var isLocked = _asksIfLocked();
+        lock (_gate)
+        {
+            if (_progress == LockProgress.Started) // otherwise Windows reported it in the meantime
+                (_progress, _isLocked) = (isLocked ? LockProgress.Locked : LockProgress.Failed, isLocked);
+            return _progress;
+        }
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "Calls Win32 LockWorkStation, which would lock the test machine")]
+    private static bool StartLock(ILog log)
+    {
+        if (LockWorkStation())
+            return true;
+        log.Info($"LockWorkStation failed, Windows error {Marshal.GetLastPInvokeError()}");
         return false;
     }
 
@@ -94,14 +137,13 @@ public sealed partial class WindowsWorkstation : IWorkstation, IDisposable
     /// </summary>
     public void HandleSessionSwitch(SessionSwitchReason reason)
     {
-        switch (reason)
+        if (reason is not (SessionSwitchReason.SessionLock or SessionSwitchReason.SessionUnlock))
+            return;
+        lock (_gate)
         {
-            case SessionSwitchReason.SessionLock:
-                _isLocked = true;
-                break;
-            case SessionSwitchReason.SessionUnlock:
-                _isLocked = false;
-                break;
+            _isLocked = reason == SessionSwitchReason.SessionLock;
+            if (_progress == LockProgress.Started) // an unlock too: it must have been locked
+                _progress = LockProgress.Locked;
         }
     }
 

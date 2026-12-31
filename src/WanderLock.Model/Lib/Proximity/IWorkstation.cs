@@ -107,9 +107,18 @@ public interface IWorkstation
     /// <summary>Whether the session is currently locked.</summary>
     bool IsLocked { get; }
 
-    /// <summary>Lock the workstation (Windows+L).</summary>
+    /// <summary>
+    /// Lock the workstation (Windows+L). Windows only starts the lock here, so it may still come to nothing:
+    /// <see cref="CheckLock"/> says what became of it.
+    /// </summary>
     /// <returns>False if Windows refused: the session is not locked.</returns>
     bool Lock();
+
+    /// <summary>
+    /// What became of the last <see cref="Lock"/> that Windows accepted. Ask about once a second, until it is no longer
+    /// <see cref="LockProgress.Started"/>.
+    /// </summary>
+    LockProgress CheckLock() => LockProgress.None;
 
     /// <summary>Turn the display off. This alone doesn't lock the PC.</summary>
     void TurnOffDisplay();
@@ -122,6 +131,19 @@ public interface IWorkstation
     /// lock that didn't happen.
     /// </summary>
     bool IsSimulated => false;
+}
+
+/// <summary>What became of a lock that Windows accepted.</summary>
+public enum LockProgress
+{
+    /// <summary>There is nothing to check: no lock was started, or it is only simulated.</summary>
+    None = 0,
+    /// <summary>Windows hasn't said yet that the session is locked.</summary>
+    Started,
+    /// <summary>The session was locked (it may have been unlocked again since).</summary>
+    Locked,
+    /// <summary>It came to nothing: the session is still open.</summary>
+    Failed,
 }
 
 /// <summary>

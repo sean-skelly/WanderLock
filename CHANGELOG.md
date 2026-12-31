@@ -2,6 +2,10 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+- **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
+
 ## 0.1.0 (2026-12-30)
 
 The first public release. It is an early version that has been tried with an iPhone, on Windows 11.
