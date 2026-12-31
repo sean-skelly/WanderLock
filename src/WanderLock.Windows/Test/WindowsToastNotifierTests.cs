@@ -65,24 +65,29 @@ public class WindowsToastNotifierTests
     }
 
     [Fact]
-    public void AClick_IsReportedOnTheAppsThread_WithTheTag()
+    public void AClick_IsHandledOnTheAppsThread()
     {
         // Windows reports it on a thread of its own, and the update dialog needs the UI thread.
         var uiThread = new RecordingContext();
         var notifier = new WindowsToastNotifier(NoLog.Instance, uiThread);
-        var clicked = new List<string>();
-        notifier.Clicked += clicked.Add;
+        var clicks = 0;
 
-        notifier.ReportClick("update");
-        Assert.Empty(clicked);
+        notifier.RunOnAppThread(() => clicks++);
+        Assert.Equal(0, clicks);
 
         uiThread.RunAll();
-        Assert.Equal(["update"], clicked);
+        Assert.Equal(1, clicks);
     }
 
     [Fact]
-    public void AClickThatNobodyWaitsFor_IsHarmless() =>
-        new WindowsToastNotifier(NoLog.Instance, context: null).ReportClick("lock");
+    public void WithoutAnAppThread_AClickIsHandledAtOnce()
+    {
+        var clicks = 0;
+
+        new WindowsToastNotifier(NoLog.Instance, context: null).RunOnAppThread(() => clicks++);
+
+        Assert.Equal(1, clicks);
+    }
 
     private sealed class RecordingContext : SynchronizationContext
     {

@@ -95,7 +95,6 @@ public partial class App : Application
         var status = services.Automation;
         var identifyLog = services.IdentifyLog;
         host.Start();
-        services.RequestedUpdateCheck.Start();
         // Startup check now, then two seconds after each unlock (does nothing unless the user turned automatic checks on).
         _ = services.UpdateChecks.StartAsync();
 

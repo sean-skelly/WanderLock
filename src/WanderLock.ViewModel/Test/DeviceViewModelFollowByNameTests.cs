@@ -85,7 +85,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
         Assert.False(_ble.IsMonitoring(PhoneAddressId));
         Assert.Equal([PhoneId], _settings.Settings.MonitoredDevices);
         Assert.Equal("Monitoring MyPhone", _vm.StatusText);
-        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), "Monitoring MyPhone"));
+        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), "Monitoring MyPhone", null));
 
         AdvertisePhone();
         Assert.Equal(PhoneId, _samples[^1].Device);
@@ -102,7 +102,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
         var expected = TestStrings.English.Format(Text.DeviceNameDefault, "iPhone");
         Assert.Contains("iPhone", expected);
         Assert.Equal(expected, _vm.StatusText);
-        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), expected));
+        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), expected, null));
     }
 
     [Fact]
@@ -114,7 +114,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
         Assert.Empty(_ble.GetMonitoredUuids());
         var expected = TestStrings.English.Format(Text.DeviceNameUnreadable, "5A:11:22:33:44:01");
         Assert.Equal(expected, _vm.StatusText);
-        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), expected));
+        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), expected, null));
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public sealed class DeviceViewModelFollowByNameTests : IDisposable
 
         Assert.StartsWith("5A:11:22:33:44:01 (could not save settings: ", _vm.StatusText);
         _log.Verify(l => l.Write(LogDetail.Normal, "Following a device by name: not possible, the settings couldn't be saved"), Times.Once);
-        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), _vm.StatusText));
+        _toasts.Verify(t => t.Show(DeviceViewModel.FollowTag, It.IsAny<string>(), _vm.StatusText, null));
         Assert.False(_ble.IsMonitoring(PhoneId));
         // Not followed for the rest of the session either: no name reads for a device nobody monitors, and a later
         // save that works doesn't write it to the file.

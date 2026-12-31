@@ -8,6 +8,7 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
 {
     private readonly SettingsService _settings;
     private readonly Mock<IReleaseSource> _source = new();
+    private readonly Mock<IToastNotifier> _toasts = new();
     private readonly List<TimeSpan> _delays = [];
     private DateTimeOffset _now = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
     private readonly AutomaticUpdateChecks _checks;
@@ -18,7 +19,7 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
         _settings.Change(s => s.CheckForUpdatesAutomatically = true); // off by default
         _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(/*lang=json,strict*/ """{"tag_name":"v1.2.0","html_url":"https://github.com/owner/repo/r"}""");
-        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", [".exe", ".msi"], () => _now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance);
+        var checker = new UpdateChecker(_source.Object, _settings, "1.2.0", [".exe", ".msi"], () => _now, _toasts.Object, TestStrings.English, NoLog.Instance);
         _checks = new AutomaticUpdateChecks(checker, (delay, _) =>
         {
             _delays.Add(delay);
@@ -90,6 +91,28 @@ public sealed class AutomaticUpdateChecksTests : IDisposable
         Assert.Empty(_delays);
         VerifyChecks(1);
     }
+
+    [Fact]
+    public async Task TheNotification_GoesWhenTheAppQuits_AndAtTheNextStart() // UPD-26
+    {
+        await _checks.StartAsync();
+        VerifyRemoved(1); // left by a run that crashed: a click on it would do nothing
+
+        _checks.Dispose();
+        _checks.Dispose(); // again is harmless
+        VerifyRemoved(2);
+    }
+
+    [Fact]
+    public void WithoutStarting_NoNotificationIsTouched()
+    {
+        _checks.Dispose();
+
+        VerifyRemoved(0);
+    }
+
+    private void VerifyRemoved(int times) =>
+        _toasts.Verify(t => t.Remove(UpdateChecker.ToastTag), Times.Exactly(times));
 
     [Fact]
     public async Task Quitting_DuringTheWaitAfterAnUnlock_EndsTheCheckQuietly()

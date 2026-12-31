@@ -101,7 +101,8 @@ public sealed class AppServices : IDisposable
             // Updates (macOS checkUpdate.swift)
             var updates = new UpdateChecker(
                 new GitHubReleaseSource(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, ReleasesRepository),
-                Settings, BuildInfo.Version, DownloadTypes, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled);
+                Settings, BuildInfo.Version, DownloadTypes, () => DateTimeOffset.Now, toasts, Strings, Log, UpdateChecksEnabled,
+                notificationClicked: () => _ = RequestedUpdateCheck?.RunAsync());
 
             // Presence from the monitored devices' signal; the event script reports its strongest reading.
             Monitor = new ProximityMonitor(MonotonicClock.Now, Settings.Settings);
@@ -137,7 +138,7 @@ public sealed class AppServices : IDisposable
             var identifier = new NearbyIdentifier(Ble);
             IdentifyLog = new IdentifyLog(Log, identifier, settings, MonotonicClock.Now);
             TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport, Log);
-            RequestedUpdateCheck = Own(new RequestedUpdateCheck(updates, TrayHost, toasts));
+            RequestedUpdateCheck = new RequestedUpdateCheck(updates, TrayHost);
             var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
                 launchAtLogin, TrayHost, Strings, updates, RequestedUpdateCheck,

@@ -48,6 +48,7 @@ public sealed class UpdateChecker
     private readonly IToastNotifier _toasts;
     private readonly IStrings _strings;
     private readonly ILog _log;
+    private readonly Action? _notificationClicked;
     private bool _notified;
     private string? _importantNotified; // the important update the user has been told about in this run
 
@@ -55,8 +56,10 @@ public sealed class UpdateChecker
     /// <param name="downloadTypes">The files this system can install, the best first: ".exe", ".msi".</param>
     /// <param name="log">Told about a check that failed: an automatic one shows nothing.</param>
     /// <param name="enabled">False for an app without update checks.</param>
+    /// <param name="notificationClicked">What a click on the notification does; null for nothing.</param>
     public UpdateChecker(IReleaseSource source, ISettingsService settings, string currentVersion,
-        IReadOnlyList<string> downloadTypes, Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true)
+        IReadOnlyList<string> downloadTypes, Func<DateTimeOffset> now, IToastNotifier toasts, IStrings strings, ILog log, bool enabled = true,
+        Action? notificationClicked = null)
     {
         _source = source ?? throw new ArgumentNullException(nameof(source));
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
@@ -67,6 +70,7 @@ public sealed class UpdateChecker
         _strings = strings ?? throw new ArgumentNullException(nameof(strings));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         IsEnabled = enabled;
+        _notificationClicked = notificationClicked;
 
         // The remembered update has been installed.
         if (_settings.Settings.PendingUpdate is { } pending && !IsNewer(pending.Version, CurrentVersion))
@@ -154,8 +158,12 @@ public sealed class UpdateChecker
         if (result.IsImportant)
             _importantNotified = result.Version;
         _toasts.Show(ToastTag, AppInfo.Name,
-            _strings[result.IsImportant ? Text.NotificationImportantUpdateAvailable : Text.NotificationUpdateAvailable]);
+            _strings[result.IsImportant ? Text.NotificationImportantUpdateAvailable : Text.NotificationUpdateAvailable],
+            _notificationClicked);
     }
+
+    /// <summary>Remove the notification, if it is still there.</summary>
+    public void RemoveNotification() => _toasts.Remove(ToastTag);
 
     /// <summary>
     /// Whether an update shouldn't wait: this version has a security problem that it fixes, or is a beta that a final release

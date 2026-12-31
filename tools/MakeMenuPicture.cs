@@ -78,7 +78,7 @@ internal static class Program
         var updates = new UpdateChecker(Mock.Of<IReleaseSource>(), settings, "0.0.0", [".exe"], () => DateTimeOffset.Now, toasts, strings, log, false);
         var tray = new TrayMenuViewModel(ble, new DeviceViewModel(ble, strings, settings, toasts, log),
             new NearbyIdentifier(ble), settings, monitor, automation, Mock.Of<ILaunchAtLogin>(), host, strings,
-            updates, new RequestedUpdateCheck(updates, host, toasts),
+            updates, new RequestedUpdateCheck(updates, host),
             Mock.Of<IUnlockSupport>(support => support.IsInstalled), Mock.Of<IPasswordStore>(passwords => passwords.HasPassword));
 
         tray.BuildMenu().Single(item => item.Text == "Devices")

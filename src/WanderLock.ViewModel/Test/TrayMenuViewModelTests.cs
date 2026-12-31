@@ -53,7 +53,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
         _releases.Setup(r => r.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ReturnsAsync(
             $$"""{"tag_name":"{{release}}","html_url":"https://github.com/owner/repo/r","body":"{{notes}}"}""");
         _updates = new UpdateChecker(_releases.Object, _settings, "1.2.0", [".exe", ".msi"], () => DateTimeOffset.Now, Mock.Of<IToastNotifier>(), TestStrings.English, NoLog.Instance, enabled);
-        _updateCheck = new RequestedUpdateCheck(_updates, _host.Object, Mock.Of<IToastNotifier>());
+        _updateCheck = new RequestedUpdateCheck(_updates, _host.Object);
         CreateTray();
     }
 
