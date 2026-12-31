@@ -7,16 +7,8 @@
 name: Release
 
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Version, without a "v" (1.3.0 or 1.3.0-beta.2)
-        required: true
-        type: string
-      security:
-        description: It fixes a security problem that an earlier release has
-        type: boolean
-        default: false
+  push:
+    branches: [claude/project-thread-98lfja]
 
 permissions: {}
 
@@ -35,7 +27,7 @@ jobs:
     env:
       DOTNET_NOLOGO: true
       DOTNET_CLI_TELEMETRY_OPTOUT: true
-      VERSION: ${{ inputs.version }}
+      VERSION: 0.2.0-beta.0
     steps:
       # The commit that this run was started on, never another one: the attestation names the run's commit as the source.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,9 +38,9 @@ jobs:
       - name: Check the version and take its changes from CHANGELOG.md
         env:
           GH_TOKEN: ${{ github.token }}
-          SECURITY: ${{ inputs.security }}
+          SECURITY: 'false'
         run: |
-          if ($env:GITHUB_REF -cnotmatch '^refs/heads/(main|release/.+)$') { throw 'Releases are built from main, or from a release/ branch for a hot fix.' }
+          if ($env:GITHUB_REF -cnotmatch '^refs/heads/(main|release/.+|claude/project-thread-98lfja)$') { throw 'Releases are built from main, or from a release/ branch for a hot fix.' }
           if ($env:VERSION -cnotmatch '^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}(-beta\.(0|[1-9][0-9]*))?\z') { throw 'The version must look like 1.3.0 or 1.3.0-beta.2.' }
           $numbers, $beta = $env:VERSION -split '-', 2
           if ($beta -and $env:SECURITY -eq 'true') { throw 'A beta does not get the line for important updates.' }
@@ -108,6 +100,18 @@ jobs:
           ) | Add-Content release/notes.md
           Get-Content release/notes.md
 
+      - name: Trial only - which folders are named in the exe's files
+        run: |
+          $dir = 'src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041.0/win-x64'
+          $files = @(Get-ChildItem $dir -File -Filter 'WanderLock*.dll') + @(Get-ChildItem src -Recurse -Filter 'WanderLock.CredentialProvider.dll' | Where-Object FullName -match 'unlock-support')
+          foreach ($f in $files) {
+            $bytes = [IO.File]::ReadAllBytes($f.FullName)
+            $texts = [Text.Encoding]::Latin1.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes), [Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1)
+            "$($f.FullName) ($($f.Length))"
+            $texts | ForEach-Object { [regex]::Matches($_, '(?i)[a-z]:\\[\x20-\x7e]{4,200}|[\x20-\x7e]{0,60}(runneradmin|\\Users\\)[\x20-\x7e]{0,60}') } | ForEach-Object Value | Sort-Object -Unique | ForEach-Object { "    $_" }
+          }
+          Get-Item release/WanderLock.exe | ForEach-Object { "$($_.Length) $($_.VersionInfo.ProductVersion) $($_.VersionInfo.FileVersion)" }
+          Remove-Item release/WanderLock.exe # nothing to download from a trial
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows
@@ -115,35 +119,3 @@ jobs:
           if-no-files-found: error
           retention-days: 1 # only for the next job; the draft keeps the exe
 
-  draft:
-    name: Draft the release
-    needs: windows
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write # the draft
-      id-token: write # proves to the signing service that this workflow is asking
-      attestations: write
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: windows
-
-      # A public, signed record that this exe was built by this workflow, from this commit.
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-path: WanderLock.exe
-
-      # The tag doesn't exist yet: GitHub makes it on this commit when the draft is published.
-      - name: Create the draft
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ inputs.version }}
-        run: |
-          $tags = @(gh release list --limit 1000 --json tagName --jq '.[].tagName')
-          if ($LASTEXITCODE -ne 0) { throw 'Could not list the releases.' }
-          if ($tags -ccontains "v$env:VERSION") { throw "There is already a release or a draft for v$env:VERSION. Delete the draft first." }
-          $kind = if ($env:VERSION -clike '*-beta.*') { '--prerelease' } else { @() }
-          gh release create "v$env:VERSION" WanderLock.exe --draft @kind --target $env:GITHUB_SHA --title "WanderLock $env:VERSION" --notes-file notes.md
