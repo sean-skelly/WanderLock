@@ -45,7 +45,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         _log.Info($"Back: {_devices.Of(update.Device)}, {Signal(update.Rssi, _settings().BackRssiThreshold)}{(wokeDisplay ? "; woke the display" : "")}");
 
     public void SessionLocked(bool byApp) =>
-        _log.Info($"Windows reports the PC locked, {(byApp ? "by the app" : "not by the app: Win+L, Windows itself or another program")}");
+        _log.Info($"Windows reports the PC locked, {(byApp ? "by the app" : $"not by the app: Win+L, Windows itself or another program; PC idle for {IdleSeconds} s")}");
 
     public void SessionUnlocked() => _log.Info($"Windows reports the PC unlocked");
 

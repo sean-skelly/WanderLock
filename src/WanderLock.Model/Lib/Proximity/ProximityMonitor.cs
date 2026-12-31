@@ -302,6 +302,17 @@ public sealed class ProximityMonitor
     /// <param name="idle">Time since the last keyboard or mouse input.</param>
     /// <param name="protectWhileActive">Whether to require idle before locking (Prevent Locking While PC Is in Use).</param>
     public AwayReason AutomaticLockReason(TimeSpan idle, bool protectWhileActive) =>
+        LockReason(idle, protectWhileActive, _settings.LockOnSignalLoss);
+
+    /// <summary>
+    /// Whether the user has left the PC: it counts as away, and hasn't been used for as long as the app itself would
+    /// wait before it locks. Whatever the settings say about locking, being in use counts, and so does a lost signal.
+    /// </summary>
+    /// <param name="idle">Time since the last keyboard or mouse input.</param>
+    public bool UserHasLeft(TimeSpan idle) =>
+        IsAway && LockReason(idle, protectWhileActive: true, lockOnSignalLoss: true) != AwayReason.None;
+
+    private AwayReason LockReason(TimeSpan idle, bool protectWhileActive, bool lockOnSignalLoss) =>
         AutomaticLockSafety.Reason(
             [.. _states.Values.Select(s => s.Evidence)],
             requireAllAway: _settings.AwayDeviceRule == AwayDeviceRule.AllAway,
@@ -309,7 +320,7 @@ public sealed class ProximityMonitor
             idle: idle,
             awayDelay: _settings.AwayAfterDuration,
             signalTimeout: _settings.SignalTimeoutDuration,
-            lockOnSignalLoss: _settings.LockOnSignalLoss,
+            lockOnSignalLoss: lockOnSignalLoss,
             protectWhileActive: protectWhileActive,
             inUseFor: _settings.InUseForDuration);
 
