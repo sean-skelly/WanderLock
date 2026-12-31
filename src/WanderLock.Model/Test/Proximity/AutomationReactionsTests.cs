@@ -1,3 +1,5 @@
+using System.Reflection;
+
 namespace WanderLock.Test.Proximity;
 
 /// <summary>
@@ -14,6 +16,18 @@ public class AutomationReactionsTests
     private static readonly DelayedAwayAction Delayed = new(LockDelay.PcInUse, AwayReason.Away, AwayOutcome.SessionLocked, Device: null, Rssi: -85);
     private static readonly UnlockRequest Request = new(Device: null, Rssi: -55, IsSimulated: false);
 
+    /// <summary>A value for each kind of detail, to tell every news of the interface, also news added later.</summary>
+    private static readonly Dictionary<Type, object> Details = new()
+    {
+        [typeof(AwayAction)] = Locked,
+        [typeof(DelayedAwayAction)] = Delayed,
+        [typeof(PresenceUpdate)] = Returned,
+        [typeof(bool)] = true,
+        [typeof(UnlockRequest)] = Request,
+        [typeof(UnlockRequestResult)] = UnlockRequestResult.NoAnswer,
+        [typeof(UnlockObstacle)] = UnlockObstacle.TurnedOff,
+    };
+
     private readonly List<string> _calls = [];
     private readonly List<Exception> _failures = [];
 
@@ -23,6 +37,9 @@ public class AutomationReactionsTests
         part.Setup(p => p.UnlockedManually()).Callback(() => _calls.Add(name));
         return part;
     }
+
+    private static void Tell(AutomationReactions reactions, MethodInfo news) =>
+        news.Invoke(reactions, [.. news.GetParameters().Select(p => Details[p.ParameterType])]);
 
     [Fact]
     public void EachPart_HearsTheNews_InTheGivenOrder()
@@ -77,29 +94,32 @@ public class AutomationReactionsTests
     {
         // The interface's methods do nothing by default, so one that AutomationReactions forgets to pass on would
         // compile and be lost without a sound. This finds it, also for news added later.
-        var details = new Dictionary<Type, object>
-        {
-            [typeof(AwayAction)] = Locked,
-            [typeof(DelayedAwayAction)] = Delayed,
-            [typeof(PresenceUpdate)] = Returned,
-            [typeof(bool)] = true,
-            [typeof(UnlockRequest)] = Request,
-            [typeof(UnlockRequestResult)] = UnlockRequestResult.NoAnswer,
-            [typeof(UnlockObstacle)] = UnlockObstacle.TurnedOff,
-        };
-
         foreach (var news in typeof(IAutomationReaction).GetMethods())
         {
             var part = new Mock<IAutomationReaction>();
             var reactions = new AutomationReactions([part.Object], _failures.Add);
 
-            news.Invoke(reactions, [.. news.GetParameters().Select(p => details[p.ParameterType])]);
+            Tell(reactions, news);
 
             Assert.True(part.Invocations.Count == 1, $"{news.Name} is not passed on to the parts");
             Assert.Equal(news.Name, part.Invocations[0].Method.Name);
         }
         Assert.Empty(_failures);
     }
+
+    [Fact]
+    public void APart_MayLeaveOutAnyNews()
+    {
+        var reactions = new AutomationReactions([new PartWithoutInterest()], _failures.Add);
+
+        foreach (var news in typeof(IAutomationReaction).GetMethods())
+            Tell(reactions, news);
+
+        Assert.Empty(_failures);
+    }
+
+    /// <summary>Not a mock, which would answer in place of the interface's own methods.</summary>
+    private sealed class PartWithoutInterest : IAutomationReaction;
 
     [Fact]
     public void APartThatFails_DoesNotKeepTheNewsFromTheOthers_AndIsReported()
