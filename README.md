@@ -18,7 +18,7 @@ WanderLock works with your phone or another Bluetooth device, and judges how nea
 
 ## Download
 
-**[Download the latest version](https://github.com/sean-skelly/WanderLock/releases/latest):** the file is `WanderLock.exe`, under **Assets**. There is no installer.
+**[Download the latest version](https://github.com/sean-skelly/WanderLock/releases/latest):** the file is `WanderLock.exe`, under **Assets**. There is no installer. If Edge stops the download, see [how to keep it](./docs/USER_GUIDE.md#edge-holds-back-the-download).
 
 This is an early version. It has been tried with an iPhone, on Windows 11. Android phones, watches, and tags may work, but haven't been tried.
 
