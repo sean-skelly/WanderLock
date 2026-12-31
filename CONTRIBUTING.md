@@ -43,7 +43,7 @@ Nothing is committed directly to `main`; every change goes through a pull reques
 
 **Don't put numbers in the docs that a command can show,** such as how many tests there are. They are soon out of date.
 
-Releases are tags on `main`; see [`docs/RELEASING.md`](./docs/RELEASING.md).
+Releases are tags on `main`. Only a hot fix is made on a branch of its own, `release/1.3` for example, and its changes go through pull requests too; see [`docs/RELEASING.md`](./docs/RELEASING.md#hot-fixes).
 
 ## Building
 
