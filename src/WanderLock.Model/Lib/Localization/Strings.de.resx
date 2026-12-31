@@ -755,6 +755,16 @@
     <comment>en: Start with Windows
 [draft]</comment>
   </data>
+  <data name="edit_event_actions" xml:space="preserve">
+    <value>Ereignisaktionen bearbeiten…</value>
+    <comment>en: Edit Event Actions…
+[draft]</comment>
+  </data>
+  <data name="event_actions_failed" xml:space="preserve">
+    <value>Die Ereignisaktionen können nicht geöffnet werden: {0}</value>
+    <comment>en: The event actions can't be opened: {0}
+[draft]</comment>
+  </data>
   <data name="identify_nearby" xml:space="preserve">
     <value>Geräte in der Nähe identifizieren</value>
     <comment>en: Identify Nearby Devices

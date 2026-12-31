@@ -15,7 +15,8 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// <item>with the display off, Wake the Display (<see cref="Settings.WakeDisplayWhenBack"/>) wakes it first and the unlock follows
 /// once it is on; with unlocking off it stops there; nothing is woken for a lock that may not be undone yet;</item>
 /// <item>after a lock the app didn't make (Win+L, idle lock), as <see cref="Settings.OtherLockUnlock"/> says:
-/// by default only after away-and-back, or also when someone wakes the screen, or never (DECISIONS.md 15);</item>
+/// by default only after away-and-back, or also when someone wakes the screen, or never (DECISIONS.md 15). A user who
+/// had already left when the PC locked (<see cref="ProximityMonitor.UserHasLeft"/>) only has to come back;</item>
 /// <item>a few retries while still locked, since the plug-in may not be ready yet; none after the plug-in
 /// reports that the stored password failed (<see cref="IAutomationReaction.PasswordRejected"/>);</item>
 /// <item><see cref="IAutomationReaction.Unlocked"/> when the session unlocks soon after a request, otherwise
@@ -43,9 +44,16 @@ public sealed class ProximityUnlocker : IDisposable
     /// <summary>A session lock this close to the app's own lock is that lock (either order).</summary>
     private static readonly TimeSpan AppLockWindow = TimeSpan.FromSeconds(5);
 
+    /// <summary>A longer time between two ticks means that the app hung or the PC slept.</summary>
+    private static readonly TimeSpan LongestTickGap = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long after such a gap a lock may still be one from during the gap, heard late.</summary>
+    private static readonly TimeSpan CatchUpTime = TimeSpan.FromSeconds(5);
+
     private readonly ProximityMonitor _monitor;
     private readonly IWorkstation _workstation;
     private readonly IDisplayEvents _display;
+    private readonly IIdleTimeSource _idle;
     private readonly IUnlockRequester _requester;
     private readonly IUnlockSupport _support;
     private readonly IPasswordStore _passwords;
@@ -57,6 +65,8 @@ public sealed class ProximityUnlocker : IDisposable
     private SessionLock? _lock; // null while unlocked
     private TimeSpan? _appLockedAt; // the app's own lock, until Windows reports it
     private TimeSpan? _lastWakeAt;
+    private TimeSpan? _lastTickAt;
+    private TimeSpan _tickingSince; // without a gap
     private Guid? _device;
     private int? _rssi;
     private readonly IDisposable _engineListening;
@@ -65,7 +75,7 @@ public sealed class ProximityUnlocker : IDisposable
     private bool _disposed;
 
     public ProximityUnlocker(ProximityMonitor monitor, ProximityAutomationEngine engine,
-        IWorkstation workstation, ISessionEvents session, IDisplayEvents display, IUnlockRequester requester,
+        IWorkstation workstation, ISessionEvents session, IDisplayEvents display, IIdleTimeSource idle, IUnlockRequester requester,
         IUnlockSupport support, IPasswordStore passwords, Func<TimeSpan> clock, Func<Settings> settings,
         IAutomationReaction reactions)
     {
@@ -74,6 +84,7 @@ public sealed class ProximityUnlocker : IDisposable
         _workstation = workstation ?? throw new ArgumentNullException(nameof(workstation));
         ArgumentNullException.ThrowIfNull(session);
         _display = display ?? throw new ArgumentNullException(nameof(display));
+        _idle = idle ?? throw new ArgumentNullException(nameof(idle));
         _requester = requester ?? throw new ArgumentNullException(nameof(requester));
         _support = support ?? throw new ArgumentNullException(nameof(support));
         _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
@@ -87,7 +98,16 @@ public sealed class ProximityUnlocker : IDisposable
     }
 
     /// <summary>Retry, and unlock after a display wake. Call about once a second.</summary>
-    public void Tick() => TryUnlock();
+    public void Tick()
+    {
+        var now = _clock();
+        if (!TickedJustBefore(now))
+            _tickingSince = now;
+        _lastTickAt = now;
+        TryUnlock();
+    }
+
+    private bool TickedJustBefore(TimeSpan now) => _lastTickAt is { } last && now - last <= LongestTickGap;
 
     public void Dispose()
     {
@@ -142,9 +162,19 @@ public sealed class ProximityUnlocker : IDisposable
         var now = _clock();
         var kind = _appLockedAt is { } at && now - at <= AppLockWindow ? LockKind.Automatic : LockKind.Other;
         _appLockedAt = null;
+        var isNews = _lock is null;
         _lock = new SessionLock(kind, now);
+        if (kind == LockKind.Other && isNews && HadLeftBefore(now))
+            _lock.DeviceWentAway();
         _reactions.SessionLocked(byApp: kind == LockKind.Automatic);
     }
+
+    /// <summary>
+    /// Whether the user had already left when Windows locked the PC now. Win+L never counts, because pressing it is
+    /// using the PC; so a lock that may be heard late, when that was longer ago, doesn't count either.
+    /// </summary>
+    private bool HadLeftBefore(TimeSpan now) =>
+        TickedJustBefore(now) && now - _tickingSince >= CatchUpTime && _monitor.UserHasLeft(_idle.GetIdleTime());
 
     private void OnSessionUnlocked()
     {
@@ -181,8 +211,11 @@ public sealed class ProximityUnlocker : IDisposable
     private void TryUnlock()
     {
         var now = _clock();
-        if (_lock is null && _workstation.IsLocked && !_workstation.IsSimulated)
-            _lock = new SessionLock(LockKind.Other, now); // locked before the app knew (e.g. started on a locked session)
+        // Locked before the app knew (e.g. started on a locked session). Not while Windows has yet to report the app's
+        // own lock: it may come to nothing, and the next try must not be taken for someone else's.
+        var awaitsOwnLock = _appLockedAt is { } at && now - at <= AppLockWindow;
+        if (_lock is null && !awaitsOwnLock && _workstation.IsLocked && !_workstation.IsSimulated)
+            _lock = new SessionLock(LockKind.Other, now);
         if (_lock is not { } current)
             return;
         var settings = _settings();

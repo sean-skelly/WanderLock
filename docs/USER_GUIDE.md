@@ -56,7 +56,7 @@ With two or more devices, **Away Below** and **Back Above** also let you choose 
 | **If Locked Another Way** | What happens after Win+L, or when Windows locked the PC by itself | Unlock after you leave and come back |
 | **Unlock with Devices Recognized by Name** | Anyone can give a device the same name, so this is less safe | Off |
 
-**Setup** has **Start with Windows**, unlock support, the log, when the PC was last locked and unlocked, and [updates](#updates).
+**Setup** has **Start with Windows**, [your own script](#run-your-own-script), unlock support, the log, when the PC was last locked and unlocked, and [updates](#updates).
 
 ## Unlocking
 
@@ -120,9 +120,15 @@ Edge warns about files that few people have downloaded yet. WanderLock is new an
 
 These names and places can differ between versions of Edge. **If a click deletes the file,** download it again and use the keyboard: **Tab** and the arrow keys move between the choices, and **Enter** picks one.
 
+### Check your download
 To check that you got the right file, open PowerShell in its folder and run the line below. The result must be the same as the SHA-256 in the release's notes.
 ```powershell
 Get-FileHash .\WanderLock.exe
+```
+
+Versions after 0.1.0 are built on GitHub, which records the source code that each one was built from. If you have the [GitHub CLI](https://cli.github.com) and a GitHub account, you can check that too:
+```powershell
+gh attestation verify .\WanderLock.exe --repo sean-skelly/WanderLock
 ```
 
 ### Windows warns about the app, or blocks it
@@ -180,14 +186,19 @@ Windows starts without the plug-in, and **When Back › Unlock the PC** says "(n
 
 ## Run your own script
 
-If there is a PowerShell script at `%APPDATA%\WanderLock\event-actions.ps1`, the app runs it, hidden, each time one of these things happens:
+The app can run your own PowerShell script when it locks the PC, when you come back, and so on. Choose **Setup › Edit Event Actions…** to open the script in Notepad. The first time, the app creates it with an example that is switched off, so nothing happens until you change it.
+
+The script is `%APPDATA%\WanderLock\event-actions.ps1`. The app runs it, hidden, each time one of these things happens:
 
 | `$args[0]` | What happened |
 |---|---|
 | `away` | You walked away, and the app locked the PC or turned off the display |
 | `lost` | The same, because the signal was lost |
-| `unlocked` | The app unlocked the PC |
+| `back` | Your device is close again after `away` or `lost`. The PC may still be locked |
+| `unlocked` | The app unlocked the PC. `back` comes first |
 | `unlocked-manually` | Someone unlocked the PC by hand while **Unlock the PC** was on. That can be you |
+
+`back` works without unlock support, and runs once for each time you were away. If you sign in by hand before your phone is close enough, it comes after that. **It only means that the device is near, not who has it or that you are at the PC.** So use it for things like the lights, not for anything that should stay closed to others.
 
 | Argument | Value, or empty if there is none |
 |---|---|
@@ -196,18 +207,22 @@ If there is a PowerShell script at `%APPDATA%\WanderLock\event-actions.ps1`, the
 | `$args[3]` | Its address |
 | `$args[4]` | Its signal |
 
-This example keeps a list of when you left and came back:
+This is the example. It writes each event to `events.txt`, in the same folder as the script:
 
 ```powershell
-# This one file handles all events. You can leave out the ones you don't need.
-$list = "$env:APPDATA\WanderLock\events.txt"
+$list = "$PSScriptRoot\events.txt"
+$time = Get-Date -Format s
 
 switch ($args[0]) {
-    'away'     { Add-Content $list "$(Get-Date -Format s) Walked away with $($args[2])" }
-    'lost'     { Add-Content $list "$(Get-Date -Format s) Lost the signal of $($args[2])" }
-    'unlocked' { Add-Content $list "$(Get-Date -Format s) Came back with $($args[2])" }
+    'away'              { Add-Content $list "$time Walked away with $($args[2])" }
+    'lost'              { Add-Content $list "$time Lost the signal of $($args[2])" }
+    'back'              { Add-Content $list "$time Came back with $($args[2])" }
+    'unlocked'          { Add-Content $list "$time The app unlocked the PC with $($args[2])" }
+    'unlocked-manually' { Add-Content $list "$time Someone unlocked the PC by hand" }
 }
 ```
+
+To try it, delete the line with `<#` and the line with `#>` in the script, and save it. Walk away, come back, and open `events.txt`. You can leave out the events you don't need.
 
 ## Files, and removing the app
 

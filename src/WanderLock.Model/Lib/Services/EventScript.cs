@@ -20,8 +20,7 @@ public sealed record EventScriptCommand(string ScriptPath, string Program, IRead
 
 /// <summary>
 /// Runs the user's event script (macOS "Run script on lock/unlock", AppDelegate.runScript), called with the macOS
-/// argument order and event names (<c>away</c>, <c>lost</c>, <c>unlocked</c>), but <c>unlocked-manually</c> instead of
-/// <c>intruded</c> (DECISIONS.md 2).
+/// argument order and one of the <see cref="Events"/>. DECISIONS.md 2 says how they differ from the macOS app's.
 /// </summary>
 public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devices, IProcessLauncher launcher,
     EventScriptCommand command, ILog log) : IAutomationReaction
@@ -31,6 +30,24 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
     private readonly IProcessLauncher _launcher = launcher ?? throw new ArgumentNullException(nameof(launcher));
     private readonly EventScriptCommand _command = command ?? throw new ArgumentNullException(nameof(command));
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
+
+    /// <summary>The device is away, and the app locked the PC or turned the display off.</summary>
+    public const string Away = "away";
+
+    /// <summary>The same, because the signal was lost.</summary>
+    public const string Lost = "lost";
+
+    /// <summary>The device is close again after <see cref="Away"/> or <see cref="Lost"/>.</summary>
+    public const string Back = "back";
+
+    /// <summary>The app unlocked the PC.</summary>
+    public const string UnlockedByApp = "unlocked";
+
+    /// <summary>Someone unlocked the PC by hand (macOS <c>intruded</c>).</summary>
+    public const string UnlockedByHand = "unlocked-manually";
+
+    /// <summary>Every event the script can be called with. What describes them to the user is tested against it.</summary>
+    public static IReadOnlyList<string> Events { get; } = [Away, Lost, Back, UnlockedByApp, UnlockedByHand];
 
     /// <summary>
     /// The script's arguments, as in the macOS README: <c>$1</c> event; <c>$2</c> the strongest smoothed RSSI
@@ -80,16 +97,25 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
 
     public void AutomaticallyLocked(AwayAction locked)
     {
-        if (locked.IsSimulated)
+        if (locked.IsSimulated || locked.IsRepeat) // the user left once, whatever Windows made of the first lock
             return;
-        Run(locked.Reason == AwayReason.Away ? "away" : "lost", locked.Device, locked.Rssi);
+        Run(locked.Reason == AwayReason.Away ? Away : Lost, locked.Device, locked.Rssi);
+    }
+
+    /// <summary>
+    /// The PC may still be locked now, and nobody has proved who they are: it only says that the device is close.
+    /// </summary>
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
+    {
+        if (!left.IsSimulated)
+            Run(Back, update.Device, update.Rssi);
     }
 
     public void Unlocked(UnlockRequest request)
     {
         if (!request.IsSimulated)
-            Run("unlocked", request.Device, request.Rssi);
+            Run(UnlockedByApp, request.Device, request.Rssi);
     }
 
-    public void UnlockedManually() => Run("unlocked-manually");
+    public void UnlockedManually() => Run(UnlockedByHand);
 }

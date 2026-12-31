@@ -15,6 +15,7 @@ public class ProximityUnlockerTests
     private readonly FakeSession _session = new();
     private readonly FakeDisplay _display = new();
     private readonly Mock<IUnlockRequester> _requester = new();
+    private TimeSpan _idle = TimeSpan.FromHours(1); // since the last keyboard or mouse input
     private int _asked; // requests to the plug-in
     private readonly Queue<UnlockRequestResult> _replies = new(); // then Sent
     private readonly Mock<IUnlockSupport> _support = new();
@@ -43,9 +44,11 @@ public class ProximityUnlockerTests
         _reactions.Setup(r => r.PasswordMissing()).Callback(() => _passwordMissing++);
         _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
-        _engine = new ProximityAutomationEngine(_monitor, Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)),
-            _workstation, _settings, AutomationReactions.None);
-        _unlocker = new ProximityUnlocker(_monitor, _engine, _workstation, _session, _display, _requester.Object,
+        var idle = new Mock<IIdleTimeSource>();
+        idle.Setup(i => i.GetIdleTime()).Returns(() => _idle);
+        _engine = new ProximityAutomationEngine(_monitor, idle.Object,
+            _workstation, _settings, _reactions.Object);
+        _unlocker = new ProximityUnlocker(_monitor, _engine, _workstation, _session, _display, idle.Object, _requester.Object,
             _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object);
         _monitor.SetMonitoredDevices([Phone]);
     }
@@ -61,9 +64,12 @@ public class ProximityUnlockerTests
             if (IsSimulated)
                 return true;
             IsLocked = true;
+            Progress = LockProgress.Started;
             Session?.RaiseLocked();
             return true;
         }
+        public LockProgress Progress { get; set; }
+        public LockProgress CheckLock() => Progress;
         public void TurnOffDisplay() { }
         public void WakeDisplay() => WakeCount++;
     }
@@ -118,6 +124,19 @@ public class ProximityUnlockerTests
     {
         _workstation.IsLocked = false;
         _session.RaiseUnlocked();
+    }
+
+    [Fact]
+    public void TheReturn_IsToldBeforeTheUnlock()
+    {
+        LockByAutomation();
+        _reactions.Invocations.Clear();
+
+        Samples(-55, 11, 14);
+        UserUnlocks();
+
+        string[] news = [nameof(IAutomationReaction.UserReturned), nameof(IAutomationReaction.UnlockRequested), nameof(IAutomationReaction.Unlocked)];
+        Assert.Equal(news, _reactions.Invocations.Select(i => i.Method.Name).Where(news.Contains));
     }
 
     // ----- Why it stays locked although a device is close: told once per lock for each reason -----
@@ -543,6 +562,202 @@ public class ProximityUnlockerTests
         Assert.Equal(1, _asked);
     }
 
+    // ----- Locked by Windows after the device had already gone: DECISIONS.md 15 -----
+
+    /// <summary>Windows locks the session at this moment, with nothing from the app.</summary>
+    private void WindowsLocksNow(TimeSpan idle)
+    {
+        _idle = idle;
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+    }
+
+    /// <summary>No signal at all, while the app goes on.</summary>
+    private void Silence(int from, int to)
+    {
+        for (var t = from; t <= to; t++)
+        {
+            At(t);
+            _engine.Tick();
+            _unlocker.Tick();
+        }
+    }
+
+    private void DoNotLockWithoutSignal()
+    {
+        _settings.LockOnSignalLoss = false;
+        _engine.Configure(_settings);
+    }
+
+    private void OnlyTurnOffTheDisplay()
+    {
+        (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
+        _engine.Configure(_settings);
+    }
+
+    [Theory]
+    [InlineData(OtherLockUnlock.AwayAndBack, 1)]
+    [InlineData(OtherLockUnlock.ScreenWake, 1)]
+    [InlineData(OtherLockUnlock.Never, 0)]
+    public void WindowsLock_AfterTheSignalWasLost_UnlocksOnReturn(OtherLockUnlock choice, int asked)
+    {
+        _settings.OtherLockUnlock = choice;
+        DoNotLockWithoutSignal();
+        Samples(-55, 0, 5);
+        Silence(6, 300);
+        Assert.False(_workstation.IsLocked);
+
+        WindowsLocksNow(TimeSpan.FromMinutes(5));
+        Silence(301, 400);
+        Assert.Equal(0, _asked);
+        Samples(-55, 401, 405);
+
+        Assert.Equal(asked, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_AfterOnlyTheDisplayWasTurnedOff_UnlocksOnReturn()
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+
+        WindowsLocksNow(TimeSpan.FromMinutes(1));
+        Samples(-90, 61, 70);
+        Samples(-55, 71, 75);
+
+        Assert.Equal(1, _asked);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WinL_WithAWeakSignal_StaysLocked(bool protectWhileInUse)
+    {
+        _settings.PreventLockWhileInUse = protectWhileInUse;
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(1)); // someone at the PC pressed it
+        Samples(-90, 61, 70);
+        Samples(-55, 71, 100);
+
+        Assert.Equal(0, _asked);
+        Assert.Equal([UnlockObstacle.NotLockedByTheApp], _heldBack);
+    }
+
+    [Theory]
+    [InlineData(14, 0)]
+    [InlineData(15, 1)]
+    public void WindowsLock_WithAWeakSignal_CountsAsLeft_OnceThePcIsNotInUse(int idleSeconds, int asked)
+    {
+        _settings.InUseFor = 15_000;
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(idleSeconds));
+        Samples(-55, 61, 65);
+
+        Assert.Equal(asked, _asked);
+    }
+
+    [Theory]
+    [InlineData(59, 0)]
+    [InlineData(60, 1)]
+    public void WindowsLock_WithoutASignal_NeedsThePcUnusedForTheSignalTimeout(int idleSeconds, int asked)
+    {
+        // A phone can go quiet beside someone who reads for a moment and then closes the lid.
+        DoNotLockWithoutSignal();
+        Samples(-55, 0, 5);
+        Silence(6, 100);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(idleSeconds));
+        Samples(-55, 101, 105);
+
+        Assert.Equal(asked, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_HeardLateBecauseTheAppHung_StaysLocked()
+    {
+        // Win+L was pressed at the start of the 60 seconds, so the PC looks unused by the time the app hears of the lock.
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+        At(120);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(60));
+        Samples(-55, 121, 140);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_HeardLate_AfterTheFirstTickAgain_StaysLocked()
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+        At(120);
+        _unlocker.Tick();
+
+        WindowsLocksNow(TimeSpan.FromSeconds(60));
+        Samples(-55, 121, 140);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_AroundSleep_StaysLocked()
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+        _engine.Suspend();
+        At(3600);
+        _engine.Resume();
+
+        WindowsLocksNow(TimeSpan.FromHours(1));
+        Samples(-55, 3601, 3630);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void ALockNoticedWithoutWindowsReport_DoesNotCountAsLeft()
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+        _workstation.IsLocked = true; // when and how is unknown
+        Samples(-90, 61, 65);
+
+        Samples(-55, 66, 90);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void ALockNoticedBeforeWindowsReportsIt_DoesNotCountAsLeft()
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-90, 0, 60);
+        _workstation.IsLocked = true;
+        Samples(-90, 61, 80);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(20)); // late: nobody can use a locked PC, so this says nothing
+        Samples(-55, 81, 100);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void StartedWhileLocked_ThenAwayAndBack_UnlocksOnReturn()
+    {
+        OnlyTurnOffTheDisplay();
+        _workstation.IsLocked = true;
+        Samples(-90, 0, 60);
+
+        Samples(-55, 61, 65);
+
+        Assert.Equal(1, _asked);
+    }
+
     // ----- Sleep and Bluetooth off (the monitor is suspended) -----
 
     private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
@@ -959,6 +1174,22 @@ public class ProximityUnlockerTests
     }
 
     [Fact]
+    public void TheAppsSecondTry_IsRecognised_WhenItsFirstLockCameToNothing()
+    {
+        _settings.OtherLockUnlock = OtherLockUnlock.Never; // holds for a Win+L lock, but not for this one
+        Samples(-90, 0, 14); // Windows accepts the lock at 10, but never reports it
+        (_workstation.IsLocked, _workstation.Progress) = (false, LockProgress.Failed);
+
+        Samples(-90, 15, 15); // the app tries again
+        WindowsLockAt(16);
+        _workstation.Progress = LockProgress.Locked;
+        Samples(-55, 17, 22);
+
+        Assert.Equal([true], _lockedByApp);
+        Assert.Equal(1, _asked);
+    }
+
+    [Fact]
     public void ALockLongAfterTheApps_IsNotTakenForIt()
     {
         Samples(-90, 0, 10); // locks; Windows reports nothing this time
@@ -1122,15 +1353,18 @@ public class ProximityUnlockerTests
     [Fact]
     public void Constructor_RequiresItsDependencies()
     {
+        var idle = Mock.Of<IIdleTimeSource>();
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(null!, _engine, _workstation, _session,
-            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
+            _display, idle, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _workstation, _session,
-            _display, null!, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
+            _display, null!, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _workstation, _session,
-            _display, _requester.Object, null!, _passwords.Object, () => _now, () => _settings, _reactions.Object));
+            _display, idle, null!, _support.Object, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _workstation, _session,
-            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, null!, _reactions.Object));
+            _display, idle, _requester.Object, null!, _passwords.Object, () => _now, () => _settings, _reactions.Object));
         Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _workstation, _session,
-            _display, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, null!));
+            _display, idle, _requester.Object, _support.Object, _passwords.Object, () => _now, null!, _reactions.Object));
+        Assert.Throws<ArgumentNullException>(() => new ProximityUnlocker(_monitor, _engine, _workstation, _session,
+            _display, idle, _requester.Object, _support.Object, _passwords.Object, () => _now, () => _settings, null!));
     }
 }

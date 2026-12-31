@@ -30,6 +30,11 @@ public class AppleModelNamesTests
     [InlineData("Mac16,11", "Mac mini (M4 Pro, 2024)")]       // Macs, from Apple's support pages
     [InlineData("Mac16,10", "Mac mini (M4, 2024)")]
     [InlineData("Mac15,14", "Mac Studio (M3 Ultra, 2025)")]
+    [InlineData("Mac17,5", "MacBook Neo")]                    // not on those pages (in December 2026)
+    [InlineData("Mac18,2", "iMac (24-inch, M6)")]             // those pages give this iMac other numbers
+    [InlineData("iMac14,3", "iMac (21.5-inch, Late 2013)")]
+    [InlineData("iMac13,3", "iMac (21.5-inch, Early 2013)")]
+    [InlineData("MacPro5,1", "Mac Pro (Mid 2010 or Mid 2012)")] // one number for both years
     [InlineData("Mac16,8", "MacBook Pro (14-inch, M4 Pro or M4 Max, 2024)")] // the source doesn't say which
     [InlineData("MacBookPro18,1", "MacBook Pro (16-inch, 2021)")]            // the source names no chip
     [InlineData("iMac21,1", "iMac (24-inch, M1, 2021)")]

@@ -620,6 +620,14 @@
     <value>Start with Windows</value>
     <comment>Setup checkbox.</comment>
   </data>
+  <data name="edit_event_actions" xml:space="preserve">
+    <value>Edit Event Actions…</value>
+    <comment>Setup submenu: opens the user's own PowerShell script in Notepad. The app runs it when something happens, such as locking the PC (an "event").</comment>
+  </data>
+  <data name="event_actions_failed" xml:space="preserve">
+    <value>The event actions can't be opened: {0}</value>
+    <comment>Message after choosing "Edit Event Actions…". {0}: the error.</comment>
+  </data>
   <data name="identify_nearby" xml:space="preserve">
     <value>Identify Nearby Devices</value>
     <comment>Devices submenu: asks the listed devices that only say "iPhone, iPad or Mac" for their name and model, once.</comment>

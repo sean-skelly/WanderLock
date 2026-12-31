@@ -155,7 +155,7 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         var texts = Menu("Setup").Children.Select(i => i.IsSeparator ? "---" : i.Text);
 
-        Assert.Equal(["Start with Windows", "---", "Install Unlock Support…", "---", "Log Detail: Normal"], texts);
+        Assert.Equal(["Start with Windows", "Edit Event Actions…", "---", "Install Unlock Support…", "---", "Log Detail: Normal"], texts);
     }
 
     [Theory]
@@ -196,11 +196,12 @@ public sealed class TrayMenuViewModelTests : IDisposable
     {
         _unlockSupport.SetupGet(u => u.IsInstalled).Returns(true);
         Submenu("Setup", "Set Password…").Invoke();
+        Submenu("Setup", "Edit Event Actions…").Invoke();
         Menu("About WanderLock").Invoke();
         Menu("Quit WanderLock").Invoke();
 
         Assert.Equal(
-            [nameof(ITrayHost.ShowSetPassword), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
+            [nameof(ITrayHost.ShowSetPassword), nameof(ITrayHost.EditEventActions), nameof(ITrayHost.ShowAbout), nameof(ITrayHost.Quit)],
             _host.Invocations.Select(i => i.Method.Name));
     }
 
@@ -434,7 +435,8 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock"], LogEntries().Select(i => i.Key));
         Assert.Equal($"Last unlock (dry run): {_wallClock:t} (Simulated Tag, -55 dBm)", LogEntries()[3].Text);
 
-        _automation.UserReturned(new PresenceUpdate(true, false, SimulatedTag, -55), wokeDisplay: false);
+        _automation.UserReturned(new PresenceUpdate(true, false, SimulatedTag, -55),
+            new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -81, IsSimulated: true), wokeDisplay: false);
         Assert.Equal(["separator-log", "log-detail", "last-lock", "last-unlock", "last-action"], LogEntries().Select(i => i.Key));
         Assert.Equal("Returned: Simulated Tag", LogEntries()[4].Text);
         Assert.All(LogEntries().Skip(2), i => Assert.False(i.IsEnabled));

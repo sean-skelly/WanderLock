@@ -38,7 +38,7 @@ public class RecordedWalkTests
         var reactions = new Mock<IAutomationReaction>();
         reactions.Setup(r => r.AutomaticallyLocked(It.IsAny<AwayAction>()))
             .Callback((AwayAction locked) => locks.Add((now.TotalSeconds, locked.Reason)));
-        reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>(), It.IsAny<bool>())).Callback(() => returns.Add(now.TotalSeconds));
+        reactions.Setup(r => r.UserReturned(It.IsAny<PresenceUpdate>(), It.IsAny<AwayAction>(), It.IsAny<bool>())).Callback(() => returns.Add(now.TotalSeconds));
         using var engine = new ProximityAutomationEngine(monitor, idle.Object, workstation.Object, settings, reactions.Object);
         var phone = Guid.NewGuid();
         monitor.SetMonitoredDevices([phone]);

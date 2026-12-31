@@ -75,6 +75,7 @@ public sealed class AppServices : IDisposable
             var session = Own(new WindowsSessionEvents(SynchronizationContext.Current));
             var display = Own(new WindowsDisplayEvents(Log));
             var urls = new ShellUrlOpener();
+            var processes = new ProcessLauncher();
 
             // The sign-in plug-in, once Install Unlock Support… has put it in place; the menu offers to
             // update it when this copy of the app carries a newer one
@@ -117,14 +118,14 @@ public sealed class AppServices : IDisposable
                 Automation,
                 Own(new LockNotifier(Ble, toasts, settings, Strings)),
                 new MediaPauser(new SmtcMediaSessions(Log), settings, Log),
-                new EventScript(Monitor, Ble, new ProcessLauncher(), WindowsEventScript.CommandFor(files.EventScript), Log),
+                new EventScript(Monitor, Ble, processes, WindowsEventScript.CommandFor(files.EventScript), Log),
                 UpdateChecks,
             ], failed: ex => Log.UnexpectedError("A reaction to a lock or unlock failed", ex));
 
             // The rest of the decision path: the engine and the unlocker
             Engine = Own(new ProximityAutomationEngine(Monitor, idle, Workstation, Settings.Settings,
                 Reactions));
-            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display,
+            Unlocker = Own(new ProximityUnlocker(Monitor, Engine, Workstation, session, display, idle,
                 new PipeUnlockRequester(), UnlockSupport, Passwords, MonotonicClock.Now, settings, Reactions));
 
             // The saved monitored and followed devices go to Bluetooth, and the settings to the engine, now and after
@@ -135,7 +136,8 @@ public sealed class AppServices : IDisposable
             // The tray menu, and what the log says about its Identify Nearby Devices
             var identifier = new NearbyIdentifier(Ble);
             IdentifyLog = new IdentifyLog(Log, identifier, settings, MonotonicClock.Now);
-            TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport, Log);
+            TrayHost = new AppTrayHost(Passwords, Strings, urls, new LogFolder(files.Logs, urls), UnlockSupport,
+                new EventScriptEditor(files.EventScript, processes, Log), Log);
             var launchAtLogin = new RegistryLaunchAtLogin(RegistryLaunchAtLogin.CurrentExecutableCommand(), Log);
             TrayMenu = new TrayMenuViewModel(Ble, Devices, identifier, Settings, Monitor, Automation,
                 launchAtLogin, TrayHost, Strings, updates,

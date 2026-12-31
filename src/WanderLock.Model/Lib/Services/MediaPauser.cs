@@ -64,7 +64,7 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings, I
     }
 
     // With a locked session the user is back only once it is unlocked; without one, as soon as the engine reports it.
-    public void UserReturned(PresenceUpdate update, bool wokeDisplay)
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
     {
         if (_resumeOnReturn)
             _ = ResumeAsync();
