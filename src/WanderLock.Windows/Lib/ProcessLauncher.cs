@@ -4,9 +4,9 @@ using System.Diagnostics.CodeAnalysis;
 namespace WanderLock.Windows;
 
 /// <summary>
-/// Starts processes with no window and without waiting, for the event script.
+/// Starts processes without a console window and without waiting: the event script, and Notepad to edit it.
 /// </summary>
-[ExcludeFromCodeCoverage(Justification = "Starts a real process; EventScript decides what to start, and is tested")]
+[ExcludeFromCodeCoverage(Justification = "Starts a real process; EventScript and EventScriptEditor decide what to start, and are tested")]
 public sealed class ProcessLauncher : IProcessLauncher
 {
     public void Start(string fileName, IReadOnlyList<string> arguments)

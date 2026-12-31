@@ -12,13 +12,14 @@ namespace WanderLock.Wpf.View;
 /// </summary>
 /// <param name="log">Told how each run of the elevated copy went.</param>
 public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrlOpener urls, ILogFolder logs,
-    IUnlockSupport unlockSupport, ILog log) : ITrayHost
+    IUnlockSupport unlockSupport, EventScriptEditor eventScript, ILog log) : ITrayHost
 {
     private readonly IPasswordStore _passwords = passwords ?? throw new ArgumentNullException(nameof(passwords));
     private readonly IStrings _strings = strings ?? throw new ArgumentNullException(nameof(strings));
     private readonly IUrlOpener _urls = urls ?? throw new ArgumentNullException(nameof(urls));
     private readonly ILogFolder _logs = logs ?? throw new ArgumentNullException(nameof(logs));
     private readonly IUnlockSupport _unlockSupport = unlockSupport ?? throw new ArgumentNullException(nameof(unlockSupport));
+    private readonly EventScriptEditor _eventScript = eventScript ?? throw new ArgumentNullException(nameof(eventScript));
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private AboutWindow? _about;
     private bool _elevatedCopyRuns;
@@ -38,6 +39,14 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
     }
 
     public void OpenBluetoothSettings() => _urls.Open("ms-settings:bluetooth");
+
+    [ExcludeFromCodeCoverage(Justification = "Opens Notepad or a message box; EventScriptEditor does the work, and is tested")]
+    public void EditEventActions()
+    {
+        var error = _eventScript.Open();
+        if (error.Length > 0)
+            MessageBox.Show(_strings.Format(Text.EventActionsFailed, error), AppInfo.Name, MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
 
     [ExcludeFromCodeCoverage(Justification = "Starts the elevated installer, with a UAC prompt")]
     public void InstallUnlockSupport() => _ = RunElevatedAsync(UnlockSupportCommand.InstallSwitch, "Installing unlock support", InstalledNow);
