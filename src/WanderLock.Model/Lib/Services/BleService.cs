@@ -36,6 +36,7 @@ public sealed class BleService : IBleService, IDisposable
     private bool _wantWatching;
     private bool _watching;
     private TimeSpan _lastStartAttempt;
+    private TimeSpan? _failedAt; // the last time scanning stopped on its own
     private List<FollowedIdentity> _followed = [];
 
     /// <summary>Without a real name reader no name is ever read.</summary>
@@ -201,6 +202,7 @@ public sealed class BleService : IBleService, IDisposable
 
     /// <summary>
     /// The devices heard within <see cref="DiscoveryWindow"/>, strongest first, without waiting. Used by the tray menu's device list.
+    /// Those heard before Bluetooth stopped working are left out: nobody knows whether they are still there.
     /// </summary>
     public List<Device> GetNearbyDevices()
     {
@@ -208,7 +210,7 @@ public sealed class BleService : IBleService, IDisposable
         List<(Guid Id, SeenDevice Seen)> recent;
         lock (_lock)
         {
-            recent = [.. _seenDevices.Where(kv => kv.Value.LastSeen >= since).Select(kv => (kv.Key, kv.Value))];
+            recent = [.. _seenDevices.Where(kv => kv.Value.LastSeen >= since && !(kv.Value.LastSeen <= _failedAt)).Select(kv => (kv.Key, kv.Value))];
         }
 
         return [.. recent
@@ -372,6 +374,7 @@ public sealed class BleService : IBleService, IDisposable
     {
         _watching = false;
         _lastStartAttempt = _clock();
+        _failedAt = _lastStartAttempt;
         SetAvailability(false, error);
     }
 

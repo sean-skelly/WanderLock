@@ -10,6 +10,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **Your own script can react when you come back.** It runs with `back` when your phone is close again after the app locked the PC or turned off the display, even without unlock support. See [Run your own script](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#run-your-own-script).
 - **Your own script is easier to start with.** **Setup › Edit Event Actions…** opens it in Notepad. If you have none yet, the app creates it, with an example that you can switch on.
 - **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
+- **Keeps working after Bluetooth was turned off on the PC.** Until now, the app didn't notice, and when Bluetooth was back on, it couldn't find your phone again until you restarted it. Now it says that Bluetooth is off, and carries on by itself once it is back.
 - **A click on the notification about a new version now shows the update,** as **Check for Updates…** does. Before, it did nothing.
 - **The app tells you when unlock support needs an update.** A new version of the app can bring one, and until now only an entry in the **Setup** menu said so. You get one notification for each update, and a click on it starts the update.
 

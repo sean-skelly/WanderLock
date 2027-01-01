@@ -13,6 +13,9 @@ namespace WanderLock.Windows;
 /// <param name="context">Where to report; null reports on the watcher's thread.</param>
 public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : IAdvertisementSource, IDisposable
 {
+    /// <summary>"The device is not ready for use": starting while Bluetooth is off.</summary>
+    private const int DeviceNotReady = unchecked((int)0x800710DF);
+
     private readonly SynchronizationContext? _context = context;
     private readonly SingleListener<(Action<BleAdvertisement> Received, Action<string> Failed)> _listener = new();
     private BluetoothLEAdvertisementWatcher? _watcher;
@@ -38,8 +41,15 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
             _watcher.Stopped += OnStopped;
         }
 
-        // Errors such as the radio being off usually arrive asynchronously through Stopped.
-        _watcher.Start();
+        try
+        {
+            _watcher.Start();
+        }
+        catch (Exception ex) // later errors arrive through Stopped
+        {
+            DisposeWatcher(); // the next try starts afresh
+            throw new InvalidOperationException(FailureOf(ex), ex);
+        }
     }
 
     [ExcludeFromCodeCoverage(Justification = "Stops a real Bluetooth watcher")]
@@ -78,9 +88,19 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         return new BleAdvertisement(BleSender.FromAddress(address, type), localName, rssi, [.. services], manufacturerData, isConnectable);
     }
 
-    /// <summary>The failure a watcher's stop reports: empty for <see cref="BluetoothError.Success"/>, which means
-    /// it was stopped on purpose.</summary>
-    public static string FailureOf(BluetoothError error) => error == BluetoothError.Success ? "" : error.ToString();
+    /// <summary>The failure a watcher's stop reports, or empty if it was stopped on purpose. When Bluetooth is turned
+    /// off, Windows gives <see cref="BluetoothError.Success"/> too, and only the status says that the scan was aborted.</summary>
+    public static string FailureOf(BluetoothError error, BluetoothLEAdvertisementWatcherStatus status) =>
+        error != BluetoothError.Success ? error.ToString()
+        : status == BluetoothLEAdvertisementWatcherStatus.Aborted ? nameof(BluetoothError.RadioNotAvailable)
+        : "";
+
+    /// <summary>The failure behind an exception from starting: the same as above if Bluetooth is off, else its message.</summary>
+    public static string FailureOf(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception.HResult == DeviceNotReady ? nameof(BluetoothError.RadioNotAvailable) : exception.Message;
+    }
 
     [ExcludeFromCodeCoverage(Justification = "Raised only by a real watcher; ToAdvertisement is tested")]
     private void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
@@ -95,7 +115,7 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
     [ExcludeFromCodeCoverage(Justification = "Raised only by a real watcher; FailureOf is tested")]
     private void OnStopped(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementWatcherStoppedEventArgs args)
     {
-        if (FailureOf(args.Error) is { Length: > 0 } failure)
+        if (FailureOf(args.Error, sender.Status) is { Length: > 0 } failure)
             Report(() => _listener.Current.Failed?.Invoke(failure));
     }
 

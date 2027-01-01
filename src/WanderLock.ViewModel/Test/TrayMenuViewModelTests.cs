@@ -364,6 +364,30 @@ public sealed class TrayMenuViewModelTests : IDisposable
         Assert.False(devices[0].IsEnabled);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BluetoothTurnedOffWhileRunning_NothingLooksActive(bool isMonitored)
+    {
+        const string off = "Bluetooth is off, or this PC has no Bluetooth";
+        var source = new FakeAdvertisementSource();
+        Create(new BleService(source, NoLog.Instance, () => _now));
+        _ble.StartWatching();
+        source.Advertise(0x001122334455, -50, "Pixel");
+        if (isMonitored)
+            MonitorViaMenu("Pixel");
+
+        source.Fail("RadioNotAvailable");
+
+        Assert.Equal(off, _tray.Status.Line);
+        Assert.Equal($"{AppInfo.Name}\n{off}", _tray.Status.ToolTip);
+        Assert.Equal(TrayIconState.Paused, _tray.Status.IconState);
+        var devices = DeviceItems().Select(i => i.Text).ToList();
+        Assert.Equal(off, devices[0]);
+        Assert.DoesNotContain(devices, text => text.Contains("Pixel") && text.Contains("dBm"));
+        Assert.Equal(isMonitored, devices.Any(text => text.Contains("Pixel"))); // still listed, so that it can be unticked
+    }
+
     [Fact]
     public void SuspendedMonitor_IsPaused()
     {
