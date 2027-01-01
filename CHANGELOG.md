@@ -2,6 +2,12 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
+## Unreleased
+
+### Fixed
+
+- **Your own script gets the signal strength as a number in every language.** With Windows set to Swedish, Norwegian or Finnish formats, for example, it got a minus sign that PowerShell can't read, so comparing the signal failed.
+
 ## 0.2.0 (2027-01-01)
 
 ### New
