@@ -4,16 +4,24 @@ What is new in each version of WanderLock, for the people who use it. The newest
 
 ## Unreleased
 
+### New
+
 - **You can check where the app comes from.** It is now built on GitHub, which records the source code that each version was built from. The [user guide](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#check-your-download) shows how to check your download.
-- **Knows more Macs by name,** such as the MacBook Neo.
-- **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
 - **Your own script can react when you come back.** It runs with `back` when your phone is close again after the app locked the PC or turned off the display, even without unlock support. See [Run your own script](https://github.com/sean-skelly/WanderLock/blob/main/docs/USER_GUIDE.md#run-your-own-script).
 - **Your own script is easier to start with.** **Setup › Edit Event Actions…** opens it in Notepad. If you have none yet, the app creates it, with an example that you can switch on.
-- **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
+- **The app tells you when unlock support needs an update.** A new version of the app can bring one, and until now only an entry in the **Setup** menu said so. You get one notification for each update, and a click on it starts the update.
+
+### Improved
+
+- **Knows more Macs by name,** such as the MacBook Neo.
+
+### Fixed
+
 - **Keeps working after Bluetooth was turned off on the PC.** Until now, the app didn't notice, and when Bluetooth was back on, it couldn't find your phone again until you restarted it. Now it says that Bluetooth is off, and carries on by itself once it is back.
 - **Leaves you alone while you work, also after the PC has slept.** Until now, after a sleep the app could lock the PC while you were using it, if your phone's signal got weak. Only restarting the PC helped.
+- **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
+- **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
 - **A click on the notification about a new version now shows the update,** as **Check for Updates…** does. Before, it did nothing.
-- **The app tells you when unlock support needs an update.** A new version of the app can bring one, and until now only an entry in the **Setup** menu said so. You get one notification for each update, and a click on it starts the update.
 
 ## 0.1.0 (2026-12-30)
 
