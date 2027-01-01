@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 
 namespace WanderLock.Services;
 
@@ -53,21 +54,21 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
     /// The script's arguments, as in the macOS README: <c>$1</c> event; <c>$2</c> the strongest smoothed RSSI
     /// among monitored devices; <c>$3</c> device name, <c>$4</c> its address (or ID), <c>$5</c> its RSSI.
     /// <c>$2</c> is an empty string when missing but a device follows, so positions stay fixed; <c>$3</c>–<c>$5</c>
-    /// are left out when no device triggered the event.
+    /// are left out when no device triggered the event. The numbers look the same in every language.
     /// </summary>
     public static IReadOnlyList<string> BuildArguments(string eventName, int? aggregateRssi, string? deviceName,
         string? deviceId, int? deviceRssi)
     {
         var args = new List<string> { eventName };
         if (aggregateRssi is { } rssi)
-            args.Add(rssi.ToString());
+            args.Add(rssi.ToString(CultureInfo.InvariantCulture));
         if (deviceName is not null || deviceId is not null)
         {
             if (aggregateRssi is null)
                 args.Add("");
             args.Add(deviceName ?? "");
             args.Add(deviceId ?? "");
-            args.Add(deviceRssi?.ToString() ?? "");
+            args.Add(deviceRssi?.ToString(CultureInfo.InvariantCulture) ?? "");
         }
         return args;
     }
