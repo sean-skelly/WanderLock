@@ -28,7 +28,7 @@ public sealed class WhenAwayMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void WithNothingTickedWhenAway_NothingIsLocked()
+    public void WithNothingTickedWhenAway_NothingIsLocked() // LOCK-1
     {
         Submenu("When Away", "Lock the PC").Invoke();
         MonitorViaMenu("Simulated Tag");
@@ -40,7 +40,7 @@ public sealed class WhenAwayMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void PreventLockingWhileInUse_OffAndDurations()
+    public void PreventLockingWhileInUse_OffAndDurations() // LOCK-10
     {
         TrayMenuItem InUse() => Assert.Single(Menu("When Away").Children, i => i.Key == "in-use");
         TrayMenuItem Choice(string text) => Assert.Single(InUse().Children, i => i.Text == text);

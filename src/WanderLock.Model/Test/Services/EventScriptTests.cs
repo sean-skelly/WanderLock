@@ -354,7 +354,7 @@ public sealed class EventScriptTests : IDisposable
     }
 
     [Fact]
-    public void LauncherFailure_IsSwallowed()
+    public void LauncherFailure_IsSwallowed() // LOCK-30
     {
         File.WriteAllText(ScriptPath, "# test");
         var throwing = new Mock<IProcessLauncher>();

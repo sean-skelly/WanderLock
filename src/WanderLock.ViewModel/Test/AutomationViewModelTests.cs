@@ -165,7 +165,7 @@ public class AutomationViewModelTests
     // ----- Last lock: why the PC was last locked, kept after the user returns -----
 
     [Fact]
-    public void LastLockText_HasTheTimeAndReason_AndSurvivesTheReturn()
+    public void LastLockText_HasTheTimeAndReason_AndSurvivesTheReturn() // LOCK-27
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         var id = Guid.NewGuid();
@@ -182,7 +182,7 @@ public class AutomationViewModelTests
     }
 
     [Fact]
-    public void ALostDevice_HasNoSignalToShow()
+    public void ALostDevice_HasNoSignalToShow() // LOCK-27
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         _monitor.SetMonitoredDevices([SimulatedTag]);
@@ -196,7 +196,7 @@ public class AutomationViewModelTests
     }
 
     [Fact]
-    public void ALockThatCameToNothing_IsNotTheLastLock_UntilThePcIsLocked()
+    public void ALockThatCameToNothing_IsNotTheLastLock_UntilThePcIsLocked() // LOCK-15
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         var locked = new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90);
@@ -219,7 +219,7 @@ public class AutomationViewModelTests
     [Theory]
     [InlineData(LockDelay.PcInUse)]
     [InlineData(LockDelay.Refused)]
-    public void ALockThatIsOnlyHeldUp_LeavesTheLastLockAlone(LockDelay cause)
+    public void ALockThatIsOnlyHeldUp_LeavesTheLastLockAlone(LockDelay cause) // LOCK-27
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         vm.AutomaticallyLocked(new AwayAction(AwayReason.Away, AwayOutcome.SessionLocked, SimulatedTag, -90));
@@ -232,7 +232,7 @@ public class AutomationViewModelTests
     }
 
     [Fact]
-    public void LastLockText_SaysDryRun_AndDisplayOff()
+    public void LastLockText_SaysDryRun_AndDisplayOff() // LOCK-27, LOCK-28
     {
         var (vm, _) = Create(new DryRunWorkstation(), OnlyTheDisplay());
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);
@@ -244,7 +244,7 @@ public class AutomationViewModelTests
     }
 
     [Fact]
-    public void LastLockText_FromAnEarlierDay_IncludesTheDate()
+    public void LastLockText_FromAnEarlierDay_IncludesTheDate() // LOCK-27
     {
         var (vm, _) = Create(Mock.Of<IWorkstation>(w => w.Lock()));
         _monitor.SetMonitoredDevices([Guid.NewGuid()]);

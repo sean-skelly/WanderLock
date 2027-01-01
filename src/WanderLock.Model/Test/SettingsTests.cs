@@ -8,7 +8,7 @@ namespace WanderLock.Test;
 public class SettingsTests
 {
     [Fact]
-    public void Defaults_MatchMacApp()
+    public void Defaults_MatchMacApp() // LOCK-1, LOCK-2, LOCK-4, LOCK-6
     {
         var settings = new Settings();
 
@@ -22,7 +22,7 @@ public class SettingsTests
     }
 
     [Fact]
-    public void Phase9Defaults_MatchMacApp()
+    public void Phase9Defaults_MatchMacApp() // LOCK-17, LOCK-26
     {
         var settings = new Settings();
 
@@ -33,14 +33,14 @@ public class SettingsTests
     }
 
     [Fact]
-    public void LockingWhileInUse_IsPrevented_ByDefault() // "preventLockWhileActive" is off on the Mac
+    public void LockingWhileInUse_IsPrevented_ByDefault() // LOCK-8; "preventLockWhileActive" is off on the Mac
     {
         Assert.True(new Settings().PreventLockWhileInUse);
         Assert.Equal(15_000, new Settings().InUseFor); // the Mac has no time of its own for it: it takes Away After
     }
 
     [Fact]
-    public void AwayAfter_DecidesWhenToLock_ByDefault() // DECISIONS.md 24; it is 5 seconds on the Mac
+    public void AwayAfter_DecidesWhenToLock_ByDefault() // LOCK-2, LOCK-9; DECISIONS.md 24; it is 5 seconds on the Mac
     {
         var settings = new Settings();
 
