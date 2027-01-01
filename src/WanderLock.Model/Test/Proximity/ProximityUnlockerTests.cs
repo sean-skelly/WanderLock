@@ -816,6 +816,87 @@ public class ProximityUnlockerTests
         Assert.Equal(0, _asked);
     }
 
+    [Theory]
+    [InlineData(-90)]
+    [InlineData(null)]
+    public void WindowsLock_ThenSleep_IsNotUndone_ByADeviceThatIsOnlyHeardWellLater(int? rssiAfterWaking) // LOCK-31
+    {
+        // Win+L, sleep, and the phone beside the PC is weak or quiet for so long that it counts as away.
+        Samples(-55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+
+        SleepAndWake(1800);
+        if (rssiAfterWaking is { } rssi)
+            Samples(rssi, 1801, 1900);
+        else
+            Silence(1801, 1900);
+        Assert.True(_monitor.IsAway);
+        Samples(-55, 1901, 1930);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void AnyAway_WindowsLock_ThenSleep_IsNotUndone_WhenOneDeviceIsHeardLater() // LOCK-31
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        BothSamples(-55, -55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+
+        SleepAndWake(1800);
+        Samples(-55, 1801, 1870); // the watch isn't heard, and counts as lost
+        Assert.True(_monitor.IsAway);
+        Silence(1871, 1880);
+        BothSamples(-55, -55, 1881, 1900); // the phone is heard again after a pause, and then the watch too
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_AfterLeaving_ThenSleep_IsStillUndoneOnReturn()
+    {
+        Samples(-55, 0, 5);
+        _workstation.IsLocked = true;
+        _session.RaiseLocked();
+        Samples(-90, 6, 30); // away before the sleep: that counts
+
+        SleepAndWake(1800);
+        Samples(-55, 1801, 1805);
+
+        Assert.Equal(1, _asked);
+    }
+
+    [Fact]
+    public void WindowsLock_WithADeviceNotCloseSinceWaking_DoesNotCountAsLeft() // LOCK-31
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-55, 0, 5);
+        SleepAndWake(1800);
+        Silence(1801, 1900);
+        Assert.True(_monitor.IsAway);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(100));
+        Samples(-55, 1901, 1930);
+
+        Assert.Equal(0, _asked);
+    }
+
+    [Fact]
+    public void AnAutomaticLock_SoonAfterWaking_IsUndoneOnReturn() // LOCK-23
+    {
+        _workstation.Session = _session;
+        Samples(-55, 0, 5);
+        SleepAndWake(1800);
+        Samples(-90, 1801, 1820);
+        Assert.True(_workstation.IsLocked);
+
+        Samples(-55, 1821, 1825);
+
+        Assert.Equal(1, _asked);
+    }
+
     [Fact]
     public void WindowsLock_ThenSleep_IsUndone_WhenTheDevicesLeaveAndComeBackAfterWaking()
     {

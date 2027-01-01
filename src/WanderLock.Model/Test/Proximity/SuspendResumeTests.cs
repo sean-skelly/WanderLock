@@ -2,8 +2,8 @@ namespace WanderLock.Test.Proximity;
 
 /// <summary>
 /// System sleep (and Bluetooth off) suspends monitoring, as in the macOS app's
-/// suspendMonitoringForSystemSleep / resumeMonitoringAfterSystemWake: evidence is discarded and
-/// a device must be seen close again before anything can lock.
+/// suspendMonitoringForSystemSleep / resumeMonitoringAfterSystemWake: evidence is discarded, and the times start again.
+/// Unlike there, a device that is weak or lost after that locks the PC even if it hasn't been close since.
 /// </summary>
 public class SuspendResumeTests
 {
@@ -14,14 +14,16 @@ public class SuspendResumeTests
     private readonly ProximityMonitor _monitor;
     private readonly ProximityAutomationEngine _engine;
     private readonly List<PresenceUpdate> _updates = [];
+    private TimeSpan _idle = TimeSpan.FromHours(1); // since the last keyboard or mouse input
 
     public SuspendResumeTests()
     {
         var settings = new Settings { AwayAfter = 5_000 }; // 5 s delay, 60 s signal timeout
         _workstation.Setup(w => w.Lock()).Returns(true);
+        var idle = new Mock<IIdleTimeSource>();
+        idle.Setup(i => i.GetIdleTime()).Returns(() => _idle);
         _monitor = new ProximityMonitor(() => _now, settings);
-        _engine = new ProximityAutomationEngine(_monitor,
-            Mock.Of<IIdleTimeSource>(i => i.GetIdleTime() == TimeSpan.FromHours(1)), _workstation.Object, settings, AutomationReactions.None);
+        _engine = new ProximityAutomationEngine(_monitor, idle.Object, _workstation.Object, settings, AutomationReactions.None);
         _monitor.SetMonitoredDevices([Phone]);
         _engine.Listen(_updates.Add, _ => { }); // the engine passes on every update the monitor reports
     }
@@ -76,16 +78,50 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void AfterResume_SilentDeviceIsNeverLost() // issue 95 changes this
+    public void AfterResume_ASilentDeviceIsLost_AfterTheWholeSignalTimeout() // LOCK-23
     {
+        Samples(-55, 3);
+        Wait(50); // silent before the suspension too, which doesn't count
         _monitor.Suspend();
+        Wait(300);
+        _monitor.Resume();
+        _updates.Clear();
+
+        Wait(59);
+        Assert.False(_monitor.IsAway);
+        Assert.Empty(_updates);
+
+        Wait(1);
+        Assert.True(_monitor.IsAway);
+        Assert.Equal(AwayReason.Lost, _monitor.AutomaticLockReason(_idle, protectWhileActive: true));
+    }
+
+    [Fact]
+    public void AfterResume_AWeakDeviceIsAway_AfterTheWholeAwayTime() // LOCK-23
+    {
+        Samples(-90, 4); // weak before the suspension too, which doesn't count
+        _monitor.Suspend();
+        Wait(300);
         _monitor.Resume();
 
-        Wait(600);
+        Samples(-90, 5); // since the first of them: 4 seconds
+        Assert.False(_monitor.IsAway);
 
-        Assert.False(_monitor.IsSuspended);
-        Assert.Empty(_updates);
-        Assert.Equal(AwayReason.None, _monitor.AutomaticLockReason(TimeSpan.FromHours(1), protectWhileActive: false));
+        Samples(-90, 1);
+        Assert.True(_monitor.IsAway);
+        Assert.Equal(AwayReason.Away, _monitor.AutomaticLockReason(_idle, protectWhileActive: true));
+    }
+
+    [Fact]
+    public void Resume_WithoutASuspension_DoesNotStartTheTimesAgain()
+    {
+        Samples(-55, 3);
+        Wait(50);
+
+        _monitor.Resume();
+
+        Wait(10);
+        Assert.True(_monitor.IsAway);
     }
 
     [Fact]
@@ -111,7 +147,7 @@ public class SuspendResumeTests
         Assert.False(_monitor.IsSuspended);
     }
 
-    // A device not seen close since a suspend is unknown: neither close nor away. Only being seen close ends that.
+    // After a suspend, a device is unknown, neither close nor away, until it is seen close or counts as away.
 
     private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
 
@@ -133,7 +169,7 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void HasUnseenDevices_FromTheSuspend_UntilEveryDeviceIsSeenClose()
+    public void HasUnseenDevices_FromTheSuspend_UntilEveryDeviceIsCloseOrAway()
     {
         MonitorPhoneAndWatch(AwayDeviceRule.AllAway);
         Assert.False(_monitor.HasUnseenDevices); // newly monitored devices start present
@@ -142,10 +178,10 @@ public class SuspendResumeTests
         Assert.True(_monitor.HasUnseenDevices);
         _monitor.Resume();
 
-        BothSamples(-55, -90, 10); // the phone is close; the watch is heard, but only weak
+        BothSamples(-55, -90, 5); // the phone is close; the watch is weak, but not yet for long enough
         Assert.True(_monitor.HasUnseenDevices);
 
-        BothSamples(-55, -55, 5); // long enough for the watch's median to leave the weak samples behind
+        BothSamples(-55, -90, 1);
         Assert.False(_monitor.HasUnseenDevices);
     }
 
@@ -178,7 +214,7 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void AfterResume_AllAway_NeedsEveryDeviceSeenAndAway()
+    public void AfterResume_AllAway_NeedsEveryDeviceAway() // LOCK-6, LOCK-23
     {
         MonitorPhoneAndWatch(AwayDeviceRule.AllAway);
         _monitor.Suspend();
@@ -186,8 +222,10 @@ public class SuspendResumeTests
 
         Samples(-55, 3);
         Samples(-90, 10); // the phone leaves; the watch was never heard
-
         Assert.False(_monitor.IsAway);
+
+        Samples(-90, 47); // a minute after waking, the watch is lost
+        Assert.True(_monitor.IsAway);
     }
 
     [Fact]
@@ -259,16 +297,231 @@ public class SuspendResumeTests
         _workstation.Verify(w => w.Lock(), Times.Never());
     }
 
-    [Fact]
-    public void AfterWake_WeakOrSilentDevice_NeverLocks() // issue 95 changes this
+    private void VerifyLocks(int count) => _workstation.Verify(w => w.Lock(), Times.Exactly(count));
+
+    private void Sleep()
     {
         _engine.Suspend();
+        _now += TimeSpan.FromHours(8);
         _engine.Resume();
+    }
 
-        Samples(-90, 30);
+    [Fact]
+    public void AfterWake_AWeakDevice_Locks_AlthoughItHasNotBeenClose() // LOCK-23
+    {
+        Samples(-55, 3);
+        Sleep();
+
+        Samples(-90, 5);
+        VerifyLocks(0);
+
+        Samples(-90, 1);
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterWake_ASilentDevice_Locks_AfterTheSignalTimeout() // LOCK-23
+    {
+        Samples(-55, 3);
+        Sleep();
+
+        Wait(59);
+        VerifyLocks(0);
+
+        Wait(1);
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterWake_ASilentDevice_NeverLocks_WithDoNotLock() // LOCK-4, LOCK-23
+    {
+        _engine.Configure(new Settings { AwayAfter = 5_000, LockOnSignalLoss = false });
+        Sleep();
+
         Wait(600);
 
-        _workstation.Verify(w => w.Lock(), Times.Never());
+        VerifyLocks(0);
+    }
+
+    [Fact]
+    public void AfterWake_ThePcInUse_DoesNotLock_UntilItIsUnused() // LOCK-8, LOCK-11, LOCK-23
+    {
+        Samples(-55, 3);
+        Sleep();
+        _idle = TimeSpan.FromSeconds(1);
+
+        Samples(-90, 30);
+        Wait(60);
+        VerifyLocks(0);
+
+        _idle = TimeSpan.FromSeconds(59); // the signal is lost by now, so this takes the No-Signal Timeout
+        Wait(1);
+        VerifyLocks(0);
+
+        _idle = TimeSpan.FromSeconds(60);
+        Wait(1);
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterWake_ALockThatWaitedBefore_StillComes() // LOCK-22, LOCK-23
+    {
+        _idle = TimeSpan.Zero;
+        Samples(-90, 10); // away, but the PC is in use
+        Sleep();
+        _idle = TimeSpan.FromHours(1);
+
+        Samples(-90, 5);
+        VerifyLocks(0);
+
+        Samples(-90, 1);
+        VerifyLocks(1);
+    }
+
+    // ----- One lock for each time the user leaves, also with a sleep in between -----
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void AfterALock_AndASignInByHand_SleepDoesNotMakeItLockAgain(int sleeps) // LOCK-13, LOCK-23
+    {
+        Samples(-55, 3);
+        Samples(-90, 10);
+        VerifyLocks(1); // and the user signs in without the phone
+
+        for (var i = 0; i < sleeps; i++)
+        {
+            Sleep();
+            Samples(-90, 30);
+            Wait(100);
+        }
+
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterALockSinceWaking_TheNextSleepDoesNotMakeItLockAgain() // LOCK-13, LOCK-23
+    {
+        Sleep();
+        Wait(60);
+        VerifyLocks(1);
+
+        Sleep();
+        Wait(600);
+
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterALock_AndAShortWake_TheAbsenceGoesOn() // LOCK-13, LOCK-23
+    {
+        Samples(-90, 10);
+        VerifyLocks(1);
+
+        Sleep();
+        Wait(3); // too short to tell where the phone is
+        Sleep();
+        Wait(600);
+
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterALock_ADeviceCloseSinceWaking_LocksWhenItLeavesAgain() // LOCK-13
+    {
+        Samples(-90, 10);
+        Sleep();
+        Samples(-55, 3);
+
+        Samples(-90, 10);
+
+        VerifyLocks(2);
+    }
+
+    [Fact]
+    public void AfterALock_AndAReturn_ADeviceThatIsGoneAfterTheNextSleep_Locks() // LOCK-13, LOCK-23
+    {
+        Samples(-90, 10);
+        Samples(-55, 10); // back
+        Sleep();
+
+        Wait(60);
+
+        VerifyLocks(2);
+    }
+
+    [Fact]
+    public void AReturnThatAllCloseDoesNotReport_EndsTheAbsenceToo() // LOCK-6, LOCK-13, LOCK-23
+    {
+        MonitorPhoneAndWatch(AwayDeviceRule.AllAway, BackDeviceRule.AllClose);
+        BothSamples(-90, -90, 10);
+        VerifyLocks(1);
+        Sleep();
+        Samples(-55, 5); // the phone is close, the watch not heard: not "all close", but not away either
+        Sleep();
+
+        Wait(60);
+
+        VerifyLocks(2);
+    }
+
+    [Fact]
+    public void AnyAway_TheDeviceThatWasAwayBefore_DoesNotLockAgain_ButAnotherThatLeavesDoes() // LOCK-6, LOCK-13, LOCK-23
+    {
+        MonitorPhoneAndWatch(AwayDeviceRule.AnyAway, BackDeviceRule.AllClose);
+        BothSamples(-55, -90, 10);
+        VerifyLocks(1); // for the watch; the user signs in by hand
+        Sleep();
+
+        Samples(-55, 100); // the watch is still gone
+        VerifyLocks(1);
+
+        Samples(-90, 10); // now the phone leaves too
+        VerifyLocks(2);
+    }
+
+    [Fact]
+    public void AfterALockThatCameToNothing_TheLockIsStillDueAfterWaking() // LOCK-14, LOCK-23
+    {
+        var progress = LockProgress.None;
+        _workstation.Setup(w => w.Lock()).Callback(() => progress = LockProgress.Started).Returns(true);
+        _workstation.Setup(w => w.CheckLock()).Returns(() => progress);
+        Samples(-90, 8);
+        VerifyLocks(1);
+        Sleep(); // before the system said whether the PC is locked
+        progress = LockProgress.Failed;
+
+        Samples(-90, 6);
+
+        VerifyLocks(2);
+    }
+
+    [Fact]
+    public void TurningOnLock_WhileBluetoothIsOff_LocksAfterOnlyTheDisplayWasTurnedOff() // LOCK-20, LOCK-23
+    {
+        _engine.Configure(new Settings { AwayAfter = 5_000, LockWhenAway = false, TurnOffDisplayWhenAway = true });
+        Samples(-90, 10);
+        _workstation.Verify(w => w.TurnOffDisplay(), Times.Once());
+
+        _engine.Suspend();
+        _engine.Configure(new Settings { AwayAfter = 5_000, TurnOffDisplayWhenAway = true });
+        Wait(5);
+        _engine.Resume();
+        Samples(-90, 6);
+
+        VerifyLocks(1);
+    }
+
+    [Fact]
+    public void AfterTheDisplayWasTurnedOff_SleepDoesNotTurnItOffAgain() // LOCK-13, LOCK-17, LOCK-23
+    {
+        _engine.Configure(new Settings { AwayAfter = 5_000, LockWhenAway = false, TurnOffDisplayWhenAway = true });
+        Samples(-90, 10);
+        Sleep();
+
+        Wait(600);
+
+        _workstation.Verify(w => w.TurnOffDisplay(), Times.Once());
     }
 
     [Fact]
