@@ -67,7 +67,7 @@ public sealed class ProximityAutomationHostTests : IDisposable
     }
 
     [Fact]
-    public void MonitoringTheWeakSimulatedTag_Locks()
+    public void MonitoringTheWeakSimulatedTag_Locks() // LOCK-1
     {
         _ble.SetMonitoredDevices([SimulatedTag]);
         _host.Start();

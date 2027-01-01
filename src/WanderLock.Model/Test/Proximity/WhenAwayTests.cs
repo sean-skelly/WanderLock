@@ -46,7 +46,7 @@ public class WhenAwayTests
     [InlineData(true, false, AwayOutcome.SessionLocked, "lock")]
     [InlineData(true, true, AwayOutcome.SessionLocked, "lock", "off")] // locked first: a dark, open PC would look locked
     [InlineData(false, true, AwayOutcome.DisplayOff, "off")]
-    public void WalkingAway_DoesWhatIsTicked(bool locks, bool turnsOffDisplay, AwayOutcome outcome, params string[] actions)
+    public void WalkingAway_DoesWhatIsTicked(bool locks, bool turnsOffDisplay, AwayOutcome outcome, params string[] actions) // LOCK-1, LOCK-17
     {
         Create(Choices(locks, turnsOffDisplay));
 
@@ -57,7 +57,7 @@ public class WhenAwayTests
     }
 
     [Fact]
-    public void WithNothingTicked_NothingHappens()
+    public void WithNothingTicked_NothingHappens() // LOCK-1, LOCK-17
     {
         Create(Choices(locks: false, turnsOffDisplay: false));
 
@@ -68,7 +68,7 @@ public class WhenAwayTests
     }
 
     [Fact]
-    public void ALockWindowsRefuses_LeavesTheDisplayOn_AndIsTriedAgain()
+    public void ALockWindowsRefuses_LeavesTheDisplayOn_AndIsTriedAgain() // LOCK-14, LOCK-18
     {
         _workstation.LockWorks = false;
         Create(Choices(locks: true, turnsOffDisplay: true));
@@ -83,7 +83,7 @@ public class WhenAwayTests
     [Theory]
     [InlineData(true, "off", "wake")]
     [InlineData(false, "off")] // Wake the Display isn't ticked
-    public void ComingBackToAnUnlockedPC_WakesTheDisplay_OnlyIfTicked(bool wakes, params string[] actions)
+    public void ComingBackToAnUnlockedPC_WakesTheDisplay_OnlyIfTicked(bool wakes, params string[] actions) // LOCK-19
     {
         Create(Choices(locks: false, turnsOffDisplay: true, wakes));
         Samples(-90, 10);
@@ -105,7 +105,7 @@ public class WhenAwayTests
     }
 
     [Fact]
-    public void TickingLock_WhileTheDeviceIsAway_LocksAPCWithOnlyItsDisplayOff()
+    public void TickingLock_WhileTheDeviceIsAway_LocksAPCWithOnlyItsDisplayOff() // LOCK-20
     {
         Create(Choices(locks: false, turnsOffDisplay: true));
         Samples(-90, 10);
@@ -117,7 +117,7 @@ public class WhenAwayTests
     }
 
     [Fact]
-    public void TickingTurnOffTheDisplay_WhileTheDeviceIsAway_DoesNotLockAgain()
+    public void TickingTurnOffTheDisplay_WhileTheDeviceIsAway_DoesNotLockAgain() // LOCK-13
     {
         // Someone signed in again without the phone, and is choosing in the menu.
         Create(Choices(locks: true, turnsOffDisplay: false));

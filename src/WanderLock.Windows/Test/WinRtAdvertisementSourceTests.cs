@@ -62,7 +62,7 @@ public class WinRtAdvertisementSourceTests
     }
 
     [Fact]
-    public void AnAbortedScan_IsAFailure_AlthoughTheErrorSaysSuccess()
+    public void AnAbortedScan_IsAFailure_AlthoughTheErrorSaysSuccess() // LOCK-24, LOCK-25
     {
         // What Windows reports when Bluetooth is turned off while scanning.
         Assert.Equal("RadioNotAvailable",
@@ -70,7 +70,7 @@ public class WinRtAdvertisementSourceTests
     }
 
     [Fact]
-    public void StartingWithBluetoothOff_IsNamedLikeBluetoothGoingOff()
+    public void StartingWithBluetoothOff_IsNamedLikeBluetoothGoingOff() // LOCK-25
     {
         var notReady = new COMException("The device is not ready for use.", unchecked((int)0x800710DF));
 

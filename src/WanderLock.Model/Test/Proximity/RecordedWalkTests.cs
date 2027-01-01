@@ -24,7 +24,7 @@ public class RecordedWalkTests
     ];
 
     [Fact]
-    public void TheWalk_LocksOnceWhileAway_AndTheReturnIsNoticed()
+    public void TheWalk_LocksOnceWhileAway_AndTheReturnIsNoticed() // LOCK-3, LOCK-13
     {
         var now = TimeSpan.Zero;
         var settings = new Settings { BackRssiThreshold = -65, AwayRssiThreshold = -70, AwayAfter = 15_000, SignalTimeout = 60_000 };

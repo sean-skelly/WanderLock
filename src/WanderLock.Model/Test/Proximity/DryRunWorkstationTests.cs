@@ -5,7 +5,7 @@ public class DryRunWorkstationTests
     private readonly DryRunWorkstation _workstation = new();
 
     [Fact]
-    public void Lock_SeemsToWork_ButNeverCountsAsLocked()
+    public void Lock_SeemsToWork_ButNeverCountsAsLocked() // LOCK-28
     {
         Assert.True(_workstation.Lock());
 

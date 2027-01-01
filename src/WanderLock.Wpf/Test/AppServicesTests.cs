@@ -202,7 +202,7 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
-    public void Workstation_IsADryRun_WhenRequested()
+    public void Workstation_IsADryRun_WhenRequested() // LOCK-28
     {
         Assert.IsType<DryRunWorkstation>(_services.Workstation);
         Assert.True(_services.Automation.IsDryRun);
@@ -216,7 +216,7 @@ public sealed class AppServicesTests : IDisposable
     [InlineData(new[] { "--simulate" }, true, true)]
     [InlineData(new[] { "--simulate", "--live" }, true, false)]
     [InlineData(new[] { "--simulate", "--live", "--dry-run" }, true, true)]
-    public void StartupSwitches_AreRead(string[] args, bool simulate, bool dryRun)
+    public void StartupSwitches_AreRead(string[] args, bool simulate, bool dryRun) // LOCK-28
     {
         var options = StartupOptions.Parse(args, isDevelopmentBuild: true);
 
@@ -225,7 +225,7 @@ public sealed class AppServicesTests : IDisposable
     }
 
     [Fact]
-    public void ARelease_LocksForReal_ButNeverOnSimulatedDevices()
+    public void ARelease_LocksForReal_ButNeverOnSimulatedDevices() // LOCK-28
     {
         // Simulated Phone is always close: --simulate --live would unlock the PC whenever it is locked.
         Assert.False(StartupOptions.Parse([], isDevelopmentBuild: false).DryRun);

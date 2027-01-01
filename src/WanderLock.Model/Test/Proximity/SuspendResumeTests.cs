@@ -64,7 +64,7 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void WhileSuspended_SamplesAreIgnored_AndNothingTimesOut()
+    public void WhileSuspended_SamplesAreIgnored_AndNothingTimesOut() // LOCK-22
     {
         _monitor.Suspend();
 
@@ -76,7 +76,7 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void AfterResume_SilentDeviceIsNeverLost()
+    public void AfterResume_SilentDeviceIsNeverLost() // issue 95 changes this
     {
         _monitor.Suspend();
         _monitor.Resume();
@@ -232,7 +232,7 @@ public class SuspendResumeTests
     // ----- Engine -----
 
     [Fact]
-    public void Suspend_CancelsAPendingLock()
+    public void Suspend_CancelsAPendingLock() // LOCK-22
     {
         _engine.Dispose(); // replaced by an engine that waits for the user to be idle
         var idleTime = TimeSpan.Zero;
@@ -260,7 +260,7 @@ public class SuspendResumeTests
     }
 
     [Fact]
-    public void AfterWake_WeakOrSilentDevice_NeverLocks()
+    public void AfterWake_WeakOrSilentDevice_NeverLocks() // issue 95 changes this
     {
         _engine.Suspend();
         _engine.Resume();
@@ -286,7 +286,7 @@ public class SuspendResumeTests
     // ----- Host -----
 
     [Fact]
-    public void Host_SuspendsAndResumesEngine_OnPowerEvents()
+    public void Host_SuspendsAndResumesEngine_OnPowerEvents() // LOCK-22
     {
         var power = new Mock<ISystemPowerEvents>();
         Action suspending = () => { }, resumed = () => { };

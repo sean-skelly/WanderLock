@@ -8,7 +8,7 @@ public class TraySupportTests
     // ----- Settings -----
 
     [Fact]
-    public void LockAndUnlock_AreEnabledByDefault()
+    public void LockAndUnlock_AreEnabledByDefault() // LOCK-1
     {
         var settings = new Settings();
 
@@ -54,7 +54,7 @@ public class TraySupportTests
     }
 
     [Fact]
-    public void LockDisabled_NeverLocks()
+    public void LockDisabled_NeverLocks() // LOCK-1
     {
         var (monitor, engine, workstation, advance) = CreateEngine(new Settings { AwayAfter = 5_000, LockWhenAway = false });
         var phone = Guid.NewGuid();
@@ -82,7 +82,7 @@ public class TraySupportTests
     }
 
     [Fact]
-    public void WithoutWakeTheDisplay_TheDisplayStaysOff()
+    public void WithoutWakeTheDisplay_TheDisplayStaysOff() // LOCK-19
     {
         var (monitor, engine, workstation, advance) = CreateEngine(
             new Settings { AwayAfter = 5_000, LockWhenAway = false, TurnOffDisplayWhenAway = true, WakeDisplayWhenBack = false });

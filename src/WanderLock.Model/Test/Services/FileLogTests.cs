@@ -199,7 +199,7 @@ public sealed class FileLogTests : IDisposable
     }
 
     [Fact]
-    public void AFolderThatCannotBeWritten_NeverFailsTheApp()
+    public void AFolderThatCannotBeWritten_NeverFailsTheApp() // LOCK-30
     {
         Directory.CreateDirectory(_root);
         File.WriteAllText(Folder, "a file where the folder should be");

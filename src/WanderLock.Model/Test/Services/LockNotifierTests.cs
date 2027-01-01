@@ -58,7 +58,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void AutomaticLock_Away_SaysTheDeviceIsAway()
+    public void AutomaticLock_Away_SaysTheDeviceIsAway() // LOCK-26
     {
         using var notifier = Create();
 
@@ -70,7 +70,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void AutomaticLock_Lost_SaysTheSignalIsLost()
+    public void AutomaticLock_Lost_SaysTheSignalIsLost() // LOCK-26
     {
         using var notifier = Create();
 
@@ -81,7 +81,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void Return_RemovesTheLockNotification()
+    public void Return_RemovesTheLockNotification() // LOCK-26
     {
         using var notifier = Create();
         Samples(-90, 10);
@@ -95,7 +95,7 @@ public class LockNotifierTests
     [InlineData(LockDelay.Unfinished, true)]
     [InlineData(LockDelay.PcInUse, false)]
     [InlineData(LockDelay.Refused, false)]
-    public void ALockThatCameToNothing_IsNoLongerClaimed(LockDelay cause, bool isWithdrawn)
+    public void ALockThatCameToNothing_IsNoLongerClaimed(LockDelay cause, bool isWithdrawn) // LOCK-15
     {
         using var notifier = Create();
         Samples(-90, 10);
@@ -106,7 +106,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void NotifyOnLockOff_ShowsNothing()
+    public void NotifyOnLockOff_ShowsNothing() // LOCK-26
     {
         _settings.NotifyOnLock = false;
         using var notifier = Create();
@@ -117,7 +117,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void DryRun_SaysItWouldHaveLocked()
+    public void DryRun_SaysItWouldHaveLocked() // LOCK-28
     {
         using var notifier = Create(isDryRun: true);
 
@@ -128,7 +128,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void DryRun_OnlyTheDisplay_SaysTheDisplayWouldHaveBeenTurnedOff()
+    public void DryRun_OnlyTheDisplay_SaysTheDisplayWouldHaveBeenTurnedOff() // LOCK-28
     {
         (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         using var notifier = Create(isDryRun: true);
@@ -140,7 +140,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void OnlyTheDisplay_SaysTheDisplayWasTurnedOff()
+    public void OnlyTheDisplay_SaysTheDisplayWasTurnedOff() // LOCK-26
     {
         (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         using var notifier = Create();
@@ -152,7 +152,7 @@ public class LockNotifierTests
     }
 
     [Fact]
-    public void BluetoothUnavailable_WarnsOncePerRun_AndTheWarningGoesWhenItIsBack()
+    public void BluetoothUnavailable_WarnsOncePerRun_AndTheWarningGoesWhenItIsBack() // LOCK-25
     {
         var source = new FakeAdvertisementSource { StartException = new InvalidOperationException("RadioNotAvailable") };
         _ble = new BleService(source, NoLog.Instance, () => _now);
