@@ -511,6 +511,98 @@ public class ProximityAutomationEngineTests
         Assert.Empty(_returns);
     }
 
+    private static readonly Guid Watch = Guid.Parse("00000000-0000-0000-0000-000000000002");
+
+    private void MonitorPhoneAndWatch_AnyAway()
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+    }
+
+    /// <summary>One sample of each device a second; null: it isn't heard.</summary>
+    private void Both(int? phone, int? watch, int from, int to)
+    {
+        for (var t = from; t <= to; t++)
+        {
+            At(t);
+            if (phone is { } phoneRssi)
+                _monitor.OnSample(Phone, phoneRssi);
+            if (watch is { } watchRssi)
+                _monitor.OnSample(Watch, watchRssi);
+            _engine.Tick();
+        }
+    }
+
+    private void TheUserSignsInByHand()
+    {
+        Assert.True(_workstation.IsLocked);
+        _workstation.Progress = LockProgress.Locked;
+        _engine.Tick();
+        _workstation.IsLocked = false;
+    }
+
+    [Fact]
+    public void AnyAway_AfterASignInByHand_ADropoutOfTheDeviceThatIsClose_DoesNotLockAgain() // LOCK-6, LOCK-13
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        Both(-55, -90, 0, 12); // the watch is gone, the phone is still close
+        TheUserSignsInByHand();
+
+        for (var t = 13; t < 100; t += 20)
+        {
+            Both(-55, -90, t, t + 9);
+            Both(null, -90, t + 10, t + 19); // longer than the sample gap
+        }
+        Both(-55, -90, 113, 120);
+
+        Assert.Equal(1, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void AnyAway_AfterASignInByHand_LocksAgain_WhenTheDeviceThatWasAwayHasBeenClose_AndLeaves() // LOCK-6, LOCK-13
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        Both(-55, -90, 0, 12);
+        TheUserSignsInByHand();
+
+        Both(-55, -55, 13, 20);
+        Assert.Equal(1, _workstation.LockCount);
+
+        Both(-55, -90, 21, 40);
+        Assert.Equal(2, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void AnyAway_AfterASignInByHand_TheOtherDeviceLocksWhenItLeaves_ButNotWhenItComesBack() // LOCK-6, LOCK-13
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        Both(-55, -90, 0, 12);
+        TheUserSignsInByHand();
+
+        Both(-90, -90, 13, 30); // now the phone leaves too
+        Assert.Equal(2, _workstation.LockCount);
+        Assert.Equal(Phone, _locks[^1].Device);
+        TheUserSignsInByHand();
+
+        Both(-55, -90, 31, 50);
+        Assert.Equal(2, _workstation.LockCount);
+    }
+
+    [Fact]
+    public void AnyAway_ADeviceThatLeftWhileThePcWasLocked_DoesNotLockItLater_WhenTheOtherDropsOut() // LOCK-13, LOCK-16
+    {
+        MonitorPhoneAndWatch_AnyAway();
+        Both(-55, -55, 0, 5);
+        _workstation.IsLocked = true; // by the user
+        Both(-55, -90, 6, 25);
+        _workstation.IsLocked = false;
+
+        Both(null, -90, 26, 35);
+        Both(-55, -90, 36, 45);
+
+        Assert.Equal(0, _workstation.LockCount);
+    }
+
     // ----- What locking came to -----
 
     [Fact]

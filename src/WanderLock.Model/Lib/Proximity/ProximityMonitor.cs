@@ -5,11 +5,11 @@ namespace WanderLock.Proximity;
 /// The aggregate state after a presence change: whether the PC counts as attended (<see cref="IsBack"/>)
 /// and whether the lock rule is met (<see cref="IsAway"/>), with the device and RSSI that caused it, if any.
 /// </summary>
-/// <param name="FreshCloseEvidenceOnly">The rules' outcome didn't change: <paramref name="Device"/>, already present,
-/// was seen close again (after a display wake or a short dropout), so the unlock path can run again. It is not what
-/// made <paramref name="IsAway"/> hold.</param>
+/// <param name="DeviceIsClose"><paramref name="Device"/> came back, or was seen close again although it was already present
+/// (after a display wake or a short dropout), so that the unlock path can run again. It is not what made
+/// <paramref name="IsAway"/> hold.</param>
 public sealed record PresenceUpdate(bool IsBack, bool IsAway, Guid? Device, int? Rssi,
-    bool FreshCloseEvidenceOnly = false);
+    bool DeviceIsClose = false);
 
 /// <summary>What the monitor holds about one device's presence.</summary>
 public enum DevicePresence
@@ -214,7 +214,7 @@ public sealed class ProximityMonitor(Func<TimeSpan> clock, Settings settings)
             else if (!wasStablyClose)
             {
                 // Fresh close evidence can arrive after a display wake or a short dropout.
-                _listener.Current?.Invoke(new PresenceUpdate(Presence, IsAway, device, filtered, FreshCloseEvidenceOnly: true));
+                _listener.Current?.Invoke(new PresenceUpdate(Presence, IsAway, device, filtered, DeviceIsClose: true));
             }
         }
 
@@ -395,6 +395,9 @@ public sealed class ProximityMonitor(Func<TimeSpan> clock, Settings settings)
         IsAway = isAway;
         SawDeparture = sawDeparture;
         if (notify && isNews)
-            _listener.Current?.Invoke(new PresenceUpdate(presence, isAway, device, rssi));
+        {
+            var isClose = device is { } id && _states[id].Status == DevicePresence.Present;
+            _listener.Current?.Invoke(new PresenceUpdate(presence, isAway, device, rssi, isClose));
+        }
     }
 }

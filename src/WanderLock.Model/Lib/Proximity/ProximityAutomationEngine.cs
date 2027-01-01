@@ -234,9 +234,11 @@ public sealed class ProximityAutomationEngine : IDisposable
         // Lock takes precedence when both rules hold (needed for "any away" with several devices).
         if (update.IsAway)
         {
-            // A device seen close again while the rule still holds isn't the one that left.
-            if (!update.FreshCloseEvidenceOnly)
-                _lastAway = (update.Device, update.Rssi);
+            // With "any away", one device can be seen close while another is still away. It isn't the one that left, so it
+            // starts no lock: after a lock and a sign-in by hand, that would be a second one for the same absence.
+            if (update.DeviceIsClose)
+                return;
+            _lastAway = (update.Device, update.Rssi);
             if (!_settings.ActsWhenAway || IsAlreadyDone)
                 return;
             (_pendingLockDevice, _pendingLockRssi) = _lastAway;
