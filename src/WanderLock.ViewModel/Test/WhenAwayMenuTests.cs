@@ -36,7 +36,7 @@ public sealed class WhenAwayMenuTests : TrayMenuTestBase
         RunSeconds(20);
 
         Assert.False(_settings.Settings.LockWhenAway);
-        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text.StartsWith("Last lock"));
+        Assert.DoesNotContain(Menu("Setup").Children, i => i.Key == "last-lock");
     }
 
     [Fact]
