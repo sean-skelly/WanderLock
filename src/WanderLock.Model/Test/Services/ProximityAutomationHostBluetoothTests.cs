@@ -133,6 +133,33 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         Assert.False(_monitor.IsSuspended);
     }
 
+    [Theory]
+    [InlineData(-90, 6)]
+    [InlineData(null, 60)]
+    public void LeavingWhileBluetoothIsOff_LocksOnceItWorksAgain(int? rssi, int seconds) // LOCK-23, LOCK-24
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        _host.Start();
+        Advertise(-55, 3);
+        _source.Fail("RadioNotAvailable");
+        Wait((int)BleService.RetryInterval.TotalSeconds);
+        Assert.False(_monitor.IsSuspended);
+
+        Hear(rssi, seconds - 1);
+        Assert.Empty(_workstation.Actions);
+
+        Hear(rssi, 1);
+        Assert.Equal(["lock"], _workstation.Actions);
+    }
+
+    private void Hear(int? rssi, int seconds)
+    {
+        if (rssi is { } heard)
+            Advertise(heard, seconds);
+        else
+            Wait(seconds);
+    }
+
     [Fact]
     public void Start_WhenBluetoothCannotStart_Suspends() // LOCK-22
     {

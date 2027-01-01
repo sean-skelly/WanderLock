@@ -298,7 +298,7 @@ public class MediaPauserTests
     }, TestContext.Current.CancellationToken);
 
     [Fact]
-    public void MediaErrors_AreSwallowed()
+    public void MediaErrors_AreSwallowed() // LOCK-30
     {
         _media.Throw = true;
         var pauser = Create();
@@ -310,7 +310,7 @@ public class MediaPauserTests
     }
 
     [Fact]
-    public void APauseThatFailed_DoesNotStopLaterLocksFromResuming()
+    public void APauseThatFailed_DoesNotStopLaterLocksFromResuming() // LOCK-30
     {
         // Each resume first waits for the pauses before it: a failed one must not fail every resume after it.
         _media.Throw = true;
@@ -327,7 +327,7 @@ public class MediaPauserTests
     }
 
     [Fact]
-    public void AResumeThatFails_IsSwallowed_AndTheNextLockPausesAgain()
+    public void AResumeThatFails_IsSwallowed_AndTheNextLockPausesAgain() // LOCK-30
     {
         _media.ThrowOnResume = true;
         var pauser = Create();

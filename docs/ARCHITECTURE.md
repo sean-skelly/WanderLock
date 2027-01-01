@@ -188,7 +188,14 @@ A tray menu action calls `ISettingsService.Change(s => ...)`: the copy is valida
 
 ### Sleep and Bluetooth off
 
-`ProximityAutomationHost` suspends the engine while the system sleeps or Bluetooth is unavailable: pending locks are cancelled, old readings are discarded, and nothing locks until a device has been seen close again. Until then `ProximityMonitor` counts each device as unknown, neither close nor away, so waking never passes for the device going away and coming back (which would undo a Win+L lock); the tray shows "Not seen since wake" with the paused icon. `BleService` retries scanning every 5 seconds.
+`ProximityAutomationHost` suspends the engine while the system sleeps or Bluetooth is unavailable: pending locks are canceled and old readings are discarded. `BleService` retries scanning every 5 seconds.
+
+When the engine resumes, the times start again. `ProximityMonitor` counts each device as unknown, neither close nor away, until it is either seen close, or weak for Away After or silent for the No-Signal Timeout. In the last two cases it counts as away and can lock the PC, even if it hasn't been close since. While a device is unknown and none is close, the tray shows "Not seen since wake" with the paused icon.
+
+Going away without having been close since the suspension (`ProximityMonitor.SawDeparture` is false) counts for less:
+
+- **The engine doesn't lock again** if it had already locked for this absence, because someone has signed in by hand since.
+- **The unlocker doesn't take it for going away and coming back,** which would undo a Win+L lock.
 
 ---
 
