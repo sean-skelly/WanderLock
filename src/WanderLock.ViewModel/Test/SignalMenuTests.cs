@@ -21,7 +21,7 @@ public sealed class SignalMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void WithSeveralDevices_AwayBelow_SaysAndChoosesAnyOrAll()
+    public void WithSeveralDevices_AwayBelow_SaysAndChoosesAnyOrAll() // LOCK-6
     {
         MonitorTwoDevices();
         Assert.Equal("Away Below: -80 dBm (all devices)", Menu("Away Below").Text);
@@ -159,7 +159,7 @@ public sealed class SignalMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void NoSignalTimeout_DoNotLockAndDurations()
+    public void NoSignalTimeout_DoNotLockAndDurations() // LOCK-4
     {
         Assert.Equal(["Do Not Lock", "30 seconds", "1 minute", "2 minutes", "5 minutes", "10 minutes"],
             Menu("No-Signal Timeout").Children.Select(i => i.Text));
