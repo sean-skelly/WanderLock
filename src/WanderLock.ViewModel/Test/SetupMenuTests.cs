@@ -116,7 +116,7 @@ public sealed class SetupMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void LastLock_IsShownAfterTheDryRunLock_WithTimeAndReason()
+    public void LastLock_IsShownAfterTheDryRunLock_WithTimeAndReason() // LOCK-27, LOCK-28
     {
         MonitorViaMenu("Simulated Tag");
         RunSeconds(18);
@@ -130,7 +130,7 @@ public sealed class SetupMenuTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void WhatHappenedLast_IsShownBelowLogDetail()
+    public void WhatHappenedLast_IsShownBelowLogDetail() // LOCK-27
     {
         MonitorViaMenu("Simulated Tag");
         RunSeconds(18);

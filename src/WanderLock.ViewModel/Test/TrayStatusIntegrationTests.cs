@@ -53,7 +53,7 @@ public sealed class TrayStatusIntegrationTests : TrayMenuTestBase
     }
 
     [Fact]
-    public void BluetoothUnavailable_IsPaused()
+    public void BluetoothUnavailable_IsPaused() // LOCK-25
     {
         var source = new FakeAdvertisementSource { StartException = new InvalidOperationException("RadioNotAvailable") };
         Create(new BleService(source, NoLog.Instance, () => _now));
@@ -69,7 +69,7 @@ public sealed class TrayStatusIntegrationTests : TrayMenuTestBase
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void BluetoothTurnedOffWhileRunning_NothingLooksActive(bool isMonitored)
+    public void BluetoothTurnedOffWhileRunning_NothingLooksActive(bool isMonitored) // LOCK-25
     {
         const string off = "Bluetooth is off, or this PC has no Bluetooth";
         var source = new FakeAdvertisementSource();

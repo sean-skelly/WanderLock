@@ -76,7 +76,7 @@ public sealed class SettingsChangeTests
     }
 
     [Fact]
-    public void Change_WhenSavingFails_StillAppliesAndRaises_AndSaysWhy()
+    public void Change_WhenSavingFails_StillAppliesAndRaises_AndSaysWhy() // LOCK-30
     {
         _store.WriteError = new UnauthorizedAccessException("Not allowed.");
         var service = new SettingsService(_store, NoLog.Instance);
