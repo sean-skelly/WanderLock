@@ -7,6 +7,8 @@ What is new in each version of WanderLock, for the people who use it. The newest
 ### Fixed
 
 - **Your own script gets the signal strength as a number in every language.** With Windows set to Swedish, Norwegian or Finnish formats, for example, it got a minus sign that PowerShell can't read, so comparing the signal failed.
+- **The log of a dry run no longer claims that the display was woken.** With `--dry-run`, it now says that the app would have done it.
+- **A damaged choice between any device and all devices goes back to its default,** like the other settings. Before, **Away Below** then counted you as away as soon as one of your devices was, although the default is all of them.
 
 ## 0.2.0 (2027-01-01)
 

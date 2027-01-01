@@ -199,13 +199,13 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 60); // it stays off: the app tries again
         Assert.True(_workstation.WakeCount > 1);
-        _reactions.Verify(r => r.LockedDisplayWoken(), Times.Once);
+        _reactions.Verify(r => r.LockedDisplayWoken(false), Times.Once);
 
         _display.TurnOn();
         _settings.UnlockWhenBack = false;
         _display.TurnOff();
         Samples(-55, 61, 65);
-        _reactions.Verify(r => r.LockedDisplayWoken(), Times.Exactly(2));
+        _reactions.Verify(r => r.LockedDisplayWoken(false), Times.Exactly(2));
     }
 
     [Fact]
@@ -1338,6 +1338,20 @@ public class ProximityUnlockerTests
         var request = Assert.Single(_requested);
         Assert.True(request.IsSimulated);
         Assert.Equal(Phone, request.Device);
+    }
+
+    [Fact]
+    public void DryRun_SaysThatTheDisplayWasNotReallyWoken()
+    {
+        _workstation.IsSimulated = true;
+        _settings.WakeDisplayWhenBack = true;
+        Samples(-90, 0, 10); // "would lock"
+        _display.TurnOff();
+
+        Samples(-55, 11, 30);
+
+        _reactions.Verify(r => r.LockedDisplayWoken(true), Times.Once);
+        _reactions.Verify(r => r.LockedDisplayWoken(false), Times.Never);
     }
 
     [Fact]

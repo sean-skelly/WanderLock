@@ -41,8 +41,16 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         _log.Info($"{what}: {_devices.Of(delayed.Device)} {Why(delayed.Reason, delayed.Rssi)}");
     }
 
-    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) =>
-        _log.Info($"Back: {_devices.Of(update.Device)}, {Signal(update.Rssi, _settings().BackRssiThreshold)}{(wokeDisplay ? "; woke the display" : "")}");
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
+    {
+        var display = (wokeDisplay, left.IsSimulated) switch
+        {
+            (false, _) => "",
+            (true, false) => "; woke the display",
+            (true, true) => "; dry run, would have woken the display",
+        };
+        _log.Info($"Back: {_devices.Of(update.Device)}, {Signal(update.Rssi, _settings().BackRssiThreshold)}{display}");
+    }
 
     public void SessionLocked(bool byApp) =>
         _log.Info($"Windows reports the PC locked, {(byApp ? "by the app" : $"not by the app: Win+L, Windows itself or another program; PC idle for {IdleSeconds} s")}");
@@ -89,7 +97,9 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         _log.Info($"Left locked although a device is close: {reason}");
     }
 
-    public void LockedDisplayWoken() => _log.Info($"Woke the display: a device is close and the PC is locked");
+    public void LockedDisplayWoken(bool isSimulated) => _log.Info($"{(isSimulated
+        ? "Dry run, would have woken the display: a device is close"
+        : "Woke the display: a device is close and the PC is locked")}");
 
     public void Unlocked(UnlockRequest request) => _log.Info($"The app's request unlocked the PC");
 

@@ -244,6 +244,28 @@ public class SettingsTests
     }
 
     [Fact]
+    public void AnUnknownBackDeviceRule_IsReset()
+    {
+        var settings = new Settings { BackDeviceRule = (BackDeviceRule)7 };
+        Assert.Equal(nameof(Settings.BackDeviceRule), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
+
+        settings.ResetInvalidValues();
+
+        Assert.Equal(BackDeviceRule.AnyClose, settings.BackDeviceRule);
+    }
+
+    [Fact]
+    public void AnUnknownAwayDeviceRule_IsReset()
+    {
+        var settings = new Settings { AwayDeviceRule = (AwayDeviceRule)7 };
+        Assert.Equal(nameof(Settings.AwayDeviceRule), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
+
+        settings.ResetInvalidValues();
+
+        Assert.Equal(AwayDeviceRule.AllAway, settings.AwayDeviceRule);
+    }
+
+    [Fact]
     public void AnUnknownLogDetail_IsReset()
     {
         var settings = new Settings { LogDetail = (LogDetail)7 };
