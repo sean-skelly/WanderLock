@@ -141,7 +141,7 @@ public sealed class AutomationTickTests : IDisposable
     [Fact]
     public void Constructor_RejectsNullArguments()
     {
-        Action nothing = () => { };
+        static void nothing() { }
         Assert.Throws<ArgumentNullException>(() => new AutomationTick(null!, _identifyLog, _unlocker, nothing, nothing, NoLog.Instance));
         Assert.Throws<ArgumentNullException>(() => new AutomationTick(_host, null!, _unlocker, nothing, nothing, NoLog.Instance));
         Assert.Throws<ArgumentNullException>(() => new AutomationTick(_host, _identifyLog, null!, nothing, nothing, NoLog.Instance));
