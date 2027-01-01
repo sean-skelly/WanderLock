@@ -87,6 +87,8 @@ The app can tell you about a new version, but it never downloads or installs one
 
 ## If something isn't right
 
+It may be a bug that is already known. Find your version on the [releases page](https://github.com/sean-skelly/WanderLock/releases), and look for "Known issues" in its notes: it says what you can do, and which version fixes the bug. **About WanderLock** shows which version you have.
+
 ### My phone isn't in the list
 - Bring it closer. Weak devices are hidden; **Devices › Minimum RSSI › No Minimum** shows them all.
 - Check that Bluetooth is on, on the phone and on the PC.
