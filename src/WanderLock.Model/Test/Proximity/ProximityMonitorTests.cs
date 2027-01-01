@@ -571,16 +571,18 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void SilentFor_IsUnknown_AfterASuspension_AndForOtherDevices()
+    public void SilentFor_IsUnknown_WhileSuspended_AndForOtherDevices_AndThenCountsFromTheResume()
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -50, 0, 2);
 
         _monitor.Suspend();
-        _monitor.Resume();
         TickAt(100);
-
         Assert.Null(_monitor.SilentFor(Phone));
+
+        _monitor.Resume();
+        TickAt(104);
+        Assert.Equal(TimeSpan.FromSeconds(4), _monitor.SilentFor(Phone));
         Assert.Null(_monitor.SilentFor(Watch));
     }
 

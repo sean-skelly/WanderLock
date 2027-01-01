@@ -132,7 +132,7 @@ Cobertura lists compiler-generated classes (lambdas, async state machines) separ
 
 The target is **90% or more for each file in `WanderLock.Model` and `WanderLock.ViewModel`**. There is none for the WPF windows and the code left out below. In the other projects, what is missing is mostly error paths of Windows calls, COM error paths that only LogonUI can reach, and the app's wiring.
 
-Measure it with `coverage.config`, as above. The figures aren't kept here, because they change with the code.
+Measure it with `coverage.config`, as above. The figures aren't kept here, because they change with the code. The Tests check on GitHub shows them on the summary page of each run, and lists any file below the target. A low figure doesn't fail the check.
 
 ### What is left out
 

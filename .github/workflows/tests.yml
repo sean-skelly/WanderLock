@@ -62,7 +62,69 @@ jobs:
       # The tests expect a development (Debug) build.
       - name: Test
         if: steps.changes.outputs.docs-only != 'true'
-        run: dotnet test --solution src/WanderLock.slnx --verbosity minimal
+        run: dotnet test --solution src/WanderLock.slnx --verbosity minimal --coverage --coverage-output-format cobertura --coverage-settings coverage.config
+
+      # On the run's summary page. It only shows the figures: neither a low one nor an error in this step fails the check.
+      # The reports stay on this machine, which GitHub deletes after the run.
+      - name: Show the test coverage
+        if: steps.changes.outputs.docs-only != 'true'
+        continue-on-error: true
+        run: |
+          $target = 90 # percent of the lines, for each file in the shared projects (docs/TESTING_INSTRUCTIONS.md)
+          $shared = 'WanderLock.Model', 'WanderLock.ViewModel'
+          function Get-Percent($covered, $all) { if ($all) { [Math]::Floor(1000 * $covered / $all) / 10 } else { 100 } }
+
+          # A file can be in several reports, and in several classes of one report. A line counts as covered if any of
+          # them says so. Of a line's branches, the report that covers the most counts, so that figure can be slightly
+          # low. Not the report in TestResults/merged: it leaves out the lines with only some branches covered, which
+          # makes the figure too high. Test code isn't counted.
+          $files = @{}
+          foreach ($report in Get-ChildItem TestResults -Filter *.cobertura.xml) {
+            foreach ($class in ([xml](Get-Content -Raw $report)).SelectNodes('//class')) {
+              if ($class.filename -notmatch '(?:^|[\\/])src[\\/]([^\\/]+)[\\/]Lib[\\/](.+)$') { continue }
+              $key = "$($Matches[1])/$($Matches[2] -replace '\\', '/')"
+              if (-not $files[$key]) { $files[$key] = @{ Project = $Matches[1]; Lines = @{} } }
+              $lines = $files[$key].Lines
+              foreach ($line in $class.SelectNodes('lines/line')) {
+                $known = $lines[$line.number]
+                if (-not $known) { $known = $lines[$line.number] = @{ Hit = 0; Taken = 0; Branches = 0 } }
+                if ([long]$line.hits -gt 0) { $known.Hit = 1 }
+                if ($line.'condition-coverage' -match '\((\d+)/(\d+)\)') {
+                  $known.Taken = [Math]::Max($known.Taken, [int]$Matches[1])
+                  $known.Branches = [Math]::Max($known.Branches, [int]$Matches[2])
+                }
+              }
+            }
+          }
+          if ($files.Count -eq 0) { throw 'No coverage reports were found.' }
+
+          $results = foreach ($key in $files.Keys) {
+            $sum = @{ Hit = 0; Taken = 0; Branches = 0 }
+            foreach ($line in $files[$key].Lines.Values) { foreach ($part in @($sum.Keys)) { $sum[$part] += $line[$part] } }
+            [pscustomobject]@{
+              File = $key; Project = $files[$key].Project; Lines = $files[$key].Lines.Count
+              Hit = $sum.Hit; Taken = $sum.Taken; Branches = $sum.Branches
+            }
+          }
+
+          $summary = @('## Test coverage', '', '| Project | Lines | Branches |', '|---|---|---|')
+          $groups = @($results | Group-Object Project | Sort-Object { $_.Name -notin $shared }, Name)
+          foreach ($group in $groups + @{ Name = '**All**'; Group = $results }) {
+            $total = @{}
+            foreach ($part in 'Lines', 'Hit', 'Taken', 'Branches') { $total[$part] = ($group.Group | Measure-Object $part -Sum).Sum }
+            $summary += "| $($group.Name) | $(Get-Percent $total.Hit $total.Lines)% | $(Get-Percent $total.Taken $total.Branches)% |"
+          }
+
+          $low = @($results | Where-Object { $_.Project -in $shared -and 100 * $_.Hit -lt $target * $_.Lines } | Sort-Object File)
+          $summary += ''
+          if ($low) {
+            $summary += "Files in the shared projects below the target of $target% of the lines:", ''
+            $summary += $low | ForEach-Object { "- ``$($_.File)``: $(Get-Percent $_.Hit $_.Lines)% ($($_.Hit) of $($_.Lines) lines)" }
+          }
+          else { $summary += "Every file in the shared projects reaches the target of $target% of the lines." }
+
+          $summary
+          $summary >> $env:GITHUB_STEP_SUMMARY
 
       # The suggestions that Visual Studio lists under Messages. A build doesn't report all of them. Follow the rule, or
       # switch it off in .editorconfig with a reason. Last, so that the tests run even if there is a message.
