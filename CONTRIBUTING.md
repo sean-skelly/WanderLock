@@ -28,9 +28,10 @@ Nothing is committed directly to `main`; every change goes through a pull reques
    | `chore/` | What users don't notice: tests, build, clean-up, tools, workflow |
 
    If more than one fits, use the first that does. A bug fix that also updates the docs is `bug/`.
-2. **Write a failing test first,** then the code. [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) says how to run the tests.
-3. **If the menu looks different, replace its picture in the README** in the same pull request. `dotnet run tools/MakeMenuPicture.cs` draws it anew, with made-up devices. The same goes for any other picture the change makes out of date: never show your own devices in one.
-4. **If users will notice the change, add a line to [`CHANGELOG.md`](./CHANGELOG.md)** in the same pull request, under "Unreleased" and the heading that fits. Add a heading that isn't there yet; "Unreleased" goes at the top. The others always come in this order, and a version has only those it needs:
+2. **If it changes what the app does, start with the requirement.** Agree in the issue on which [functional requirement](./docs/requirements/README.md) is broken, missing or has to change, before any code is written. The requirement, its tests and the code change in the same pull request. Some areas have no requirements yet ([#93](https://github.com/sean-skelly/WanderLock/issues/93)); there, the issue describes the behavior.
+3. **Write a failing test first,** then the code. A test for a functional requirement names it: `// LOCK-7`. [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) says how to run the tests.
+4. **If the menu looks different, replace its picture in the README** in the same pull request. `dotnet run tools/MakeMenuPicture.cs` draws it anew, with made-up devices. The same goes for any other picture the change makes out of date: never show your own devices in one.
+5. **If users will notice the change, add a line to [`CHANGELOG.md`](./CHANGELOG.md)** in the same pull request, under "Unreleased" and the heading that fits. Add a heading that isn't there yet; "Unreleased" goes at the top. The others always come in this order, and a version has only those it needs:
 
    | Heading | For |
    |---|---|
@@ -46,9 +47,10 @@ Nothing is committed directly to `main`; every change goes through a pull reques
    - Don't add the "Behind the scenes" line yourself. It is one line that tells users a version also has changes they won't notice, and it is added [when the release is prepared](./docs/RELEASING.md#1-before-building).
    - Use full addresses for links, because the text is also used as the release notes on GitHub.
    - The Changelog check fails if the app's code changed (`src/<project>/Lib/`) and `CHANGELOG.md` didn't. If the change needs no line, add the label `no-changelog` to the pull request, and the check passes.
-5. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
-6. **The Tests check must pass.**
-7. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. GitHub takes the rest of the commit text from the pull request's description: delete the checklist from it. Then the branch is deleted.
+6. **Open a pull request.** With `Fixes #12` in its description, merging it closes the issue; write `Part of #12` if more is to come.
+7. **The Tests check must pass.**
+8. **The maintainer reviews it,** also against the [design requirements](./docs/requirements/design/). If it changes a functional requirement, they approve that with the label `requirements-approved`.
+9. **It is squash-merged,** so `main` gets one commit for it. The title becomes that commit's first line, so make it say what changed. GitHub adds the pull request's number to it, such as `(#12)`; leave it there. GitHub takes the rest of the commit text from the pull request's description: delete the checklist from it. Then the branch is deleted.
 
 **Don't put numbers in the docs that a command can show,** such as how many tests there are. They are soon out of date.
 

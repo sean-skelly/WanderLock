@@ -7,6 +7,7 @@ Rules for AI agents working on this project.
 | Topic | Document |
 |---|---|
 | How the code is put together | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) |
+| What the app must do, how its code should be built, and how requirements change | [`docs/requirements/README.md`](./docs/requirements/README.md) |
 | Why it is that way; read it before changing a design | [`docs/DECISIONS.md`](./docs/DECISIONS.md) |
 | Tests and coverage | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) |
 | Compared with the macOS app | [`docs/FEATURE_COMPARISON.md`](./docs/FEATURE_COMPARISON.md) |
@@ -34,13 +35,20 @@ Never change these without the user's explicit approval:
 
 ---
 
-## 2. Tests first
+## 2. Requirements and tests first
 
-All new code needs tests, written before the code:
+**When what the app does changes,** start with the [functional requirements](./docs/requirements/README.md):
 
-1. **Red:** write a test and see it fail. For a bug, the test reproduces it.
+- Before writing code, find the requirement that the issue is about, and tell the user its ID and whether the app breaks it, it has to change, or none covers the case.
+- Agree on new or changed words with the user. Never change a requirement only to match the code.
+- The requirement, its tests and the code change in the same pull request, which lists each requirement added, changed or retired.
+- If the area has no file yet, don't write one unasked. Say so, and go on with the tests.
+
+**All new code needs tests,** written before the code:
+
+1. **Red:** write a test and see it fail. For a bug, the test reproduces it. If it checks a functional requirement, name the ID on the line of the test's name: `// LOCK-7`.
 2. **Green:** write the least code that makes it pass.
-3. **Refactor** while all tests stay green.
+3. **Refactor** while all tests stay green. The [design requirements](./docs/requirements/design/) say what to aim for.
 
 Tests go in the project's `Test` folder, beside its `Lib` folder.
 
