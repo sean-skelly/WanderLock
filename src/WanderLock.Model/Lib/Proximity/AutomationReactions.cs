@@ -57,7 +57,8 @@ public interface IAutomationReaction
     void UnlockHeldBack(UnlockObstacle why) { }
 
     /// <summary>The app woke the display of the locked PC because a device is close; not told again for a retry.</summary>
-    void LockedDisplayWoken() { }
+    /// <param name="isSimulated">Whether it was a dry run, which would have woken it.</param>
+    void LockedDisplayWoken(bool isSimulated) { }
 
     /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="UnlockedManually"/>.</summary>
     void SessionUnlocked() { }
@@ -120,7 +121,7 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void UnlockHeldBack(UnlockObstacle why) => Tell(part => part.UnlockHeldBack(why));
 
-    public void LockedDisplayWoken() => Tell(part => part.LockedDisplayWoken());
+    public void LockedDisplayWoken(bool isSimulated) => Tell(part => part.LockedDisplayWoken(isSimulated));
 
     public void SessionUnlocked() => Tell(part => part.SessionUnlocked());
 
