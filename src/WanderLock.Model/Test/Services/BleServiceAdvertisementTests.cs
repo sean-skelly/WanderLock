@@ -144,6 +144,24 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     }
 
     [Fact]
+    public void WhileBluetoothIsUnavailable_NoDeviceIsNearby_UntilItIsHeardAgain()
+    {
+        _ble.StartWatching();
+        _source.Advertise(PhoneAddress, -50);
+        Assert.Single(_ble.GetNearbyDevices());
+
+        _source.Fail("RadioNotAvailable");
+        Assert.Empty(_ble.GetNearbyDevices());
+
+        _now += BleService.RetryInterval;
+        _ble.Tick();
+        Assert.Empty(_ble.GetNearbyDevices());
+
+        _source.Advertise(PhoneAddress, -60);
+        Assert.Equal(-60, Assert.Single(_ble.GetNearbyDevices()).Rssi);
+    }
+
+    [Fact]
     public void FailedStart_IsRetriedAfterTheInterval()
     {
         _source.StartException = new InvalidOperationException("no radio");
