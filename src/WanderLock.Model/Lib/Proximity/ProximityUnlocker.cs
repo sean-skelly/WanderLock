@@ -183,7 +183,7 @@ public sealed class ProximityUnlocker : IDisposable
 
         if (request is not null)
             _reactions.Unlocked(request);
-        else if (_settings().UnlockWhenBack)
+        else if (_settings().MayUnlock)
             _reactions.UnlockedManually();
         _reactions.SessionUnlocked();
     }
@@ -202,8 +202,8 @@ public sealed class ProximityUnlocker : IDisposable
     /// </summary>
     private void HeldBack(SessionLock current, UnlockObstacle why)
     {
-        if (!_settings().UnlockWhenBack)
-            why = UnlockObstacle.TurnedOff;
+        if (!_settings().MayUnlock)
+            why = _settings().IsFromNewerVersion ? UnlockObstacle.NewerSettings : UnlockObstacle.TurnedOff;
         if (current.ShouldReport(why))
             _reactions.UnlockHeldBack(why);
     }
@@ -261,7 +261,7 @@ public sealed class ProximityUnlocker : IDisposable
             return; // the unlock follows on a later tick, once the display is on
         }
 
-        if (!settings.UnlockWhenBack)
+        if (!settings.MayUnlock)
         {
             HeldBack(current, UnlockObstacle.TurnedOff);
             return;

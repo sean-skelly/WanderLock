@@ -230,28 +230,26 @@ public class SettingsTests
         Assert.Equal(acts, new Settings { LockWhenAway = locks, TurnOffDisplayWhenAway = turnsOffDisplay }.ActsWhenAway);
     }
 
-    [Theory]
-    [InlineData(2)] // "after a delay", which earlier versions had
-    [InlineData(99)]
-    public void AnUnknownChoiceForOtherLocks_IsReset(int choice)
+    [Fact]
+    public void AnUnknownChoiceForOtherLocks_LeavesThemAlone() // SET-5
     {
-        var settings = new Settings { OtherLockUnlock = (OtherLockUnlock)choice };
+        var settings = new Settings { OtherLockUnlock = (OtherLockUnlock)99 };
         Assert.Equal(nameof(Settings.OtherLockUnlock), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
 
         settings.ResetInvalidValues();
 
-        Assert.Equal(OtherLockUnlock.AwayAndBack, settings.OtherLockUnlock);
+        Assert.Equal(OtherLockUnlock.Never, settings.OtherLockUnlock);
     }
 
     [Fact]
-    public void AnUnknownBackDeviceRule_IsReset()
+    public void AnUnknownBackDeviceRule_NeedsEveryDevice() // SET-5
     {
         var settings = new Settings { BackDeviceRule = (BackDeviceRule)7 };
         Assert.Equal(nameof(Settings.BackDeviceRule), Assert.Throws<ArgumentOutOfRangeException>(settings.Validate).ParamName);
 
         settings.ResetInvalidValues();
 
-        Assert.Equal(BackDeviceRule.AnyClose, settings.BackDeviceRule);
+        Assert.Equal(BackDeviceRule.AllClose, settings.BackDeviceRule);
     }
 
     [Fact]

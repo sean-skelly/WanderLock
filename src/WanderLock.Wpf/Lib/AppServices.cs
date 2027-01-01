@@ -55,7 +55,7 @@ public sealed class AppServices : IDisposable
             Run = new RunLog(Log, simulateBluetooth ? [] : logFile.NewestMessages()); // read before anything is written
 
             // Settings, and whether an unlock password is stored: only the sign-in plug-in can read it
-            Settings = new SettingsService(new SettingsFile(files.Settings), Log);
+            Settings = new SettingsService(new SettingsFile(files.Settings), Log, BuildInfo.Version);
             // Only now: they say whether anything is to be logged.
             Run.Started(version());
             Log.Info($"{settingsLine()}");

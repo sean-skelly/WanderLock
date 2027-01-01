@@ -79,14 +79,14 @@ public sealed class SettingsServiceTests
     }
 
     [Fact]
-    public void DamagedEntries_AreLogged_WithTheirNumber()
+    public void DamagedEntries_AreLogged()
     {
         _store.Json = /*lang=json,strict*/ """{ "FollowedDevices": [null, { "Name": "MyPhone" }], "PendingUpdate": { } }""";
         var log = new Mock<ILog>();
 
         _ = new SettingsService(_store, log.Object);
 
-        log.Verify(l => l.Write(LogDetail.Normal, "Damaged entries in the settings file, left out: 2"), Times.Once);
+        log.Verify(l => l.Write(LogDetail.Normal, "Not understood in the settings, so left as they are and not used: PendingUpdate, FollowedDevices"), Times.Once);
         log.VerifyNoOtherCalls();
     }
 

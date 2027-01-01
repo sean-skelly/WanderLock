@@ -47,6 +47,18 @@ public sealed class WhenBackMenuTests : TrayMenuTestBase
         Assert.Single(Menu("When Back").Children, i => i.Text == text);
     }
 
+    [Fact]
+    public void UnlockThePC_NeedsAnUpdate_WithSettingsFromANewerVersion() // SET-7
+    {
+        SetUpUnlocking();
+        _settings.Settings.MarkAsFromNewerVersion();
+
+        var unlock = Assert.Single(Menu("When Back").Children, i => i.Key == "unlock-pc");
+
+        Assert.Equal("Unlock the PC (needs update)", unlock.Text);
+        Assert.False(unlock.IsEnabled);
+    }
+
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]

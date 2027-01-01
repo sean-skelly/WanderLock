@@ -4,7 +4,13 @@ What is new in each version of WanderLock, for the people who use it. The newest
 
 ## Unreleased
 
+### Improved
+
+- **Your devices and settings survive going back to an older version.** From this version on, the app keeps settings that it doesn't know, so they are still there when you update again. Going back to 0.2.0 or older can still lose what is new. Before an update changes your settings for the first time, the app keeps a copy of them, called `settings.previous.json`, in `%APPDATA%\WanderLock`.
+
 ### Fixed
+
+- **One damaged setting no longer costs you all the others.** Until now, the app then started with its defaults and without your devices. Now only that setting falls back. If it is about unlocking, the app unlocks less instead of more until you choose again.
 
 - **Your own script gets the signal strength as a number in every language.** With Windows set to Swedish, Norwegian or Finnish formats, for example, it got a minus sign that PowerShell can't read, so comparing the signal failed.
 - **The log of a dry run no longer claims that the display was woken.** With `--dry-run`, it now says that the app would have done it.

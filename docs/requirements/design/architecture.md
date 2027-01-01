@@ -41,3 +41,12 @@ These are checked on the pull request. "Must" allows no exception, "should" allo
 - **DES-12:** The path must run on one thread and in a written order: monitor, engine, unlocker, and then the parts that react.
 - **DES-13:** Prefer one listener, given to a step with `Listen`, to an `event`. An `event` is for news that several parts need and whose order doesn't matter.
 - **DES-14:** A new reaction to a lock or unlock should be a class of its own that implements `IAutomationReaction`, and one more entry in the list in `AppServices`. The engine and the unlocker don't change for it.
+
+## Saved settings
+
+*Every version can read what any other version saved. What users can expect is in [`settings.md`](../functional/settings.md).*
+
+- **DES-15:** The name, type, unit and meaning of a saved setting must never change. Something different gets a new name, and `RetiredSettings` converts the old one.
+- **DES-16:** The number of a choice, such as one of `OtherLockUnlock`, must never be used again for something else.
+- **DES-17:** If a file holds both the old and the new name of a setting, the new one must count.
+- **DES-18:** The tests must read a settings file from every release, with made-up devices, and a made-up file from the future. Each release adds its own file to `ReleasedSettings`.

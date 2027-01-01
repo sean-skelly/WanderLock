@@ -133,6 +133,8 @@ public static class Text
     public static readonly TextKey Scanning = new("scanning");
     public static readonly TextKey Seconds = new("seconds");
     public static readonly TextKey SetPassword = new("set_password");
+    public static readonly TextKey SettingsNeedNewerVersion = new("settings_need_newer_version");
+    public static readonly TextKey SettingsNeedNewerVersionText = new("settings_need_newer_version_text");
     public static readonly TextKey Setup = new("setup");
     public static readonly TextKey ShowNotification = new("show_notification");
     public static readonly TextKey StartWithWindows = new("start_with_windows");

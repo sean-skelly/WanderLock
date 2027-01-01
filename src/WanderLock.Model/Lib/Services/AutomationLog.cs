@@ -80,6 +80,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         var reason = why switch
         {
             UnlockObstacle.TurnedOff => "unlocking is turned off",
+            UnlockObstacle.NewerSettings => "the settings are from a newer version of the app",
             UnlockObstacle.NotInstalled => "unlock support isn't installed",
             UnlockObstacle.NeedsUpdate => "the installed unlock support doesn't work with this version of the app (Update Unlock Support…)",
             UnlockObstacle.DisplayOff => "the display is off, and the app may not wake it",

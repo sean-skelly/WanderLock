@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace WanderLock.Services;
 
 /// <summary>
-/// Loads and saves the application settings. What is saved is the full <see cref="WanderLock.Settings"/> object
-/// serialized as JSON; properties missing from it keep their default values.
+/// Loads and saves the application settings. What is saved is the full <see cref="WanderLock.Settings"/> object as JSON, with
+/// whatever another version of the app saved in it (<see cref="SavedSettings"/>).
 /// </summary>
 /// <remarks>
 /// Settings change only through <see cref="Change"/>. <see cref="SettingsBinding"/> applies the changes to the running
@@ -12,20 +12,21 @@ namespace WanderLock.Services;
 /// </remarks>
 public sealed class SettingsService : ISettingsService
 {
-    private static readonly JsonSerializerOptions ReadOptions = new() { PropertyNameCaseInsensitive = true };
-    private static readonly JsonSerializerOptions WriteOptions = new() { WriteIndented = true };
-
     private readonly ISettingsStore _store;
     private readonly ILog _log;
+    private readonly string _version;
+    private SavedSettings _saved = SavedSettings.None;
     private bool _savedIsUnreadable;
 
     /// <summary>
-    /// Load the saved settings (defaults if missing or unreadable; each invalid value falls back to its default).
+    /// Load the saved settings (defaults if missing or unreadable; each one that can't be understood falls back alone).
     /// </summary>
     /// <param name="store">Where they are saved: a file in the app (<see cref="SettingsFile"/>).</param>
     /// <param name="log">Told about each change, and about a file that can't be read or saved.</param>
-    public SettingsService(ISettingsStore store, ILog log)
+    /// <param name="version">This version of the app, which is saved with the settings; tests may leave it out.</param>
+    public SettingsService(ISettingsStore store, ILog log, string version = "")
     {
+        _version = version ?? throw new ArgumentNullException(nameof(version));
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         Settings = Load();
@@ -51,7 +52,7 @@ public sealed class SettingsService : ISettingsService
         [.. Settings.FollowedDevices.Select(f => new FollowedIdentity(f.Name, f.CompanyId, f.Model))];
 
     /// <summary>
-    /// Read and deserialize the saved settings, falling back to defaults if there are none or they are unreadable
+    /// Read the saved settings, falling back to defaults if there are none or they are unreadable
     /// </summary>
     private Settings Load()
     {
@@ -59,12 +60,12 @@ public sealed class SettingsService : ISettingsService
         {
             if (_store.Read() is not { } json)
                 return GetDefaultSettings();
-            var settings = JsonSerializer.Deserialize<Settings>(json, ReadOptions) ?? GetDefaultSettings();
-            settings.MonitoredDevices ??= [];
-            settings.FollowedDevices ??= [];
-            RemoveDamagedEntries(settings);
-            JsonSerializer.Deserialize<RetiredSettings>(json, ReadOptions)?.ApplyTo(settings);
-            settings.ResetInvalidValues();
+            _saved = SavedSettings.Parse(json);
+            var settings = _saved.Read(out var notUnderstood);
+            if (notUnderstood.Count > 0)
+                _log.Info($"Not understood in the settings, so left as they are and not used: {string.Join(", ", notUnderstood)}");
+            if (settings.IsFromNewerVersion)
+                _log.Info($"The settings are from a newer version of the app, which is needed to change them. Until then, nothing is saved or unlocked");
             return settings;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
@@ -76,34 +77,26 @@ public sealed class SettingsService : ISettingsService
     }
 
     /// <summary>
-    /// Leave out what a damaged or hand-edited file holds but nothing can work with, and keep the rest: falling back to
-    /// the defaults would lose every other setting and device
-    /// </summary>
-    private void RemoveDamagedEntries(Settings settings)
-    {
-        var damaged = settings.FollowedDevices.RemoveAll(f => f is null || string.IsNullOrWhiteSpace(f.Name));
-        if (settings.PendingUpdate is { Version: null } or { ReleaseUrl: null })
-        {
-            settings.PendingUpdate = null; // the next check finds it again
-            damaged++;
-        }
-        if (damaged > 0)
-            _log.Info($"Damaged entries in the settings file, left out: {damaged}");
-    }
-
-    /// <summary>
-    /// Save the current settings. What couldn't be read is backed up first, since it may hold the user's devices; if that
-    /// fails, it isn't replaced either.
+    /// Save the current settings, unless they need a newer version. What couldn't be read is backed up first, since it may
+    /// hold the user's devices, and so is what an earlier version saved; if that fails, it isn't replaced either.
     /// </summary>
     private void Save()
     {
+        if (Settings.IsFromNewerVersion)
+            return;
         if (_savedIsUnreadable)
         {
-            _store.MakeBackup();
+            _store.MakeBackup(SettingsBackup.Unreadable);
             _savedIsUnreadable = false;
             _log.Info($"Backed up the settings file that couldn't be read");
         }
-        _store.Write(JsonSerializer.Serialize(Settings, WriteOptions));
+        else if (_saved.AreFromBefore(_version))
+        {
+            _store.MakeBackup(SettingsBackup.EarlierVersion);
+        }
+        var updated = _saved.With(Settings, _version);
+        _store.Write(updated.ToJson());
+        _saved = updated;
     }
 
     /// <summary>

@@ -35,7 +35,7 @@ public enum OtherLockUnlock
     /// <summary>Also when someone wakes the screen with the device close (as the macOS app does); the app's own
     /// Wake the Display doesn't count.</summary>
     ScreenWake = 1,
-    // 2 was "after a delay" in earlier versions; such a file goes back to the default.
+    // 2 was "after a delay" in earlier versions (RetiredSettings).
     /// <summary>Never: the app leaves a lock it didn't make alone.</summary>
     Never = 3,
 }
@@ -228,6 +228,22 @@ public class Settings
     public TimeSpan InUseForDuration => TimeSpan.FromMilliseconds(InUseFor);
 
     /// <summary>
+    /// Whether a newer version saved these in a format that this one doesn't know. They may restrict something this version
+    /// can't see, so it doesn't unlock, and doesn't save them.
+    /// </summary>
+    [JsonIgnore]
+    public bool IsFromNewerVersion { get; private set; }
+
+    /// <summary>
+    /// Whether the app may unlock the PC at all: <see cref="UnlockWhenBack"/>, unless the settings are from a newer version
+    /// </summary>
+    [JsonIgnore]
+    public bool MayUnlock => UnlockWhenBack && !IsFromNewerVersion;
+
+    /// <summary>Say that a newer version saved these, as <see cref="IsFromNewerVersion"/>.</summary>
+    public void MarkAsFromNewerVersion() => IsFromNewerVersion = true;
+
+    /// <summary>
     /// An independent copy, including its own monitored-device set
     /// </summary>
     public Settings Clone()
@@ -259,14 +275,34 @@ public class Settings
     }
 
     /// <summary>
-    /// Give each setting that <see cref="Validate"/> refuses (a hand-edited file) its default, and leave the others as
-    /// they are: resetting them too could turn unlocking back on for a user who turned it off
+    /// What applies in place of a setting that can't be understood: the defaults, except that the settings about unlocking
+    /// have the choice that unlocks least. Back Above has its default too. A stronger level would unlock less, but the app
+    /// might then never see the device as back, and so never lock again.
     /// </summary>
-    public void ResetInvalidValues()
+    public static Settings Fallback() => new()
     {
-        var defaults = new Settings();
-        foreach (var (_, _, reset) in InvalidValues())
-            reset(defaults);
+        UnlockWhenBack = false,
+        WakeDisplayWhenBack = false, // unlocking then waits until someone turns the display on
+        OtherLockUnlock = OtherLockUnlock.Never,
+        UnlockWithDevicesFollowedByName = false,
+        BackDeviceRule = BackDeviceRule.AllClose,
+    };
+
+    /// <summary>
+    /// Give each setting that <see cref="Validate"/> refuses (a hand-edited file) its <see cref="Fallback"/>, and leave the
+    /// others as they are: resetting them too could turn unlocking back on for a user who turned it off
+    /// </summary>
+    /// <returns>Their names.</returns>
+    public IReadOnlyList<string> ResetInvalidValues()
+    {
+        var fallback = Fallback();
+        List<string> names = [];
+        foreach (var (name, _, reset) in InvalidValues())
+        {
+            reset(fallback);
+            names.Add(name);
+        }
+        return names;
     }
 
     /// <summary>

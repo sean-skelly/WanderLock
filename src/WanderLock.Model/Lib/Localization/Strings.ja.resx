@@ -507,6 +507,16 @@
     <value>パスワードを設定…</value>
     <comment>en: Set Password…</comment>
   </data>
+  <data name="settings_need_newer_version" xml:space="preserve">
+    <value>この設定には新しいバージョンの WanderLock が必要です</value>
+    <comment>en: Your settings need a newer version of WanderLock
+[draft]</comment>
+  </data>
+  <data name="settings_need_newer_version_text" xml:space="preserve">
+    <value>このバージョンでは一部の設定を認識できません。更新するまで、PC のロックは行いますが、ロック解除と変更の保存は行いません。</value>
+    <comment>en: This version doesn't understand all of them. Until you update, it locks the PC but doesn't unlock it, and it doesn't save changes.
+[draft]</comment>
+  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>不明なデバイス</value>
     <comment>en: unknown device
