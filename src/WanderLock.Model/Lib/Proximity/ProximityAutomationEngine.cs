@@ -79,6 +79,7 @@ public sealed class ProximityAutomationEngine : IDisposable
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
     private (Guid? Device, int? Rssi) _lastAway; // from the latest update that made the lock rule hold, locking on or off
     private AwayAction? _returnsFrom; // the lock the user hasn't returned from yet
+    private AwayOutcome _doneForAbsence; // what was done since the user left; kept through a sleep, until a device is close
     private AwayAction? _unconfirmedLock; // Windows accepted it, but hasn't said yet that the PC is locked
     private bool _isRepeating; // the lock reported last came to nothing, and the next one replaces it
     private bool _disposed;
@@ -130,6 +131,7 @@ public sealed class ProximityAutomationEngine : IDisposable
     public void Tick()
     {
         _monitor.Tick();
+        NoticeEndOfAbsence();
         CheckLastLock();
         ResumeLockChecksIfDue();
         if (_lockChecksActive)
@@ -155,8 +157,11 @@ public sealed class ProximityAutomationEngine : IDisposable
                 return;
             _isRepeating = false;
             _reactions.AutomaticallyLocked(last with { IsRepeat = true });
+            return;
         }
-        else if (_monitor.IsAway && _settings.LockWhenAway)
+
+        _doneForAbsence = AwayOutcome.None;
+        if (_monitor.IsAway && _settings.LockWhenAway)
         {
             (_pendingLockDevice, _pendingLockRssi) = (last.Device, last.Rssi);
             _lockChecksActive = true;
@@ -186,7 +191,10 @@ public sealed class ProximityAutomationEngine : IDisposable
         _monitor.Suspend();
     }
 
-    /// <summary>Resume after <see cref="Suspend"/>.</summary>
+    /// <summary>
+    /// Resume after <see cref="Suspend"/>. A device that is weak or lost from now on locks the PC, unless that was done
+    /// before the suspension and the user hasn't been back since.
+    /// </summary>
     public void Resume() => _monitor.Resume();
 
     public void Dispose()
@@ -203,15 +211,33 @@ public sealed class ProximityAutomationEngine : IDisposable
         _next.Current.PresenceUpdated?.Invoke(update);
     }
 
+    /// <summary>
+    /// What was done while the user was away counts until the lock rule surely isn't met. Checked on each tick too, because
+    /// a device that is close doesn't always change what the rules say, and then there is no update.
+    /// </summary>
+    private void NoticeEndOfAbsence()
+    {
+        if (_monitor.IsKnownNotAway)
+            _doneForAbsence = AwayOutcome.None;
+    }
+
+    /// <summary>
+    /// The user has been away since before a suspension, and the app locked the PC for that already. Whoever uses it now
+    /// signed in by hand, without the device. If only the display was turned off, a lock that is wanted by now is still due.
+    /// </summary>
+    private bool IsAlreadyDone =>
+        !_monitor.SawDeparture && (_doneForAbsence == AwayOutcome.SessionLocked || _doneForAbsence == IntendedOutcome);
+
     private void ActOn(PresenceUpdate update)
     {
+        NoticeEndOfAbsence();
         // Lock takes precedence when both rules hold (needed for "any away" with several devices).
         if (update.IsAway)
         {
             // A device seen close again while the rule still holds isn't the one that left.
             if (!update.FreshCloseEvidenceOnly)
                 _lastAway = (update.Device, update.Rssi);
-            if (!_settings.ActsWhenAway)
+            if (!_settings.ActsWhenAway || IsAlreadyDone)
                 return;
             (_pendingLockDevice, _pendingLockRssi) = _lastAway;
             if (!_lockChecksActive)
@@ -268,6 +294,7 @@ public sealed class ProximityAutomationEngine : IDisposable
         CancelLockChecks();
         _isRepeating = isRepeat;
         _returnsFrom = locked;
+        _doneForAbsence = outcome;
         _unconfirmedLock = outcome == AwayOutcome.SessionLocked ? locked : null;
         _next.Current.AutomaticallyLocked?.Invoke(locked);
         if (!isRepeat)

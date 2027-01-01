@@ -127,8 +127,8 @@ public sealed class ProximityEvidence(TimeSpan? startedAt = null)
     }
 
     /// <summary>
-    /// How long ago the last valid sample was, or monitoring started if there was none; null after a suspension until
-    /// the first sample, as that silence says nothing.
+    /// How long ago the last valid sample was, or monitoring started if there was none; null while it is suspended, as
+    /// that silence says nothing.
     /// </summary>
     public TimeSpan? SilentFor(TimeSpan now) => now - (LastSampleAt ?? _startedAt);
 
