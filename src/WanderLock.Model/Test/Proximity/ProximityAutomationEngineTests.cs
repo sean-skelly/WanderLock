@@ -134,6 +134,19 @@ public class ProximityAutomationEngineTests
     }
 
     [Fact]
+    public void AlreadyLocked_LeavesTheDisplayAlone() // LOCK-16
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, TurnOffDisplayWhenAway = true });
+        _workstation.IsLocked = true;
+
+        Samples(-90, 0, 10);
+        TickAt(11);
+
+        Assert.Equal(0, _workstation.DisplayOffCount);
+        Assert.Empty(_locks);
+    }
+
+    [Fact]
     public void PreventLockWhileInUse_WaitsForIdle_ThenLocks() // LOCK-8, LOCK-11
     {
         _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, PreventLockWhileInUse = true, InUseFor = 10_000 });
