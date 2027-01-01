@@ -2,7 +2,7 @@
 
 What is new in each version of WanderLock, for the people who use it. The newest version comes first.
 
-## Unreleased
+## 0.2.0 (2027-01-01)
 
 ### New
 
@@ -22,6 +22,8 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **Makes sure that the PC really is locked.** Windows can accept a lock and then not carry it out. WanderLock now notices this within a few seconds and tries again; before, it counted the PC as locked.
 - **Unlocks the PC when you come back, also if Windows locked it after you had left.** Until now, the PC stayed locked if you had set the app not to lock without a signal, or only to turn off the display. After Win+L, you still have to walk away and come back first.
 - **A click on the notification about a new version now shows the update,** as **Check for Updates…** does. Before, it did nothing.
+
+**Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
 
 ## 0.1.0 (2026-12-30)
 
