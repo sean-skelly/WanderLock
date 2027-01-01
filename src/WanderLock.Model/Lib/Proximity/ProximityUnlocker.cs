@@ -16,7 +16,8 @@ public sealed record UnlockRequest(Guid? Device, int? Rssi, bool IsSimulated);
 /// once it is on; with unlocking off it stops there; nothing is woken for a lock that may not be undone yet;</item>
 /// <item>after a lock the app didn't make (Win+L, idle lock), as <see cref="Settings.OtherLockUnlock"/> says:
 /// by default only after away-and-back, or also when someone wakes the screen, or never (DECISIONS.md 15). A user who
-/// had already left when the PC locked (<see cref="ProximityMonitor.UserHasLeft"/>) only has to come back;</item>
+/// had already left when the PC locked (<see cref="ProximityMonitor.UserHasLeft"/>) only has to come back. A device that
+/// counts as away after a sleep or a Bluetooth problem, without having been close since, hasn't gone away;</item>
 /// <item>a few retries while still locked, since the plug-in may not be ready yet; none after the plug-in
 /// reports that the stored password failed (<see cref="IAutomationReaction.PasswordRejected"/>);</item>
 /// <item><see cref="IAutomationReaction.Unlocked"/> when the session unlocks soon after a request, otherwise
@@ -123,7 +124,8 @@ public sealed class ProximityUnlocker : IDisposable
     {
         if (update.IsAway)
         {
-            _lock?.DeviceWentAway();
+            if (_monitor.SawDeparture)
+                _lock?.DeviceWentAway();
             return;
         }
 

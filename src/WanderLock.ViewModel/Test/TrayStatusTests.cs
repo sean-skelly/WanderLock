@@ -69,6 +69,22 @@ public sealed class TrayStatusTests : IDisposable
         }
     }
 
+    [Fact]
+    public void AfterWake_ADeviceThatStaysSilent_IsNotSeenYet_AndThenAway() // LOCK-23
+    {
+        Monitor("Pixel");
+        _monitor.Suspend();
+        _monitor.Resume();
+
+        Wait(59);
+        Assert.Equal("Pixel: Signal not detected · Not seen since wake", _status.Line);
+        Assert.Equal(TrayIconState.Paused, _status.IconState);
+
+        Wait(1);
+        Assert.Equal("Pixel: Signal not detected · Away", _status.Line);
+        Assert.Equal(TrayIconState.Away, _status.IconState);
+    }
+
     [Theory]
     [InlineData(9, "Pixel: -50 dBm · Present")]
     [InlineData(10, "Pixel: No signal for 10 s")] // still counts as present, but saying so would mislead
