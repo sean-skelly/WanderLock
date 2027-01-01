@@ -122,7 +122,7 @@ public class AutomationReactionsTests
     private sealed class PartWithoutInterest : IAutomationReaction;
 
     [Fact]
-    public void APartThatFails_DoesNotKeepTheNewsFromTheOthers_AndIsReported()
+    public void APartThatFails_DoesNotKeepTheNewsFromTheOthers_AndIsReported() // LOCK-30
     {
         var failing = Part("notifier");
         var problem = new InvalidOperationException("toast service gone");

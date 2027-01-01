@@ -33,7 +33,7 @@ public class WindowsIdleTimeSourceTests
     /// since it was started.
     /// </summary>
     [Fact]
-    public void IdleTime_IsMeasuredWithWindowsClock_WhichCountsSleep()
+    public void IdleTime_IsMeasuredWithWindowsClock_WhichCountsSleep() // LOCK-8
     {
         var source = new WindowsIdleTimeSource();
         uint lastInput, earliest, latest;

@@ -705,7 +705,7 @@ public class ProximityUnlockerTests
     }
 
     [Fact]
-    public void WindowsLock_AroundSleep_StaysLocked()
+    public void WindowsLock_AroundSleep_StaysLocked() // LOCK-31
     {
         OnlyTurnOffTheDisplay();
         Samples(-90, 0, 60);
@@ -790,7 +790,7 @@ public class ProximityUnlockerTests
     }
 
     [Fact]
-    public void WindowsLock_ThenSleep_IsNotUndone_WhenTheDevicesNeverLeft()
+    public void WindowsLock_ThenSleep_IsNotUndone_WhenTheDevicesNeverLeft() // LOCK-31
     {
         // Win+L, lid closed, lid opened: waking is not the device going away and coming back.
         MonitorPhoneAndWatch_AnyAway();

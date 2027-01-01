@@ -121,7 +121,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     }
 
     [Fact]
-    public void Failure_MarksBluetoothUnavailable_AndRetriesAfterTheInterval()
+    public void Failure_MarksBluetoothUnavailable_AndRetriesAfterTheInterval() // LOCK-24
     {
         _ble.StartWatching();
 
@@ -162,7 +162,7 @@ public sealed class BleServiceAdvertisementTests : IDisposable
     }
 
     [Fact]
-    public void FailedStart_IsRetriedAfterTheInterval()
+    public void FailedStart_IsRetriedAfterTheInterval() // LOCK-24
     {
         _source.StartException = new InvalidOperationException("no radio");
         _ble.StartWatching();

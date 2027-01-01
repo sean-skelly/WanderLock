@@ -95,7 +95,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void RealAdvertisements_DriveTheEngine()
+    public void RealAdvertisements_DriveTheEngine() // LOCK-1
     {
         _ble.SetMonitoredDevices([Phone]);
         _host.Start();
@@ -107,7 +107,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void BluetoothFailure_SuspendsMonitoring_AndNothingLocks()
+    public void BluetoothFailure_SuspendsMonitoring_AndNothingLocks() // LOCK-22
     {
         _ble.SetMonitoredDevices([Phone]);
         _host.Start();
@@ -122,7 +122,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void BluetoothRecovery_ResumesMonitoring_ViaTheTickRetry()
+    public void BluetoothRecovery_ResumesMonitoring_ViaTheTickRetry() // LOCK-24
     {
         _host.Start();
         _source.Fail("RadioNotAvailable");
@@ -134,7 +134,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void Start_WhenBluetoothCannotStart_Suspends()
+    public void Start_WhenBluetoothCannotStart_Suspends() // LOCK-22
     {
         _source.StartException = new InvalidOperationException("no radio");
 
@@ -161,7 +161,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void BluetoothBackWhileAsleep_StaysSuspendedUntilWake()
+    public void BluetoothBackWhileAsleep_StaysSuspendedUntilWake() // LOCK-22
     {
         _host.Start();
         _suspending();
@@ -176,7 +176,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
     }
 
     [Fact]
-    public void WakeWhileBluetoothOff_StaysSuspended()
+    public void WakeWhileBluetoothOff_StaysSuspended() // LOCK-22
     {
         _host.Start();
         _suspending();
