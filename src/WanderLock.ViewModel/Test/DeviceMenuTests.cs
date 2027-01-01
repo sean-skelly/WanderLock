@@ -2,7 +2,7 @@ namespace WanderLock.ViewModel.Test;
 
 /// <summary>
 /// The Devices submenu on its own (<see cref="DeviceMenu"/>): what its entries do. What it lists, and how devices
-/// are named, is tested through the whole menu in <see cref="TrayMenuViewModelTests"/>.
+/// are named, is tested through the whole menu in <see cref="DeviceMenuListTests"/>.
 /// </summary>
 public sealed class DeviceMenuTests
 {

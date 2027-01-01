@@ -2,7 +2,7 @@ namespace WanderLock.ViewModel.Test;
 
 /// <summary>
 /// The tray icon's status on its own (<see cref="TrayStatus"/>). How it follows the monitored devices is tested through
-/// the whole menu in <see cref="TrayMenuViewModelTests"/>.
+/// the whole menu in <see cref="TrayStatusIntegrationTests"/>.
 /// </summary>
 public sealed class TrayStatusTests : IDisposable
 {
