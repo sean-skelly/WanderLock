@@ -1,4 +1,6 @@
+using System.Runtime.InteropServices;
 using Windows.Devices.Bluetooth;
+using Windows.Devices.Bluetooth.Advertisement;
 
 namespace WanderLock.Windows.Test;
 
@@ -56,7 +58,29 @@ public class WinRtAdvertisementSourceTests
     [Fact]
     public void StoppingOnPurpose_IsNoFailure()
     {
-        Assert.Equal("", WinRtAdvertisementSource.FailureOf(BluetoothError.Success));
+        Assert.Equal("", WinRtAdvertisementSource.FailureOf(BluetoothError.Success, BluetoothLEAdvertisementWatcherStatus.Stopped));
+    }
+
+    [Fact]
+    public void AnAbortedScan_IsAFailure_AlthoughTheErrorSaysSuccess()
+    {
+        // What Windows reports when Bluetooth is turned off while scanning.
+        Assert.Equal("RadioNotAvailable",
+            WinRtAdvertisementSource.FailureOf(BluetoothError.Success, BluetoothLEAdvertisementWatcherStatus.Aborted));
+    }
+
+    [Fact]
+    public void StartingWithBluetoothOff_IsNamedLikeBluetoothGoingOff()
+    {
+        var notReady = new COMException("The device is not ready for use.", unchecked((int)0x800710DF));
+
+        Assert.Equal("RadioNotAvailable", WinRtAdvertisementSource.FailureOf(notReady));
+    }
+
+    [Fact]
+    public void AnyOtherFailedStart_KeepsItsMessage()
+    {
+        Assert.Equal("Access is denied.", WinRtAdvertisementSource.FailureOf(new UnauthorizedAccessException("Access is denied.")));
     }
 
     [Theory]
@@ -65,6 +89,6 @@ public class WinRtAdvertisementSourceTests
     [InlineData(BluetoothError.OtherError)]
     public void AnyOtherStop_IsAFailure_NamedByItsError(BluetoothError error)
     {
-        Assert.Equal(error.ToString(), WinRtAdvertisementSource.FailureOf(error));
+        Assert.Equal(error.ToString(), WinRtAdvertisementSource.FailureOf(error, BluetoothLEAdvertisementWatcherStatus.Aborted));
     }
 }
