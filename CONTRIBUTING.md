@@ -30,7 +30,16 @@ Nothing is committed directly to `main`; every change goes through a pull reques
    If more than one fits, use the first that does. A bug fix that also updates the docs is `bug/`.
 2. **Write a failing test first,** then the code. [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) says how to run the tests.
 3. **If the menu looks different, replace its picture in the README** in the same pull request. `dotnet run tools/MakeMenuPicture.cs` draws it anew, with made-up devices. The same goes for any other picture the change makes out of date: never show your own devices in one.
-4. **If users will notice the change, add a line to [`CHANGELOG.md`](./CHANGELOG.md)** in the same pull request, under "Unreleased". If that heading isn't there, add it at the top.
+4. **If users will notice the change, add a line to [`CHANGELOG.md`](./CHANGELOG.md)** in the same pull request, under "Unreleased" and the heading that fits. Add a heading that isn't there yet; "Unreleased" goes at the top. The others always come in this order, and a version has only those it needs:
+
+   | Heading | For |
+   |---|---|
+   | `### Security` | Fixes for security problems |
+   | `### New` | Something users couldn't do before |
+   | `### Improved` | Something that already worked, and is now better or different |
+   | `### Fixed` | Something that didn't work as it should |
+
+   - If users must do something, or a feature goes away, say so in a sentence above the first of these headings.
    - Write in English only, in plain language, and say what is different for the user: "A video in Edge continues after the PC unlocks", not "Look for media sessions again".
    - Docs, tests, and clean-up add nothing. Neither does a fix for something that no release has had.
    - A fix for a security problem that a release has had always gets its own line, even if users notice nothing.

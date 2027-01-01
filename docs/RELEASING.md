@@ -48,11 +48,11 @@ A normal release is built from `main` and only gets a tag, no branch. For a hot 
    dotnet test --solution src\WanderLock.slnx --verbosity minimal
    ```
 3. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
-4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
+4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, [sorted under its headings](../CONTRIBUTING.md#changes), and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
 
-   If the version also has changes that users don't notice, add this line in the same pull request, last in the version's list. Always use these words, and only one such line, however many changes there were:
+   If the version also has changes that users don't notice, add this line in the same pull request. It comes last in the version's section, as a paragraph of its own, so that it doesn't look like part of the list above it. Always use these words, and only one such line, however many changes there were:
    ```markdown
-   - **Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
+   **Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
    ```
    It starts with the version after 0.1.0: that one is the first release, so there is nothing earlier to improve on. It never stands in for a security fix or for anything users notice; those have [lines of their own](../CONTRIBUTING.md#changes).
 5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
@@ -99,7 +99,8 @@ The workflow has written them in the draft. If something is missing, add it to t
 
 1. **The line for important updates** is at the top if this release or an earlier one fixes a security problem: `**Important if you have a version before 1.2.1.**` The [update rules](./requirements/functional/updates.md#marking-a-release-as-important) give its exact words. It has this release's number if you ticked the box for a security problem; otherwise it is copied from the latest release. Betas don't get it.
 2. **What changed** is this version's section of [`CHANGELOG.md`](../CHANGELOG.md); for a beta, "Unreleased".
-3. **About this exe** has its SHA-256, the commit and the SDK it was built with, and the note about unsigned builds.
+3. **Known issues** lists the bugs that this version still has, above "About this exe". The workflow doesn't write this part, and it doesn't go in the changelog. Copy the entries that this version doesn't fix from the latest release, and follow the [rules for known issues](#known-issues).
+4. **About this exe** has its SHA-256, the commit and the SDK it was built with, and the note about unsigned builds.
 
 ### 5. Publish (only when the user says so)
 
@@ -107,12 +108,13 @@ The workflow has written them in the draft. If something is missing, add it to t
 
 1. Open the draft on GitHub and choose **Publish release**. GitHub makes the tag now, on the commit that was built. For a beta, **Set as a pre-release** must be ticked; the workflow has done that.
 2. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. The update check offers the first `.exe` file of the release (`UpdateChecker.PickDownload`).
+3. If this version fixes a known issue, add it to "Fixed in" in the notes of every older release that lists the bug. The [rules for known issues](#known-issues) say how.
 
 ---
 
 ## Hot fixes
 
-A hot fix repairs a problem in the latest release that shouldn't wait for the next normal one, such as a security problem. A small fix that can wait goes into `main` as usual, and comes out with the next normal release. Older releases get no hot fixes, because every release needs a higher number than the one before it.
+A hot fix repairs a problem in the latest release that shouldn't wait for the next normal one: a security problem, or a bug that is serious and has no easy workaround, while the next version isn't close. Any other fix goes into `main` as usual, and comes out with the next normal release. Older releases get no hot fixes, because every release needs a higher number than the one before it.
 
 A hot fix is made on a `release/` branch, which exists only once a fix is needed. It is named after the first two numbers: `release/1.3` is for 1.3.1, 1.3.2 and so on.
 
@@ -122,9 +124,37 @@ A hot fix is made on a `release/` branch, which exists only once a fix is needed
    git push -u origin release/1.3
    ```
    Then give it the same protection as `main`, in the repository's settings on GitHub. The Tests and Changelog checks run for pull requests into any branch. The code scan is certain to run only for `main`, so see whether it starts for the first pull request into `release/1.3`.
-2. **Make the fix there,** with a branch from `release/1.3` and a pull request into it. The same pull request adds the new version to the top of `CHANGELOG.md`, as `## 1.3.1 (2027-01-20)`, with a line for the fix.
+2. **Make the fix there,** with a branch from `release/1.3` and a pull request into it. The same pull request adds the new version to the top of `CHANGELOG.md`, as `## 1.3.1 (2027-01-20)`, with a line for the fix under "Security" or "Fixed".
 3. **Bring the fix into `main` before publishing the hot fix,** so that the next release can't lose it: cherry-pick its commit onto a branch from `main`, and open a second pull request.
    - In `CHANGELOG.md`, the 1.3.1 section goes between "Unreleased" and 1.3.0. Don't repeat the fix under "Unreleased".
    - If `main` doesn't have the problem, bring over only that section.
    - Write `Fixes #12` in this pull request: GitHub closes an issue only when the merge is into `main`.
 4. **Release 1.3.1** with the [steps above](#steps-for-a-release), and start the workflow on `release/1.3`. The line for important updates follows the same rule as always: it gets the number 1.3.1 only if the hot fix is for a security problem.
+
+## Known issues
+
+The release notes say which bugs were found in a version after it was published, so that people can see whether a problem is known and what they can do about it.
+
+- **What is listed:** bugs in a published version that users will notice. A security problem stays private until a version with the fix is published.
+- **Where:** under "Known issues" in the release notes of every published version that has the bug, above "About this exe".
+- **When:** once the bug is confirmed and has an issue.
+- **What an entry says:** what happens, the workaround, a link to the issue, and "Fixed in" with one or more versions, or "not fixed yet".
+- **When a version with the fix is published,** add it to "Fixed in" on every older release that it fixes. Usually that is one version; it is two if a hot fix brings the fix before the next normal release does. Each version links to its release page, and that link works only once the version is published.
+- **Entries are never removed,** not even when the bug is fixed.
+- **How:** edit the notes directly on GitHub, without a pull request. Agents show the user the text before they change a published release.
+
+For example, before and after the fix:
+
+```markdown
+## Known issues
+
+- The display stays on after the PC locks. Turn it off by hand. ([#12](https://github.com/sean-skelly/WanderLock/issues/12))
+  Fixed in: not fixed yet
+```
+
+```markdown
+## Known issues
+
+- The display stays on after the PC locks. Turn it off by hand. ([#12](https://github.com/sean-skelly/WanderLock/issues/12))
+  Fixed in: [1.3.1](https://github.com/sean-skelly/WanderLock/releases/tag/v1.3.1), [1.4.0](https://github.com/sean-skelly/WanderLock/releases/tag/v1.4.0)
+```

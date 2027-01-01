@@ -13,8 +13,9 @@ public sealed partial class WindowsIdleTimeSource : IIdleTimeSource
         if (!GetLastInputInfo(ref info))
             return TimeSpan.Zero; // unknown: treat as active, the safe choice for "prevent locking while in use"
 
-        // Both values are 32-bit tick counts; unsigned subtraction handles wrap-around.
-        var idleMs = unchecked((uint)Environment.TickCount - info.dwTime);
+        // Windows' own clock, because the time of the last input comes from it: both count the time the PC slept, and
+        // Environment.TickCount doesn't. Both are 32-bit tick counts; unsigned subtraction handles wrap-around.
+        var idleMs = unchecked(GetTickCount() - info.dwTime);
         return TimeSpan.FromMilliseconds(idleMs);
     }
 
@@ -28,4 +29,7 @@ public sealed partial class WindowsIdleTimeSource : IIdleTimeSource
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial uint GetTickCount();
 }
