@@ -299,6 +299,12 @@ public class Settings
             yield return (nameof(MinimumRssi), "Minimum RSSI must be negative",
                 defaults => MinimumRssi = defaults.MinimumRssi);
 
+        if (!Enum.IsDefined(BackDeviceRule))
+            yield return (nameof(BackDeviceRule), "Unknown rule for which devices must be close",
+                defaults => BackDeviceRule = defaults.BackDeviceRule);
+        if (!Enum.IsDefined(AwayDeviceRule))
+            yield return (nameof(AwayDeviceRule), "Unknown rule for which devices must be away",
+                defaults => AwayDeviceRule = defaults.AwayDeviceRule);
         if (!Enum.IsDefined(OtherLockUnlock))
             yield return (nameof(OtherLockUnlock), "Unknown choice for locks the app did not make",
                 defaults => OtherLockUnlock = defaults.OtherLockUnlock);
