@@ -89,6 +89,7 @@ The exe is then in `src/WanderLock.Wpf/Lib/bin/Release/net11.0-windows10.0.19041
 | [`docs/DECISIONS.md`](./docs/DECISIONS.md) | Why it is the way it is |
 | [`docs/TESTING_INSTRUCTIONS.md`](./docs/TESTING_INSTRUCTIONS.md) | Tests and coverage |
 | [`docs/RELEASING.md`](./docs/RELEASING.md) | Versions and releases |
+| [`docs/STYLE_GUIDE.md`](./docs/STYLE_GUIDE.md) | How the docs are written and organized |
 | [`CREDENTIAL_PROVIDER.md`](./src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) | The sign-in plug-in, and testing it safely |
 | [`LOCALIZATION.md`](./src/WanderLock.Model/Docs/LOCALIZATION.md) | Languages and translating |
 
