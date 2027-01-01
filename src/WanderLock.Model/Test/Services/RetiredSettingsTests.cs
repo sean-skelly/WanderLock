@@ -100,7 +100,7 @@ public sealed class RetiredSettingsTests
     [InlineData(60_000, 60_000)]
     [InlineData(30_000, 30_000)] // the default until then: kept, as it may have been chosen
     [InlineData(5_000, 5_000)]
-    public void AnInUseTimeAboveAMinute_BecomesAMinute(int saved, int expected)
+    public void AnInUseTimeAboveAMinute_BecomesAMinute(int saved, int expected) // LOCK-10
     {
         var service = Load($$"""{ "InUseFor": {{saved}}, "PreventLockWhileInUse": false, "AwayAfter": 300000 }""");
 

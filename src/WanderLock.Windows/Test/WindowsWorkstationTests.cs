@@ -39,7 +39,7 @@ public class WindowsWorkstationTests
     }
 
     [Fact]
-    public void ALockThatWindowsAccepts_CountsAtOnce_ButIsNotConfirmedYet()
+    public void ALockThatWindowsAccepts_CountsAtOnce_ButIsNotConfirmedYet() // LOCK-29
     {
         using var workstation = Create();
 
@@ -52,7 +52,7 @@ public class WindowsWorkstationTests
     }
 
     [Fact]
-    public void ALockThatWindowsReports_IsConfirmed_AlsoAfterTheUnlock()
+    public void ALockThatWindowsReports_IsConfirmed_AlsoAfterTheUnlock() // LOCK-29
     {
         using var workstation = Create();
         workstation.Lock();
@@ -68,7 +68,7 @@ public class WindowsWorkstationTests
     }
 
     [Fact]
-    public void ALockThatNeverCame_HasFailed_AndThePcCountsAsOpen()
+    public void ALockThatNeverCame_HasFailed_AndThePcCountsAsOpen() // LOCK-29
     {
         using var workstation = Create();
         workstation.Lock();
@@ -80,7 +80,7 @@ public class WindowsWorkstationTests
     }
 
     [Fact]
-    public void ALockThatWindowsDidNotReport_IsConfirmed_IfTheSessionIsLocked()
+    public void ALockThatWindowsDidNotReport_IsConfirmed_IfTheSessionIsLocked() // LOCK-29
     {
         using var workstation = Create();
         workstation.Lock();
@@ -146,7 +146,7 @@ public class WindowsWorkstationTests
     [Theory]
     [InlineData(true)] // the app was started while the PC was locked: it must not lock it again
     [InlineData(false)]
-    public void Workstation_StartsWithTheSessionsLockState(bool isLocked)
+    public void Workstation_StartsWithTheSessionsLockState(bool isLocked) // LOCK-16
     {
         using var workstation = Create(isLocked);
 

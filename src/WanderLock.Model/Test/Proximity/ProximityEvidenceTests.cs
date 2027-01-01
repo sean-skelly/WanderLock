@@ -44,7 +44,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void PhoneSleepingOnDesk_DoesNotLockAnActiveWorker()
+    public void PhoneSleepingOnDesk_DoesNotLockAnActiveWorker() // LOCK-4, LOCK-8
     {
         var desk = new ProximityEvidence();
         ObserveRange(desk, -64, 0, 5);
@@ -64,7 +64,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void InvalidReadingsDuringPhoneSleep_DoNotLock()
+    public void InvalidReadingsDuringPhoneSleep_DoNotLock() // LOCK-4
     {
         var sleeping = new ProximityEvidence();
         ObserveRange(sleeping, -64, 0, 5);
@@ -80,7 +80,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void RealDeparture_NeedsFullDelayOfWeakSignal_AndIdle()
+    public void RealDeparture_NeedsFullDelayOfWeakSignal_AndIdle() // LOCK-2, LOCK-8
     {
         var away = new ProximityEvidence();
         ObserveRange(away, -92, 0, 9);
@@ -102,7 +102,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void WeakObservationFollowedBySilence_DoesNotCompleteDistanceTimer()
+    public void WeakObservationFollowedBySilence_DoesNotCompleteDistanceTimer() // LOCK-3
     {
         var weakThenSilent = new ProximityEvidence();
         ObserveRange(weakThenSilent, -92, 0, 3);
@@ -112,7 +112,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void Outliers_StaleAndInvalidData()
+    public void Outliers_StaleAndInvalidData() // LOCK-7
     {
         var nearby = new ProximityEvidence();
         ObserveRange(nearby, -64, 0, 5);
@@ -143,7 +143,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void MultipleDevices_KeepAnyAndAllDepartureSemantics()
+    public void MultipleDevices_KeepAnyAndAllDepartureSemantics() // LOCK-6
     {
         var desk = DeskPhoneThenExpired();
         var distant = new ProximityEvidence();
@@ -198,7 +198,7 @@ public class ProximityEvidenceTests
     [InlineData(30, 30, AwayReason.Away)]
     [InlineData(9, 5, AwayReason.None)] // never less than the away delay, here 10 s
     [InlineData(10, 5, AwayReason.Away)]
-    public void AWeakSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) =>
+    public void AWeakSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) => // LOCK-8
         Assert.Equal(expected, AutomaticLockSafety.Reason([Distant()], true, S(126), S(idle), S(10), S(120),
             protectWhileActive: true, inUseFor: S(inUseFor)));
 
@@ -207,16 +207,16 @@ public class ProximityEvidenceTests
     [InlineData(300, 300, AwayReason.Lost)]
     [InlineData(119, 30, AwayReason.None)] // never less than the signal timeout, here 120 s
     [InlineData(120, 30, AwayReason.Lost)]
-    public void ALostSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) =>
+    public void ALostSignal_LocksOnceThePcIsUnused_ForTheInUseTime(int idle, int inUseFor, AwayReason expected) => // LOCK-8
         Assert.Equal(expected, AutomaticLockSafety.Reason([DeskPhoneThenExpired()], true, S(126), S(idle), S(10), S(120),
             protectWhileActive: true, inUseFor: S(inUseFor)));
 
     [Fact]
-    public void TheInUseTime_DoesNotMatter_WithoutTheProtection() =>
+    public void TheInUseTime_DoesNotMatter_WithoutTheProtection() => // LOCK-8
         Assert.Equal(AwayReason.Away, AutomaticLockSafety.Reason([Distant()], true, S(126), S(0), S(10), S(120), inUseFor: S(300)));
 
     [Fact]
-    public void DefaultPolicy_KeepsSignalLossLocking_AndActivityProtectionIsOptIn()
+    public void DefaultPolicy_KeepsSignalLossLocking_AndActivityProtectionIsOptIn() // LOCK-4, LOCK-5, LOCK-6, LOCK-8
     {
         var desk = DeskPhoneThenExpired();
         var distant = Distant();
@@ -241,7 +241,7 @@ public class ProximityEvidenceTests
     }
 
     [Fact]
-    public void AnyAway_WithNoDeviceAwayOrLost_DoesNotLock()
+    public void AnyAway_WithNoDeviceAwayOrLost_DoesNotLock() // LOCK-6
     {
         var close = new ProximityEvidence();
         ObserveRange(close, -64, 0, 5);

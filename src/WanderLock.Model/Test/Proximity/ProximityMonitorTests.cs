@@ -41,7 +41,7 @@ public class ProximityMonitorTests
     // ----- Monitored set -----
 
     [Fact]
-    public void NoMonitoredDevices_IsNeitherPresentNorLocking()
+    public void NoMonitoredDevices_IsNeitherPresentNorLocking() // LOCK-7
     {
         Assert.False(_monitor.Presence);
         Assert.False(_monitor.IsAway);
@@ -100,7 +100,7 @@ public class ProximityMonitorTests
     // ----- Close -----
 
     [Fact]
-    public void StablyCloseSamples_RestorePresence_AfterDeviceWasLost()
+    public void StablyCloseSamples_RestorePresence_AfterDeviceWasLost() // LOCK-5
     {
         _monitor.SetMonitoredDevices([Phone]);
         TickAt(60); // never seen → lost
@@ -193,7 +193,7 @@ public class ProximityMonitorTests
     // ----- Away -----
 
     [Fact]
-    public void WeakSignalForAwayAfter_MarksDeviceAway()
+    public void WeakSignalForAwayAfter_MarksDeviceAway() // LOCK-2
     {
         _monitor.SetMonitoredDevices([Phone]);
 
@@ -211,7 +211,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void RecoveryAboveLockThreshold_CancelsAway()
+    public void RecoveryAboveLockThreshold_CancelsAway() // LOCK-2
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 4);
@@ -226,7 +226,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void WeakSampleFollowedBySilence_IsNotAway()
+    public void WeakSampleFollowedBySilence_IsNotAway() // LOCK-3
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 3);
@@ -238,7 +238,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void SilenceBetweenWeakSamples_CountsTowardsTheDelay()
+    public void SilenceBetweenWeakSamples_CountsTowardsTheDelay() // LOCK-3
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 3);
@@ -253,7 +253,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void SparseWeakSamples_AreAway_OnlyAfterTheWholeDelay()
+    public void SparseWeakSamples_AreAway_OnlyAfterTheWholeDelay() // LOCK-2, LOCK-3
     {
         _monitor.SetMonitoredDevices([Phone]);
 
@@ -266,7 +266,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void AStrongerSampleAmongSparseWeakOnes_RestartsTheDelay()
+    public void AStrongerSampleAmongSparseWeakOnes_RestartsTheDelay() // LOCK-2
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 0);
@@ -280,7 +280,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void SilenceOfTheWholeSignalTimeout_IsNotCountedAsWeak()
+    public void SilenceOfTheWholeSignalTimeout_IsNotCountedAsWeak() // LOCK-3, LOCK-4
     {
         // With Do Not Lock on signal loss, silence that long is unknown: weak samples before it don't count after it.
         _settings.LockOnSignalLoss = false;
@@ -309,7 +309,7 @@ public class ProximityMonitorTests
     // ----- Lost -----
 
     [Fact]
-    public void NoValidSamplesForSignalTimeout_MarksDeviceLost()
+    public void NoValidSamplesForSignalTimeout_MarksDeviceLost() // LOCK-4
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -70, 0, 1);
@@ -327,7 +327,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void InvalidSamples_DoNotKeepTheSignalAlive()
+    public void InvalidSamples_DoNotKeepTheSignalAlive() // LOCK-4
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -70, 0, 0);
@@ -354,7 +354,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void LostDevice_StillYieldsLostLockReason()
+    public void LostDevice_StillYieldsLostLockReason() // LOCK-4
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -70, 0, 0);
@@ -364,7 +364,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void AnAwayDevice_ThatFallsSilent_IsReportedOnce_AndBecomesLost()
+    public void AnAwayDevice_ThatFallsSilent_IsReportedOnce_AndBecomesLost() // LOCK-4
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 10); // away after the 10 s delay
@@ -380,7 +380,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void LockOnSignalLossOff_LostDeviceDoesNotYieldLockReason()
+    public void LockOnSignalLossOff_LostDeviceDoesNotYieldLockReason() // LOCK-4, LOCK-5
     {
         _monitor.Configure(new Settings { SignalTimeout = 60_000, LockOnSignalLoss = false });
         _monitor.SetMonitoredDevices([Phone]);
@@ -392,7 +392,7 @@ public class ProximityMonitorTests
     // ----- Multiple devices -----
 
     [Fact]
-    public void AllAway_RequiresEveryDeviceAway()
+    public void AllAway_RequiresEveryDeviceAway() // LOCK-6
     {
         _monitor.SetMonitoredDevices([Phone, Watch]);
         for (var t = 0; t <= 10; t++)
@@ -408,7 +408,7 @@ public class ProximityMonitorTests
     }
 
     [Fact]
-    public void AnyAway_LocksWhenOneDeviceIsAway()
+    public void AnyAway_LocksWhenOneDeviceIsAway() // LOCK-6
     {
         _monitor.Configure(new Settings { AwayAfter = 10_000, AwayDeviceRule = AwayDeviceRule.AnyAway });
         _monitor.SetMonitoredDevices([Phone, Watch]);
