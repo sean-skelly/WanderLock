@@ -13,6 +13,7 @@ Rules for AI agents working on this project.
 | UI text and translations | [`src/WanderLock.Model/Docs/LOCALIZATION.md`](./src/WanderLock.Model/Docs/LOCALIZATION.md) |
 | The sign-in plug-in and testing unlock | [`src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md`](./src/WanderLock.Windows.CredentialProvider/Docs/CREDENTIAL_PROVIDER.md) |
 | Versions and releases | [`docs/RELEASING.md`](./docs/RELEASING.md) |
+| How the docs are written and organized | [`docs/STYLE_GUIDE.md`](./docs/STYLE_GUIDE.md) |
 | Open work | [GitHub Issues](https://github.com/sean-skelly/WanderLock/issues) |
 
 ---
