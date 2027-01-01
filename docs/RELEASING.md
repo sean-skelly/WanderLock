@@ -48,11 +48,11 @@ A normal release is built from `main` and only gets a tag, no branch. For a hot 
    dotnet test --solution src\WanderLock.slnx --verbosity minimal
    ```
 3. The README's **Download** section fits this release, and the milestone has no open issues left, except the one for publishing this release.
-4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
+4. In [`CHANGELOG.md`](../CHANGELOG.md), "Unreleased" has become the version number and the date: `## 1.3.0 (2027-01-15)`. That section names everything users will notice, [sorted under its headings](../CONTRIBUTING.md#changes), and starts with anything they must do, for example choose **Update Unlock Support…** when the plug-in changed. Change it with a pull request, so that it is on `main` before the build. For a beta, leave "Unreleased" as it is.
 
-   If the version also has changes that users don't notice, add this line in the same pull request, last in the version's list. Always use these words, and only one such line, however many changes there were:
+   If the version also has changes that users don't notice, add this line in the same pull request. It comes last in the version's section, as a paragraph of its own, so that it doesn't look like part of the list above it. Always use these words, and only one such line, however many changes there were:
    ```markdown
-   - **Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
+   **Behind the scenes:** improvements to the code, tests and tools that don't change how you use the app.
    ```
    It starts with the version after 0.1.0: that one is the first release, so there is nothing earlier to improve on. It never stands in for a security fix or for anything users notice; those have [lines of their own](../CONTRIBUTING.md#changes).
 5. [`THIRD-PARTY-NOTICES.txt`](../THIRD-PARTY-NOTICES.txt) fits what is in the exe. Tests check the packages with their versions, and .NET's major version. After a smaller .NET update, compare by hand:
@@ -124,7 +124,7 @@ A hot fix is made on a `release/` branch, which exists only once a fix is needed
    git push -u origin release/1.3
    ```
    Then give it the same protection as `main`, in the repository's settings on GitHub. The Tests and Changelog checks run for pull requests into any branch. The code scan is certain to run only for `main`, so see whether it starts for the first pull request into `release/1.3`.
-2. **Make the fix there,** with a branch from `release/1.3` and a pull request into it. The same pull request adds the new version to the top of `CHANGELOG.md`, as `## 1.3.1 (2027-01-20)`, with a line for the fix.
+2. **Make the fix there,** with a branch from `release/1.3` and a pull request into it. The same pull request adds the new version to the top of `CHANGELOG.md`, as `## 1.3.1 (2027-01-20)`, with a line for the fix under "Security" or "Fixed".
 3. **Bring the fix into `main` before publishing the hot fix,** so that the next release can't lose it: cherry-pick its commit onto a branch from `main`, and open a second pull request.
    - In `CHANGELOG.md`, the 1.3.1 section goes between "Unreleased" and 1.3.0. Don't repeat the fix under "Unreleased".
    - If `main` doesn't have the problem, bring over only that section.
