@@ -66,6 +66,8 @@ public sealed class TrayMenuViewModel
         yield return TrayMenuItem.Label(Status.Line, key: "status");
         if (_automation.IsDryRun)
             yield return TrayMenuItem.Label(_strings[Text.DryRunLabel]);
+        if (_settings.Current.IsFromNewerVersion)
+            yield return TrayMenuItem.Label(_strings[Text.SettingsNeedNewerVersion], key: "newer-version-needed");
         if (_settings.Error.Length > 0)
             yield return TrayMenuItem.Label(_strings.Format(Text.SaveFailed, _settings.Error), key: "save-error");
     }

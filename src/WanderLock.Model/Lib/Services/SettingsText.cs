@@ -36,6 +36,6 @@ public static class SettingsText
     private static bool IsPlain(PropertyInfo property)
     {
         var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-        return property.CanWrite && (type.IsEnum || type == typeof(bool) || type == typeof(int));
+        return property.GetSetMethod() is not null && (type.IsEnum || type == typeof(bool) || type == typeof(int));
     }
 }

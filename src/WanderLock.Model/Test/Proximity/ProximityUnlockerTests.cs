@@ -175,6 +175,18 @@ public class ProximityUnlockerTests
     }
 
     [Fact]
+    public void SettingsFromANewerVersion_LockThePc_ButNeverUnlockIt() // SET-7
+    {
+        _settings.MarkAsFromNewerVersion();
+        LockByAutomation();
+
+        Samples(-55, 11, 30);
+
+        Assert.Equal(0, _asked);
+        Assert.Equal([UnlockObstacle.NewerSettings], _heldBack);
+    }
+
+    [Fact]
     public void ADisplayThatStaysOff_IsAReason_UnlessTheAppWakesIt()
     {
         _settings.WakeDisplayWhenBack = false;

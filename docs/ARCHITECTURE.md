@@ -102,6 +102,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `BleService` (`IBleService`) | Scanning lifecycle and retries, devices heard recently, the monitored set, the RSSI sample stream |
 | `IAdvertisementSource` | Where advertisements come from: `WinRtAdvertisementSource` or `SimulatedAdvertisementSource` |
 | `SettingsService` (`ISettingsService`) | Loads and saves `Settings`; `Change()` is the only way to change them, and logs each change and a failed save |
+| `SavedSettings` | The settings as JSON: reads them one by one, and keeps what this version doesn't know or understand |
 | `ISettingsStore` | Where the service keeps the settings, as text: `SettingsFile`, a file at the path the front end gives |
 | `IPasswordStore` | Whether an unlock password is stored; storing and removing it. It can't be read back. On Windows `WindowsPasswordStore`, over the plug-in's `PasswordVault` |
 | `SettingsBinding` | Applies settings to Bluetooth (monitored and followed devices) and the engine, at startup and after each change |
@@ -137,7 +138,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `DeviceViewModel` | The device list and monitoring changes (saved through `ISettingsService`) |
 | `AutomationViewModel` | What automation last did: dry run or real, the last lock, the last unlock, the latest action |
 | `AboutViewModel` | The About window's text, licence and links (opened through `IUrlOpener`) |
-| `StartHint` | The notification at the start while no device is chosen: what the app does and where to begin |
+| `StartHint` | The notification at the start: what the app does and where to begin while no device is chosen, or that the settings need a newer version |
 | `SetPasswordViewModel` | Set Password… text, saving, and removing the stored password. The password goes from the `PasswordBox` straight to `Save`, never bound |
 
 ### Shell
@@ -201,10 +202,11 @@ Going away without having been close since the suspension (`ProximityMonitor.Saw
 
 ## Persistence
 
-- **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`). `SettingsFile` reads and writes it for `SettingsService`. `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
-- **Robustness:** missing properties keep their defaults; a file that another program holds is tried again for up to 0.8 seconds; an unreadable file gives the defaults, and before the first save replaces it, it is backed up as `settings.unreadable.json` beside it (one backup; if that fails, nothing is saved); damaged devices are left out; each invalid value falls back to its default (both RSSI thresholds, if they contradict each other) and the others are kept.
+- **File:** `%APPDATA%\WanderLock\settings.json`, the whole `Settings` object as JSON (`System.Text.Json`), after the file's format (`Format`) and the version that saved it (`SavedBy`). `SettingsFile` reads and writes it for `SettingsService`. `WindowsAppFiles` (in `WanderLock.Windows`) holds this path and those of the passwords, event script and logs; the model knows none of them. Given another settings file, as in tests, the app looks for the others beside it.
+- **Robustness:** missing properties keep their defaults; a file that another program holds is tried again for up to 0.8 seconds; an unreadable file gives the defaults, and before the first save replaces it, it is backed up as `settings.unreadable.json` beside it (one backup; if that fails, nothing is saved). `SavedSettings` reads each setting by itself, and each device in a list: one that it can't understand falls back to `Settings.Fallback()` (both RSSI thresholds, if they contradict each other), and the others are kept. These are the defaults, except that settings about unlocking get the choice that unlocks least. The log names the settings that fell back, but not their values.
+- **Other versions:** the rules are in [`settings.md`](./requirements/functional/settings.md). A save replaces only what differs from the file, so settings that this version doesn't know, and values that it doesn't understand, stay in it. Before the first save over an earlier version's file, it is copied to `settings.previous.json` (one copy; if that fails, nothing is saved). With a newer format than `SavedSettings` knows, nothing is saved and nothing unlocks (`Settings.IsFromNewerVersion`); changes apply until the app stops, and the menu and a notification at the start say that a newer version is needed.
 - **Saving:** the settings are written to `settings.json.new`, which then takes the place of `settings.json`. A crash while saving leaves the old settings or the new ones, never a damaged file.
-- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save. So is `AutoCheckUpdates`, which the first betas saved as on although nobody could choose it.
+- **Older files:** options that are gone or have another name now are read by `RetiredSettings` and turned into today's, unless the file has today's name too; the next save writes only today's names. The paired-device keys that earlier versions could save are ignored, and gone at the next save. So is `AutoCheckUpdates`, which the first betas saved as on although nobody could choose it.
 - **Logs:** `%LOCALAPPDATA%\WanderLock\logs`, one file a day, split at 1 MB; at most 100 files and 31 days. Each file that a running app goes on with starts with its version and settings. No device names, addresses or secrets.
 - **Secrets:** the unlock passwords are the plug-in's: one file per user in `C:\Program Files\WanderLock\data` (`PasswordVault`), which only SYSTEM and administrators can open, encrypted with DPAPI for this PC. The app sees only whether there is one.
 

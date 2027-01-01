@@ -19,7 +19,10 @@ public interface ISettingsService
     /// The one way to change the settings: edit a copy, validate it, replace <see cref="Settings"/>, report the change
     /// and save.
     /// </summary>
-    /// <returns>Why it couldn't be saved, or empty. The change applies either way, until the app stops, and the log has the error.</returns>
+    /// <returns>
+    /// Why it couldn't be saved, or empty. The change applies either way, until the app stops, and the log has the error.
+    /// Empty too if it isn't saved because of <see cref="Settings.IsFromNewerVersion"/>, which is known from the start.
+    /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">The result is invalid; nothing changed.</exception>
     string Change(Action<Settings> change);
 

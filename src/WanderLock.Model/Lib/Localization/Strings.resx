@@ -428,6 +428,14 @@
     <value>Set Password…</value>
     <comment>Tray menu item: opens the dialog that stores the Windows password used to unlock.</comment>
   </data>
+  <data name="settings_need_newer_version" xml:space="preserve">
+    <value>Your settings need a newer version of WanderLock</value>
+    <comment>Tray menu line, and the title of a notification when the app starts: a newer version of the app saved the settings, and the user then went back to this one. At most 63 characters.</comment>
+  </data>
+  <data name="settings_need_newer_version_text" xml:space="preserve">
+    <value>This version doesn't understand all of them. Until you update, it locks the PC but doesn't unlock it, and it doesn't save changes.</value>
+    <comment>Text of that notification. "All of them": the settings.</comment>
+  </data>
   <data name="unknown_device" xml:space="preserve">
     <value>unknown device</value>
     <comment>When the device that caused a lock isn't known.</comment>
@@ -602,7 +610,7 @@
   </data>
   <data name="unlock_pc_needs_update" xml:space="preserve">
     <value>Unlock the PC (needs update)</value>
-    <comment>As "Unlock the PC", while the installed unlock support is too old for this version of the app (Update Unlock Support… in the Setup submenu).</comment>
+    <comment>As "Unlock the PC", while the installed unlock support is too old for this version of the app (Update Unlock Support… in the Setup submenu), or this version too old for the saved settings.</comment>
   </data>
   <data name="other_lock_unlock" xml:space="preserve">
     <value>If Locked Another Way</value>

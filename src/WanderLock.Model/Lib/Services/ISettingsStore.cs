@@ -1,5 +1,14 @@
 namespace WanderLock.Services;
 
+/// <summary>Why the saved settings are backed up. Of each kind, only the latest backup is kept.</summary>
+public enum SettingsBackup
+{
+    /// <summary>They couldn't be read.</summary>
+    Unreadable,
+    /// <summary>An earlier version of the app saved them.</summary>
+    EarlierVersion,
+}
+
 /// <summary>
 /// Where <see cref="SettingsService"/> keeps the settings, as text; what the text means is the service's business.
 /// Implemented by <see cref="SettingsFile"/>.
@@ -12,12 +21,12 @@ public interface ISettingsStore
     string? Read();
 
     /// <summary>
-    /// Back up what is saved, because it couldn't be read and the next <see cref="Write"/> replaces it. An earlier backup
-    /// is replaced; with nothing saved, there is nothing to back up.
+    /// Back up what is saved, before the next <see cref="Write"/> replaces it. An earlier backup of the same kind is
+    /// replaced; with nothing saved, there is nothing to back up.
     /// </summary>
     /// <exception cref="IOException">It can't be backed up.</exception>
     /// <exception cref="UnauthorizedAccessException">It can't be backed up.</exception>
-    void MakeBackup();
+    void MakeBackup(SettingsBackup kind);
 
     /// <summary>Save this instead of what was saved before.</summary>
     /// <exception cref="IOException">Saving failed.</exception>

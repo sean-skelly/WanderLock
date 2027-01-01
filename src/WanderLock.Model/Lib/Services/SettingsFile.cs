@@ -17,7 +17,6 @@ public sealed class SettingsFile(string path, Action<TimeSpan>? wait = null) : I
 
     private readonly string _path = path ?? throw new ArgumentNullException(nameof(path));
     private readonly string _newPath = path + ".new";
-    private readonly string _backupPath = Path.ChangeExtension(path, ".unreadable" + Path.GetExtension(path));
     private readonly Action<TimeSpan> _wait = wait ?? Thread.Sleep;
     private readonly Lock _lock = new();
 
@@ -43,13 +42,17 @@ public sealed class SettingsFile(string path, Action<TimeSpan>? wait = null) : I
         }
     }
 
-    /// <summary>The backup is beside the file, called <c>settings.unreadable.json</c>.</summary>
-    public void MakeBackup()
+    /// <summary>
+    /// The backup is beside the file, called <c>settings.unreadable.json</c>, or <c>settings.previous.json</c> for those of
+    /// an earlier version.
+    /// </summary>
+    public void MakeBackup(SettingsBackup kind)
     {
+        var name = kind == SettingsBackup.EarlierVersion ? ".previous" : ".unreadable";
         lock (_lock)
         {
             if (File.Exists(_path))
-                File.Copy(_path, _backupPath, overwrite: true);
+                File.Copy(_path, Path.ChangeExtension(_path, name + Path.GetExtension(_path)), overwrite: true);
         }
     }
 

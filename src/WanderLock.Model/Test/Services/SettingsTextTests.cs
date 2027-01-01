@@ -37,7 +37,7 @@ public class SettingsTextTests
     {
         var text = SettingsText.All(new Settings());
 
-        foreach (var property in typeof(Settings).GetProperties().Where(p => p.CanWrite))
+        foreach (var property in typeof(Settings).GetProperties().Where(p => p.GetSetMethod() is not null))
         {
             var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
             if (type.IsEnum || type == typeof(bool) || type == typeof(int))

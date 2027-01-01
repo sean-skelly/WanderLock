@@ -72,6 +72,17 @@ public sealed class TrayMenuViewModelTests : TrayMenuTestBase
     }
 
     [Fact]
+    public void SettingsFromANewerVersion_AreSaidToNeedIt() // SET-7
+    {
+        const string line = "Your settings need a newer version of WanderLock";
+        Assert.DoesNotContain(_tray.BuildMenu(), i => i.Text == line);
+
+        _settings.Settings.MarkAsFromNewerVersion();
+
+        Assert.False(Assert.Single(_tray.BuildMenu(), i => i.Text == line).IsEnabled);
+    }
+
+    [Fact]
     public void Menu_UsesTheLanguageItIsGiven()
     {
         var german = new ResourceStrings(System.Globalization.CultureInfo.GetCultureInfo("de-DE"));

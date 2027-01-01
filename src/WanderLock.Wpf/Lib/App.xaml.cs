@@ -60,7 +60,7 @@ public partial class App : Application
         var tray = _services.CreateTrayIcon();
         StartAutomation(_services, tray);
 
-        if (StartHint.For(_services.Ble, _services.Strings) is { } hint)
+        if (StartHint.For(_services.Ble, _services.Settings.Settings, _services.Strings) is { } hint)
             tray.ShowHint(hint.Title, hint.Message);
     }
 

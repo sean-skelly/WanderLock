@@ -5,6 +5,8 @@ public enum UnlockObstacle
 {
     /// <summary>The user has not turned unlocking on.</summary>
     TurnedOff,
+    /// <summary>A newer version of the app saved the settings, in a format that this one doesn't know.</summary>
+    NewerSettings,
     /// <summary>The sign-in plug-in isn't installed.</summary>
     NotInstalled,
     /// <summary>The installed sign-in plug-in doesn't work with this version of the app.</summary>

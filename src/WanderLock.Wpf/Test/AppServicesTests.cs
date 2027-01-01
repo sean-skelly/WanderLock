@@ -29,7 +29,7 @@ public sealed class AppServicesTests : IDisposable
     {
         _services.Settings.Change(s => s.NotifyOnLock = false);
 
-        Assert.True(File.Exists(SettingsPath));
+        Assert.Contains($"\"SavedBy\": \"{BuildInfo.Version}\"", File.ReadAllText(SettingsPath)); // SET-6
     }
 
     [Fact]

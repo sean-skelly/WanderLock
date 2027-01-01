@@ -141,16 +141,30 @@ public sealed class SettingsFileTests : IDisposable
         foreach (var content in new[] { "damaged", "damaged again" })
         {
             File.WriteAllText(FilePath, content);
-            file.MakeBackup();
+            file.MakeBackup(SettingsBackup.Unreadable);
             Assert.Equal(content, File.ReadAllText(backup));
             Assert.Equal(content, file.Read()); // still there
         }
     }
 
     [Fact]
+    public void TheSettingsOfAnEarlierVersion_AreBackedUpUnderAnotherName()
+    {
+        File.WriteAllText(FilePath, "damaged");
+        var file = new SettingsFile(FilePath);
+        file.MakeBackup(SettingsBackup.Unreadable);
+
+        File.WriteAllText(FilePath, "from an earlier version");
+        file.MakeBackup(SettingsBackup.EarlierVersion);
+
+        Assert.Equal("from an earlier version", File.ReadAllText(Path.Combine(_dir.FullName, "settings.previous.json")));
+        Assert.Equal("damaged", File.ReadAllText(Path.Combine(_dir.FullName, "settings.unreadable.json")));
+    }
+
+    [Fact]
     public void WithoutAFile_ThereIsNothingToBackUp()
     {
-        new SettingsFile(FilePath).MakeBackup();
+        new SettingsFile(FilePath).MakeBackup(SettingsBackup.Unreadable);
 
         Assert.Empty(_dir.GetFiles());
     }
@@ -161,7 +175,7 @@ public sealed class SettingsFileTests : IDisposable
         File.WriteAllText(FilePath, "{ }");
         using var held = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        Assert.Throws<IOException>(() => new SettingsFile(FilePath).MakeBackup());
+        Assert.Throws<IOException>(() => new SettingsFile(FilePath).MakeBackup(SettingsBackup.Unreadable));
     }
 
     [Fact]
