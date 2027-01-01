@@ -20,6 +20,7 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
     private readonly SignalLog _signalLog = signalLog ?? throw new ArgumentNullException(nameof(signalLog));
     private readonly ISystemPowerEvents _power = power ?? throw new ArgumentNullException(nameof(power));
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
+    private readonly StepRunner _steps = new(log);
     private IDisposable? _bleListening;
     private IDisposable? _powerListening;
     private bool _started;
@@ -45,16 +46,16 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
 
     /// <summary>
     /// Once a second: retry Bluetooth if it failed, deliver simulated readings (simulation only),
-    /// then fire deadlines and pending lock checks, and log how the signal stands after them.
+    /// then fire deadlines and pending lock checks, and log how the signal stands after them. One that fails doesn't stop the others.
     /// </summary>
     public void Tick()
     {
         if (!_started)
             return;
 
-        _ble.Tick();
-        _engine.Tick();
-        _signalLog.Tick();
+        _steps.Run("Updating Bluetooth", _ble.Tick);
+        _steps.Run("Locking", _engine.Tick);
+        _steps.Run("Logging the signal", _signalLog.Tick);
     }
 
     public void Dispose()

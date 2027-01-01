@@ -90,24 +90,14 @@ public partial class App : Application
     /// </summary>
     private void StartAutomation(AppServices services, TrayIcon tray)
     {
-        var host = services.Host;
-        var unlocker = services.Unlocker;
-        var status = services.Automation;
-        var identifyLog = services.IdentifyLog;
-        host.Start();
+        services.Host.Start();
         services.UnlockSupportUpdate.Start();
         // Startup check now, then two seconds after each unlock (does nothing unless the user turned automatic checks on).
         _ = services.UpdateChecks.StartAsync();
 
         _automationTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-        _automationTimer.Tick += (_, _) =>
-        {
-            host.Tick();
-            identifyLog.Tick();
-            unlocker.Tick();
-            status.Refresh();
-            tray.Refresh();
-        };
+        var tick = new AutomationTick(services.Host, services.IdentifyLog, services.Unlocker, services.Automation.Refresh, tray.Refresh, services.Log);
+        _automationTimer.Tick += (_, _) => tick.Tick();
         _automationTimer.Start();
     }
 

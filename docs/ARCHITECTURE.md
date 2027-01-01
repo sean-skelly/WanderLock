@@ -107,6 +107,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `IPasswordStore` | Whether an unlock password is stored; storing and removing it. It can't be read back. On Windows `WindowsPasswordStore`, over the plug-in's `PasswordVault` |
 | `SettingsBinding` | Applies settings to Bluetooth (monitored and followed devices) and the engine, at startup and after each change |
 | `ProximityAutomationHost` | Connects `BleService` to the monitor and engine; suspends them during sleep or while Bluetooth is off |
+| `AutomationTick` | What the app does once a second, in a written order, and through `StepRunner`: a step that throws is logged once and the others still run |
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
 | `EventScript` | Runs the user's script on `away`, `lost`, `back`, `unlocked` and `unlocked-manually` (`EventScript.Events`), with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event-actions.ps1`). `EventScriptEditor` opens the script in Notepad for the menu, and creates a missing one from `WindowsEventScript.NewFile` |
@@ -157,7 +158,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 3. `AppServices.CreateTrayIcon` shows the tray icon.
 4. `ProximityAutomationHost.Start()` copies the monitored set to the monitor and starts scanning.
    `AutomaticUpdateChecks` runs its startup check (nothing unless the user turned automatic checks on).
-5. Every second: `host.Tick()` (Bluetooth retry and the simulated source, then the engine), then `ProximityUnlocker.Tick()` (retries, the unlock after a display wake), then the last-lock text and the tray refresh.
+5. Every second, a timer calls `AutomationTick.Tick()`: `ProximityAutomationHost.Tick()` (Bluetooth retry and the simulated source, then the engine, then `SignalLog`), then `IdentifyLog`, then `ProximityUnlocker.Tick()` (retries, the unlock after a display wake), then the last-lock text and the tray refresh. An error in one of them, such as in drawing the icon, doesn't stop the others.
 
 All of this runs on the UI thread: WinRT and Windows events are posted to it, so the monitor, engine and view models are single-threaded.
 
