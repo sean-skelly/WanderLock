@@ -256,7 +256,7 @@ public sealed class ProximityUnlocker : IDisposable
                 _lastWakeAt = now;
                 _workstation.WakeDisplay();
                 if (!isRetry)
-                    _reactions.LockedDisplayWoken();
+                    _reactions.LockedDisplayWoken(_workstation.IsSimulated);
             }
             return; // the unlock follows on a later tick, once the display is on
         }

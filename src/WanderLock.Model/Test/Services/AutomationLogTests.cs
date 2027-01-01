@@ -114,6 +114,26 @@ public class AutomationLogTests
     }
 
     [Fact]
+    public void AReturnInADryRun_DoesNotSayThatTheDisplayWasWoken()
+    {
+        var left = new AwayAction(AwayReason.Away, AwayOutcome.DisplayOff, Phone, -72, IsSimulated: true);
+
+        _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), left, wokeDisplay: true);
+
+        Assert.Equal("Back: device 1, -58 dBm (limit -65 dBm); dry run, would have woken the display", Line());
+    }
+
+    [Theory]
+    [InlineData(false, "Woke the display: a device is close and the PC is locked")]
+    [InlineData(true, "Dry run, would have woken the display: a device is close")]
+    public void WakingTheDisplayOfTheLockedPc_IsNamed(bool isSimulated, string expected)
+    {
+        _automation.LockedDisplayWoken(isSimulated);
+
+        Assert.Equal(expected, Line());
+    }
+
+    [Fact]
     public void Devices_KeepTheirNumbers()
     {
         _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, false);
@@ -175,7 +195,7 @@ public class AutomationLogTests
     public void EveryKindOfNews_IsWritten()
     {
         _automation.SessionLocked(byApp: true);
-        _automation.LockedDisplayWoken();
+        _automation.LockedDisplayWoken(isSimulated: false);
         _automation.SessionUnlocked();
         _automation.UnlockRequested(new UnlockRequest(Phone, -58, IsSimulated: false));
         _automation.UnlockRequested(new UnlockRequest(Phone, -58, IsSimulated: true));

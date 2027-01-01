@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace WanderLock.Test.Services;
 
 /// <summary>
@@ -83,6 +85,28 @@ public sealed class EventScriptTests : IDisposable
     {
         Assert.Equal(["unlocked", "-60"], EventScript.BuildArguments("unlocked", -60, null, null, null));
         Assert.Equal(["unlocked-manually"], EventScript.BuildArguments("unlocked-manually", null, null, null, null));
+    }
+
+    /// <summary>
+    /// Swedish, for one, writes -72 with a minus sign that isn't a hyphen, which a script can't read as a number.
+    /// </summary>
+    [Fact]
+    public void Arguments_AreTheSameInEveryLanguage()
+    {
+        var before = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NegativeSign = "\u2212";
+        CultureInfo.CurrentCulture = culture;
+        try
+        {
+            Assert.Equal("\u221272", $"{-72}"); // or this test proves nothing
+            Assert.Equal(["away", "-72", "Phone", "AA:BB:CC:DD:EE:FF", "-90"],
+                EventScript.BuildArguments("away", -72, "Phone", "AA:BB:CC:DD:EE:FF", -90));
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
     }
 
     // ----- Running -----

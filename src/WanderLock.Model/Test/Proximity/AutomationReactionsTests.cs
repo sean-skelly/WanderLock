@@ -63,7 +63,7 @@ public class AutomationReactionsTests
         reactions.UserReturned(Returned, Locked, wokeDisplay: true);
         reactions.SessionLocked(byApp: true);
         reactions.UnlockHeldBack(UnlockObstacle.TurnedOff);
-        reactions.LockedDisplayWoken();
+        reactions.LockedDisplayWoken(isSimulated: true);
         reactions.SessionUnlocked();
         reactions.UnlockRequested(Request);
         reactions.UnlockNotSent(UnlockRequestResult.NoAnswer);
@@ -77,7 +77,7 @@ public class AutomationReactionsTests
         part.Verify(p => p.UserReturned(Returned, Locked, true), Times.Once);
         part.Verify(p => p.SessionLocked(true), Times.Once);
         part.Verify(p => p.UnlockHeldBack(UnlockObstacle.TurnedOff), Times.Once);
-        part.Verify(p => p.LockedDisplayWoken(), Times.Once);
+        part.Verify(p => p.LockedDisplayWoken(true), Times.Once);
         part.Verify(p => p.SessionUnlocked(), Times.Once);
         part.Verify(p => p.UnlockRequested(Request), Times.Once);
         part.Verify(p => p.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
