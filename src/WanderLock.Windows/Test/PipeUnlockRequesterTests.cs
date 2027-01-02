@@ -19,7 +19,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
 
     private readonly string _pipeName = "WanderLock.Tests." + Guid.NewGuid().ToString("N");
     private int _received;
-    private UnlockReply _reply = UnlockReply.Accepted;
+    private UnlockResponse _reply = UnlockReply.Accepted;
     private UnlockPipeServer? _server;
 
     private void StartServer()
@@ -48,7 +48,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.Sent, Requester(DefaultOwner).RequestUnlock());
+        Assert.Equal(UnlockRequestResult.Sent, Requester(DefaultOwner).RequestUnlock().Result);
 
         Assert.Equal(1, _received);
     }
@@ -58,7 +58,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     {
         StartServer(); // owned by this user, not SYSTEM
 
-        Assert.Equal(UnlockRequestResult.NotTrusted, Requester(LocalSystem).RequestUnlock());
+        Assert.Equal(UnlockRequestResult.NotTrusted, Requester(LocalSystem).RequestUnlock().Result);
 
         Assert.Equal(0, _received);
     }
@@ -73,24 +73,68 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         _reply = (UnlockReply)reply;
         StartServer();
 
-        Assert.Equal(expected, Requester(DefaultOwner).RequestUnlock());
+        Assert.Equal(expected, Requester(DefaultOwner).RequestUnlock().Result);
     }
 
     [Fact]
-    public void ARejectedPassword_IsReported()
+    public void ARejectedPassword_IsReported() // as a plug-in before 1.1 says it
     {
         _reply = UnlockReply.PasswordRejected;
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.PasswordRejected, Requester(DefaultOwner).RequestUnlock());
+        Assert.Equal(new UnlockAnswer(UnlockRequestResult.PasswordRejected), Requester(DefaultOwner).RequestUnlock());
     }
+
+    [Fact]
+    public void AFailedSignIn_IsReportedWithItsReason()
+    {
+        _reply = new UnlockResponse(UnlockReply.PasswordRejected, unchecked((int)0xC0000234));
+        StartServer();
+
+        Assert.Equal(new UnlockAnswer(UnlockRequestResult.PasswordRejected, "the account is locked (0xC0000234)"), Requester(DefaultOwner).RequestUnlock());
+    }
+
+    [Fact]
+    public void AnAnswerThatTheAppDoesNotKnow_IsNamed()
+    {
+        _reply = (UnlockReply)42;
+        StartServer();
+
+        Assert.Equal(new UnlockAnswer(UnlockRequestResult.Failed, "it answered 42"), Requester(DefaultOwner).RequestUnlock());
+    }
+
+    [Fact]
+    public void ABrokenConnection_IsNamed_ByItsKindOnly()
+    {
+        var cancel = TestContext.Current.CancellationToken;
+        using var breaking = new NamedPipeServerStream(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message, PipeOptions.Asynchronous);
+        _ = Task.Run(async () =>
+        {
+            await breaking.WaitForConnectionAsync(cancel);
+            var request = new byte[UnlockProtocol.MessageLength + 1];
+            _ = await breaking.ReadAsync(request, cancel);
+            breaking.Disconnect();
+        }, cancel);
+
+        var answer = Requester(DefaultOwner).RequestUnlock();
+
+        // Windows reports it as an error, or as the end of the data.
+        if (answer.Result == UnlockRequestResult.Failed)
+            Assert.Matches("^[A-Za-z]+Exception 0x[0-9A-F]{8}$", answer.Problem);
+        else
+            Assert.Equal(new UnlockAnswer(UnlockRequestResult.NoAnswer), answer);
+    }
+
+    [Fact]
+    public void AnError_IsDescribed_WithoutItsMessage() =>
+        Assert.Equal("IOException 0x8007006D", PipeUnlockRequester.Describe(new IOException("private", unchecked((int)0x8007006D))));
 
     [Fact]
     public void NoPipe_IsNotUnlocked_WithoutWaitingLong()
     {
         var started = DateTime.UtcNow;
 
-        Assert.Equal(UnlockRequestResult.NotListening, Requester(DefaultOwner, timeout: Short).RequestUnlock());
+        Assert.Equal(UnlockRequestResult.NotListening, Requester(DefaultOwner, timeout: Short).RequestUnlock().Result);
 
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
     }
@@ -110,7 +154,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
         }, cancel);
 
         var result = Deadline.Run(TimeSpan.FromSeconds(10), "a request to a pipe that never replies",
-            () => Requester(DefaultOwner, timeout: Short).RequestUnlock());
+            () => Requester(DefaultOwner, timeout: Short).RequestUnlock().Result);
 
         Assert.Equal(UnlockRequestResult.NoAnswer, result);
     }

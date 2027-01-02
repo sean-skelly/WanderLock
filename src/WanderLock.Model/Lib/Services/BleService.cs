@@ -41,6 +41,8 @@ public sealed class BleService : IBleService, IDisposable
     private TimeSpan? _failedAt; // the last time scanning stopped on its own
     private ushort? _maker; // the only maker listened to, or null for everything
     private TimeSpan _listenToAllUntil;
+    private bool _reportedNoChange; // the source couldn't change what it listens to; once, until it can
+    private readonly HashSet<string> _reportedErrors = []; // since Bluetooth stopped working
     private List<FollowedIdentity> _followed = [];
 
     /// <summary>Without a real name reader no name is ever read.</summary>
@@ -71,7 +73,7 @@ public sealed class BleService : IBleService, IDisposable
     /// Create a BLE service.
     /// </summary>
     /// <param name="source">Where advertisements come from: real Bluetooth, or <see cref="SimulatedAdvertisementSource"/>.</param>
-    /// <param name="log">Told about each name read.</param>
+    /// <param name="log">Told about each name read, what is listened to, and another error while Bluetooth doesn't work.</param>
     /// <param name="clock">Monotonic time; defaults to <see cref="MonotonicClock"/>.</param>
     /// <param name="nameReader">Reads the name a device gives over a connection, for following devices by name;
     /// null: names can't be read (the simulated devices).</param>
@@ -178,12 +180,42 @@ public sealed class BleService : IBleService, IDisposable
         {
             maker = _makers.MakerOf(_monitoredDevices, now);
         }
-        if (now < _listenToAllUntil)
+        var isListShown = now < _listenToAllUntil;
+        if (isListShown)
             maker = null;
-        if (maker == _maker || !_source.ListenOnlyTo(maker))
+        if (maker == _maker)
             return;
+        if (!_source.ListenOnlyTo(maker))
+        {
+            if (!_reportedNoChange)
+                _log.Info($"Couldn't change which devices Bluetooth listens to (still {(_maker is null ? "all devices" : "one maker's")}); trying again every second");
+            _reportedNoChange = true;
+            return;
+        }
+        _reportedNoChange = false;
         _maker = maker;
-        _log.Detail($"Listening to {(maker is null ? "all devices" : "devices of the chosen device's maker only")}");
+        if (maker is null)
+            _log.Detail($"Listening to all devices: {(isListShown ? "the devices nearby are shown" : DescribeDoubt())}");
+        else
+            _log.Detail($"Listening to devices of the chosen device's maker only: it is known well enough");
+    }
+
+    private string DescribeDoubt()
+    {
+        MakerDoubt doubt;
+        lock (_lock)
+        {
+            doubt = _makers.DoubtAbout(_monitoredDevices);
+        }
+        return doubt switch
+        {
+            MakerDoubt.NoDevices => "no device is chosen",
+            MakerDoubt.WentQuiet => "a chosen device went quiet",
+            MakerDoubt.NotKnownYet => "a chosen device isn't known well enough yet",
+            MakerDoubt.MakerMissing => "a chosen device often doesn't say its maker",
+            MakerDoubt.DifferentMakers => "the chosen devices have different makers",
+            _ => doubt.ToString(),
+        };
     }
 
     /// <summary>
@@ -425,8 +457,15 @@ public sealed class BleService : IBleService, IDisposable
     private void SetAvailability(bool available, string error)
     {
         LastBluetoothError = error;
+        if (available)
+            _reportedErrors.Clear();
+        var isNewError = !available && _reportedErrors.Add(error);
         if (IsBluetoothAvailable == available)
+        {
+            if (isNewError) // the host logs only the first one
+                _log.Info($"Bluetooth still doesn't work, now because of: {error}");
             return;
+        }
         IsBluetoothAvailable = available;
         BluetoothAvailabilityChanged?.Invoke(this, EventArgs.Empty);
     }

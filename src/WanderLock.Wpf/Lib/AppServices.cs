@@ -73,7 +73,7 @@ public sealed class AppServices : IDisposable
             // Windows. Automation locks for real; a dry run reports what it would do instead.
             Workstation = dryRun ? new DryRunWorkstation() : Own(new WindowsWorkstation(Log));
             var power = Own(new WindowsPowerEvents(SynchronizationContext.Current));
-            var session = Own(new WindowsSessionEvents(SynchronizationContext.Current));
+            var session = Own(new WindowsSessionEvents(SynchronizationContext.Current, Log));
             var display = Own(new WindowsDisplayEvents(Log));
             var urls = new ShellUrlOpener();
             var processes = new ProcessLauncher();
@@ -116,8 +116,10 @@ public sealed class AppServices : IDisposable
             UpdateChecks = Own(new AutomaticUpdateChecks(updates));
             var idle = new WindowsIdleTimeSource();
             var numbers = new DeviceNumbers();
+            var signalLog = new SignalLog(Log, Monitor, numbers, () => Ble.GetNearbyDevices().Count(d => !d.IsMonitored));
             Reactions = new AutomationReactions([
                 new AutomationLog(Log, idle, Monitor, settings, numbers),
+                signalLog,
                 Automation,
                 Own(new LockNotifier(Ble, toasts, settings, Strings)),
                 new MediaPauser(new SmtcMediaSessions(Log), settings, Log),
@@ -134,7 +136,7 @@ public sealed class AppServices : IDisposable
             // The saved monitored and followed devices go to Bluetooth, and the settings to the engine, now and after
             // each change; then the host connects Bluetooth and sleep and wake to the decision path.
             Own(new SettingsBinding(Settings, Ble, Engine));
-            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, new SignalLog(Log, Monitor, numbers), power, Log));
+            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, signalLog, power, Log));
 
             // The tray menu, and what the log says about its Identify Nearby Devices
             var identifier = new NearbyIdentifier(Ble);
@@ -150,6 +152,7 @@ public sealed class AppServices : IDisposable
 
             string state() => $"State: unlock support {unlockSupport.Description}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
             Log.Info($"{state()}");
+            Run.Computer(TimeSpan.FromMilliseconds(Environment.TickCount64), dryRun ? null : Workstation.IsLocked);
             introduction = () => [RunLog.StillRunning(version()), settingsLine(), state()];
             created?.Invoke();
         }

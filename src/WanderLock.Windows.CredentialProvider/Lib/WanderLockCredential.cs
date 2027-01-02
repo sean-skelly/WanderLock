@@ -139,7 +139,7 @@ internal sealed partial class WanderLockCredential(WanderLockCredentialProvider 
         try
         {
             if (status != 0)
-                _provider.SignInFailed(); // e.g. the stored password is out of date
+                _provider.SignInFailed(status, subStatus); // e.g. the stored password is out of date
         }
         catch
         {

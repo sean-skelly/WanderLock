@@ -16,7 +16,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     private readonly UnlockSupportInstaller _installer;
     private readonly List<(string Text, bool IsError)> _shown = [];
     private readonly WindowsPasswordStore _passwords;
-    private Func<WindowsPasswordStore, bool> _askPassword = _ => false; // cancelled
+    private Func<WindowsPasswordStore, PasswordAnswer> _askPassword = _ => new PasswordAnswer(IsDone: false); // cancelled
     private Func<Stream?> _bundled = () => null;
     private string? _developmentSource;
 
@@ -31,10 +31,10 @@ public sealed class UnlockSupportCommandTests : IDisposable
         new(Path.Combine(_dir, "data"), new SecurityIdentifier(user), owner: null);
 
     /// <summary>The user types a password and presses OK.</summary>
-    private static bool TypeOne(WindowsPasswordStore store)
+    private static PasswordAnswer TypeOne(WindowsPasswordStore store)
     {
         store.Save("secret");
-        return true;
+        return new PasswordAnswer(IsDone: true);
     }
 
     public void Dispose()
@@ -52,6 +52,14 @@ public sealed class UnlockSupportCommandTests : IDisposable
     private int? Run(params string[] args) =>
         UnlockSupportCommand.Run(args, _installer, () => _passwords, TestStrings.English, (text, isError) => _shown.Add((text, isError)),
             _askPassword, _bundled, _developmentSource);
+
+    private const int FileNotFound = unchecked((int)0x80070002);
+    private const int DiskFull = unchecked((int)0x80070070);
+    private const int InvalidOperation = unchecked((int)0x80131509);
+
+    /// <summary>What the app reads from the exit code.</summary>
+    private static UnlockSupportResult Result(int? exitCode) =>
+        UnlockSupportResult.FromExitCode(Assert.NotNull(exitCode)) ?? throw new InvalidOperationException($"unexpected exit code {exitCode}");
 
     private byte[] Installed() => File.ReadAllBytes(Path.Combine(_dir, "installed", "WanderLock.CredentialProvider.dll"));
 
@@ -125,7 +133,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     public void Install_ReportsAFailure()
     {
         // A release build (no development folder) that somehow carries no plug-in.
-        Assert.Equal((int)UnlockSupportExit.NoPlugIn, Run(UnlockSupportCommand.InstallSwitch));
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.NoPlugIn, SetupStep.ReadingPlugIn, FileNotFound), Result(Run(UnlockSupportCommand.InstallSwitch)));
 
         var (text, isError) = Assert.Single(_shown);
         Assert.True(isError);
@@ -138,7 +146,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     {
         _developmentSource = Path.Combine(_dir, "native", "WanderLock.CredentialProvider.dll");
 
-        Assert.Equal((int)UnlockSupportExit.NoPlugIn, Run(UnlockSupportCommand.InstallSwitch));
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.NoPlugIn, SetupStep.ReadingPlugIn, FileNotFound), Result(Run(UnlockSupportCommand.InstallSwitch)));
 
         Assert.Equal(($"Unlock support could not be installed: The sign-in plug-in wasn't found at {_developmentSource}.", true),
             Assert.Single(_shown));
@@ -191,7 +199,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
     {
         _askPassword = _ => throw new InvalidOperationException("asked");
 
-        Assert.Equal((int)UnlockSupportExit.NoPlugIn, Run(UnlockSupportCommand.InstallSwitch));
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.NoPlugIn, SetupStep.ReadingPlugIn, FileNotFound), Result(Run(UnlockSupportCommand.InstallSwitch)));
     }
 
     [Fact]
@@ -221,7 +229,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
             () => throw new InvalidOperationException("nobody"), TestStrings.English, (text, isError) => _shown.Add((text, isError)),
             _askPassword, _bundled, _developmentSource);
 
-        Assert.Equal((int)UnlockSupportExit.Failed, exit);
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.Failed, SetupStep.OpeningPassword, InvalidOperation), Result(exit));
         Assert.Equal(("The password could not be saved: nobody", true), Assert.Single(_shown));
     }
 
@@ -240,7 +248,7 @@ public sealed class UnlockSupportCommandTests : IDisposable
         _askPassword = store =>
         {
             store.Clear(); // the Remove Password button
-            return true;
+            return new PasswordAnswer(IsDone: true);
         };
         var other = Store("S-1-5-21-1-2-3-1002");
         _passwords.Save("secret");
@@ -286,19 +294,44 @@ public sealed class UnlockSupportCommandTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "installed"), "a file where the folder belongs");
         _developmentSource = NativeDll();
 
-        Assert.Equal((int)UnlockSupportExit.FileProblem, Run(UnlockSupportCommand.InstallSwitch));
+        var result = Result(Run(UnlockSupportCommand.InstallSwitch));
+
+        Assert.Equal((UnlockSupportExit.FileProblem, SetupStep.CopyingPlugIn), (result.Exit, result.Step));
+        Assert.NotEqual(0, result.Error);
     }
 
-    [Theory]
-    [InlineData(0, "done")]
-    [InlineData(1, "failed")]
-    [InlineData(2, "failed, there was no plug-in to install")]
-    [InlineData(3, "failed, Windows denied access")]
-    [InlineData(4, "failed, a file couldn't be read, written or deleted")]
-    [InlineData(5, "canceled")]
-    [InlineData(-532462766, "ended unexpectedly, exit code -532462766")]
-    public void TheExitCode_SaysInTheLogHowItWent(int exitCode, string expected)
+    [Fact]
+    public void APasswordThatCannotBeStored_IsNotCalledCancelled()
     {
-        Assert.Equal(expected, UnlockSupportCommand.Describe(exitCode));
+        // The dialog has shown the error, and then the user gave up.
+        _askPassword = _ => new PasswordAnswer(IsDone: false, new IOException("disk full", DiskFull));
+
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.FileProblem, SetupStep.ChangingPassword, DiskFull),
+            Result(Run(UnlockSupportCommand.SetPasswordSwitch)));
+
+        Assert.Empty(_shown);
+    }
+
+    [Fact]
+    public void AnInstallWithoutItsPassword_IsDone_ButSaysWhatFailed()
+    {
+        _developmentSource = NativeDll();
+        _askPassword = _ => new PasswordAnswer(IsDone: false, new IOException("disk full", DiskFull));
+
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.Done, SetupStep.ChangingPassword, DiskFull),
+            Result(Run(UnlockSupportCommand.InstallSwitch)));
+
+        Assert.True(_installer.IsInstalled);
+        Assert.False(Assert.Single(_shown).IsError);
+    }
+
+    [Fact]
+    public void AnUninstallThatCannotFindThePasswords_SaysSo()
+    {
+        var exit = UnlockSupportCommand.Run([UnlockSupportCommand.UninstallSwitch], _installer,
+            () => throw new InvalidOperationException("nobody"), TestStrings.English, (text, isError) => _shown.Add((text, isError)),
+            _askPassword, _bundled, _developmentSource);
+
+        Assert.Equal(new UnlockSupportResult(UnlockSupportExit.Failed, SetupStep.DeletingPasswords, InvalidOperation), Result(exit));
     }
 }

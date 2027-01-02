@@ -80,11 +80,27 @@ public class AutomationLogTests
         var failures = Enum.GetValues<UnlockRequestResult>().Except([UnlockRequestResult.Sent, UnlockRequestResult.PasswordRejected, UnlockRequestResult.NoPassword]).ToList();
 
         foreach (var failure in failures)
-            _automation.UnlockNotSent(failure);
+            _automation.UnlockNotSent(new UnlockAnswer(failure));
 
         var lines = _log.Invocations.Select(i => (string)i.Arguments[1]!).ToList();
         Assert.Equal(failures.Count, lines.Distinct().Count());
         Assert.All(lines, line => Assert.StartsWith("Can't unlock: ", line));
+    }
+
+    [Fact]
+    public void AFailedConnection_SaysWhichError()
+    {
+        _automation.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.Failed, "IOException 0x8007006D"));
+
+        Assert.Equal("Can't unlock: the connection to the sign-in plug-in failed (IOException 0x8007006D)", Line());
+    }
+
+    [Fact]
+    public void AFailedSignIn_SaysWhy_IfThePlugInDoes()
+    {
+        _automation.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected, "the account is locked (0xC0000234)"));
+
+        Assert.Equal("Can't unlock: the system refused the sign-in: the account is locked (0xC0000234)", Line());
     }
 
     [Fact]
@@ -134,6 +150,14 @@ public class AutomationLogTests
     }
 
     [Fact]
+    public void ADisplayLeftOn_SaysWhy()
+    {
+        _automation.DisplayLeftOn();
+
+        Assert.Equal("Left the display on: by the time the lock was confirmed, the user was back, or the PC had slept", Line());
+    }
+
+    [Fact]
     public void Devices_KeepTheirNumbers()
     {
         _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, false);
@@ -145,11 +169,24 @@ public class AutomationLogTests
     }
 
     [Theory]
-    [InlineData(true, "Windows reports the PC locked, by the app")]
-    [InlineData(false, "Windows reports the PC locked, not by the app: Win+L, Windows itself or another program; PC idle for 21 s")]
-    public void ALockWindowsReports_SaysWhetherItWasTheApps(bool byApp, string expected)
+    [InlineData(true, false, "Windows reports the PC locked, by the app")]
+    [InlineData(false, false, "Windows reports the PC locked, not by the app: Win+L, Windows itself or another program; PC idle for 21 s, the user doesn't count as gone")]
+    [InlineData(false, true, "Windows reports the PC locked, not by the app: Win+L, Windows itself or another program; PC idle for 21 s, the user counts as gone already")]
+    public void ALockWindowsReports_SaysWhetherItWasTheApps(bool byApp, bool userHadLeft, string expected)
     {
-        _automation.SessionLocked(byApp);
+        _automation.SessionLocked(byApp, userHadLeft);
+
+        Assert.Equal(expected, Line());
+    }
+
+    [Theory]
+    [InlineData(NoLockReason.BothActionsOff, "Not locked: device 1 is away, but both actions under When Away are off")]
+    [InlineData(NoLockReason.AlreadyDone, "Not locked again: device 1 is away, but the app acted on this absence already, and someone signed in by hand")]
+    [InlineData(NoLockReason.SignalLossIgnored, "Not locked: device 1 is lost, but a lost signal is set to not lock")]
+    [InlineData(NoLockReason.SignalImproved, "Not locked yet: device 1 is no longer weak, but not close either; still checking")]
+    public void NotLocking_SaysWhy(NoLockReason why, string expected)
+    {
+        _automation.NotLocked(why, Phone);
 
         Assert.Equal(expected, Line());
     }
@@ -194,7 +231,7 @@ public class AutomationLogTests
     [Fact]
     public void EveryKindOfNews_IsWritten()
     {
-        _automation.SessionLocked(byApp: true);
+        _automation.SessionLocked(byApp: true, userHadLeft: false);
         _automation.LockedDisplayWoken(isSimulated: false);
         _automation.SessionUnlocked();
         _automation.UnlockRequested(new UnlockRequest(Phone, -58, IsSimulated: false));
@@ -202,7 +239,7 @@ public class AutomationLogTests
         _automation.Unlocked(new UnlockRequest(Phone, -58, IsSimulated: false));
         _automation.UnlockedManually();
         _automation.PasswordMissing();
-        _automation.PasswordRejected();
+        _automation.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected));
 
         Assert.Equal(9, _log.Invocations.Select(i => i.Arguments[1]).Distinct().Count());
         Assert.All(_log.Invocations, i => Assert.Equal(LogDetail.Normal, i.Arguments[0]));

@@ -5,6 +5,19 @@ using Microsoft.Win32;
 
 namespace WanderLock.Windows;
 
+/// <summary>A step of setting up unlocking, for the log: where it failed. The numbers are part of an exit code.</summary>
+public enum SetupStep
+{
+    None = 0,
+    ReadingPlugIn = 1,
+    CopyingPlugIn = 2,
+    RegisteringPlugIn = 3,
+    UnregisteringPlugIn = 4,
+    OpeningPassword = 5,
+    ChangingPassword = 6,
+    DeletingPasswords = 7,
+}
+
 /// <summary>
 /// Installs and removes the sign-in plug-in (DECISIONS.md 13): copies the native DLL to an admin-only
 /// folder (it runs as SYSTEM in LogonUI, so a user-writable copy would let any program take over the lock
@@ -78,13 +91,14 @@ public sealed partial class UnlockSupportInstaller
     }
 
     /// <summary>Copy <paramref name="nativeDll"/> into place and register it.</summary>
+    /// <param name="reached">Told each step before it starts.</param>
     /// <exception cref="InvalidOperationException">The file is a .NET assembly, not the native build.</exception>
-    public void Install(string nativeDll)
+    public void Install(string nativeDll, Action<SetupStep>? reached = null)
     {
         if (!File.Exists(nativeDll))
             throw new FileNotFoundException("The sign-in plug-in was not found.", nativeDll);
         using var stream = File.OpenRead(nativeDll);
-        Install(stream);
+        Install(stream, reached);
     }
 
     /// <summary>
@@ -92,17 +106,20 @@ public sealed partial class UnlockSupportInstaller
     /// The single exe installs from its embedded copy this way, with no temporary file another program could swap.
     /// </summary>
     /// <exception cref="InvalidOperationException">The data is a .NET assembly, not the native build.</exception>
-    public void Install(Stream nativeDll)
+    public void Install(Stream nativeDll, Action<SetupStep>? reached = null)
     {
         ArgumentNullException.ThrowIfNull(nativeDll);
+        reached?.Invoke(SetupStep.ReadingPlugIn);
         var image = ReadAll(nativeDll);
         if (IsManagedAssembly(image))
             throw new InvalidOperationException(
                 "This is the .NET build of the sign-in plug-in; install its native build (dotnet publish -r win-x64).");
 
+        reached?.Invoke(SetupStep.CopyingPlugIn);
         Directory.CreateDirectory(_installFolder);
         File.WriteAllBytes(TargetDll, image);
 
+        reached?.Invoke(SetupStep.RegisteringPlugIn);
         // Anew: Windows ignores "in memory only" for a key that exists already, and refuses a lasting key in one that is.
         Unregister();
         using (var server = _hive.CreateSubKey(ClassKey, writable: true, _registration))
@@ -118,8 +135,10 @@ public sealed partial class UnlockSupportInstaller
     }
 
     /// <summary>Unregister and delete the DLL (at the next restart if the lock screen still has it loaded).</summary>
-    public void Uninstall()
+    /// <param name="reached">Told each step before it starts.</param>
+    public void Uninstall(Action<SetupStep>? reached = null)
     {
+        reached?.Invoke(SetupStep.UnregisteringPlugIn);
         Unregister();
         if (!File.Exists(TargetDll))
             return;

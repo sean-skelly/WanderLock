@@ -66,7 +66,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
     /// <summary>
     /// Start this app again as administrator (one UAC prompt) with one of the switches of
     /// <see cref="UnlockSupportCommand"/>; that copy does the work, reports it and exits. Its exit code goes to the log
-    /// (<see cref="UnlockSupportExit"/>). One at a time: another waits for the user already.
+    /// (<see cref="UnlockSupportResult"/>). One at a time: another waits for the user already.
     /// </summary>
     /// <param name="stateNow">What the log says about the result.</param>
     [ExcludeFromCodeCoverage(Justification = "Starts a process as administrator; its command line, ElevatedArguments, is tested")]
@@ -92,7 +92,7 @@ public sealed class AppTrayHost(IPasswordStore passwords, IStrings strings, IUrl
                 return;
             }
             await process.WaitForExitAsync();
-            _log.Info($"{what}: {UnlockSupportCommand.Describe(process.ExitCode)}; {stateNow()}");
+            _log.Info($"{what}: {UnlockSupportResult.Describe(process.ExitCode)}; {stateNow()}");
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ERROR_CANCELLED)
         {

@@ -28,21 +28,23 @@ public class ProximityUnlockerTests
     private readonly List<UnlockRequest> _unlocked = [];
     private readonly List<UnlockObstacle> _heldBack = [];
     private readonly List<bool> _lockedByApp = [];
+    private bool? _userHadLeft; // as told with the latest lock
     private int _unlockedManually, _passwordMissing, _passwordRejected;
 
     public ProximityUnlockerTests()
     {
         _requester.Setup(r => r.RequestUnlock()).Callback(() => _asked++)
-            .Returns(() => _replies.Count > 0 ? _replies.Dequeue() : UnlockRequestResult.Sent);
+            .Returns(() => new UnlockAnswer(_replies.Count > 0 ? _replies.Dequeue() : UnlockRequestResult.Sent));
         _support.SetupGet(s => s.IsInstalled).Returns(true);
         _passwords.SetupGet(p => p.HasPassword).Returns(true);
         _reactions.Setup(r => r.UnlockRequested(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _requested.Add(request));
         _reactions.Setup(r => r.Unlocked(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _unlocked.Add(request));
         _reactions.Setup(r => r.UnlockedManually()).Callback(() => _unlockedManually++);
         _reactions.Setup(r => r.UnlockHeldBack(It.IsAny<UnlockObstacle>())).Callback((UnlockObstacle why) => _heldBack.Add(why));
-        _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>())).Callback((bool byApp) => _lockedByApp.Add(byApp));
+        _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>(), It.IsAny<bool>()))
+            .Callback((bool byApp, bool userHadLeft) => { _lockedByApp.Add(byApp); _userHadLeft = userHadLeft; });
         _reactions.Setup(r => r.PasswordMissing()).Callback(() => _passwordMissing++);
-        _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
+        _reactions.Setup(r => r.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected, ""))).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
         var idle = new Mock<IIdleTimeSource>();
         idle.Setup(i => i.GetIdleTime()).Returns(() => _idle);
@@ -868,6 +870,20 @@ public class ProximityUnlockerTests
         Assert.Equal(1, _asked);
     }
 
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(0, false)] // Win+L
+    public void WindowsLock_TellsWhetherTheUserCountsAsGone(int idleSeconds, bool expected)
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-55, 0, 5);
+        Samples(-90, 6, 30);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(idleSeconds));
+
+        Assert.Equal(expected, _userHadLeft);
+    }
+
     [Fact]
     public void WindowsLock_WithADeviceNotCloseSinceWaking_DoesNotCountAsLeft() // LOCK-31
     {
@@ -926,6 +942,24 @@ public class ProximityUnlockerTests
         Assert.True(_workstation.IsLocked);
         Assert.Equal(0, _asked);
         Assert.Equal([UnlockObstacle.AnotherDeviceAway], _heldBack);
+
+        BothSamples(-55, -55, 41, 46);
+        Assert.Equal(1, _asked);
+    }
+
+    [Fact]
+    public void AllClose_WhileAnotherDeviceIsNotCloseYet_SaysSoOnce()
+    {
+        _settings.BackDeviceRule = BackDeviceRule.AllClose;
+        _engine.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+        _workstation.Session = _session;
+        BothSamples(-90, -90, 0, 15);
+        Assert.Empty(_heldBack);
+
+        BothSamples(-55, -90, 16, 40);
+        Assert.Equal([UnlockObstacle.AnotherDeviceNotClose], _heldBack);
+        Assert.Equal(0, _asked);
 
         BothSamples(-55, -55, 41, 46);
         Assert.Equal(1, _asked);
@@ -1006,7 +1040,7 @@ public class ProximityUnlockerTests
         Samples(-55, 11, 30);
         Assert.Equal(ProximityUnlocker.MaxAttempts, _asked);
 
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NotListening), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NotListening, "")), Times.Once);
     }
 
     [Fact]
@@ -1018,8 +1052,8 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 19);
 
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NotListening), Times.Once);
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NotListening, "")), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NoAnswer, "")), Times.Once);
     }
 
     [Fact]

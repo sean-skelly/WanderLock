@@ -29,6 +29,21 @@ public sealed class RunLog(ILog log, IReadOnlyList<string> before)
             _log.Info($"The last run didn't close normally: it crashed or was ended by force, or the PC went off");
     }
 
+    /// <summary>What the computer was doing when the app started. After a run without an end, this tells whether only the
+    /// app went down or the computer too.</summary>
+    /// <param name="sinceSystemStart">Since the last full start: Windows' Fast Startup doesn't count as one.</param>
+    /// <param name="isLocked">Whether the PC is locked; null if that isn't known, as in a dry run.</param>
+    public void Computer(TimeSpan sinceSystemStart, bool? isLocked)
+    {
+        var locked = isLocked switch
+        {
+            null => "",
+            true => "; the PC is locked",
+            false => "; the PC isn't locked",
+        };
+        _log.Info($"The system's last full start was {(int)sinceSystemStart.TotalHours} h {sinceSystemStart.Minutes} min ago{locked}");
+    }
+
     /// <summary>Windows ends the session, and the app with it, perhaps before it can log that it stopped.</summary>
     public void SessionEnds(bool shuttingDown) =>
         _log.Info($"{SessionEndsPrefix}{(shuttingDown ? "shutting down or restarting" : "signing out")}");

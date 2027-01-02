@@ -21,7 +21,7 @@ public sealed class EventScriptEditorTests : IDisposable
     public void AMissingFile_IsCreatedWithTheExample_ThenOpenedInNotepad()
     {
         var fileWasThere = false;
-        _launcher.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>())).Callback(() => fileWasThere = File.Exists(ScriptPath));
+        _launcher.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), null)).Callback(() => fileWasThere = File.Exists(ScriptPath));
 
         var error = Create().Open();
 
@@ -29,7 +29,7 @@ public sealed class EventScriptEditorTests : IDisposable
         Assert.True(fileWasThere);
         Assert.Equal(WindowsEventScript.NewFile, File.ReadAllText(ScriptPath));
         // The full path: a notepad.exe next to the app or in the current folder must never run instead.
-        _launcher.Verify(l => l.Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), new[] { ScriptPath }), Times.Once);
+        _launcher.Verify(l => l.Start(Path.Combine(Environment.SystemDirectory, "notepad.exe"), new[] { ScriptPath }, null), Times.Once);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class EventScriptEditorTests : IDisposable
         Assert.Equal("", Create().Open());
 
         Assert.Equal(content, File.ReadAllText(ScriptPath));
-        _launcher.Verify(l => l.Start(It.IsAny<string>(), new[] { ScriptPath }), Times.Once);
+        _launcher.Verify(l => l.Start(It.IsAny<string>(), new[] { ScriptPath }, null), Times.Once);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class EventScriptEditorTests : IDisposable
     [Fact]
     public void AnEditorThatCantBeStarted_IsReported()
     {
-        _launcher.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
+        _launcher.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), null))
             .Throws(new System.ComponentModel.Win32Exception("no Notepad"));
 
         Assert.Equal("no Notepad", Create().Open());

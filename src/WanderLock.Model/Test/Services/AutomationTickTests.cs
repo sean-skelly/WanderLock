@@ -43,7 +43,7 @@ public sealed class AutomationTickTests : IDisposable
         var log = new Mock<ILog>();
         log.Setup(l => l.Write(LogDetail.Normal, It.IsAny<string>())).Callback((LogDetail _, string line) => _errors.Add(line));
         var power = Mock.Of<ISystemPowerEvents>(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()) == Mock.Of<IDisposable>());
-        _host = new ProximityAutomationHost(_ble, _monitor, _engine, new SignalLog(signal.Object, _monitor, new DeviceNumbers()),
+        _host = new ProximityAutomationHost(_ble, _monitor, _engine, new SignalLog(signal.Object, _monitor, new DeviceNumbers(), () => 0),
             power, log.Object);
 
         _identifyLog = new IdentifyLog(NoLog.Instance, new NearbyIdentifier(_ble), () =>

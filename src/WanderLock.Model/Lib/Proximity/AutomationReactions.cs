@@ -19,8 +19,23 @@ public enum UnlockObstacle
     DeviceOnlyLocks,
     /// <summary>One device is close, but the lock rule holds because another is away.</summary>
     AnotherDeviceAway,
+    /// <summary>One device is close, but all of them have to be.</summary>
+    AnotherDeviceNotClose,
     /// <summary>All attempts for this lock are used up.</summary>
     GaveUp,
+}
+
+/// <summary>Why nothing is done although the lock rule holds.</summary>
+public enum NoLockReason
+{
+    /// <summary>Neither locking nor turning the display off is chosen for when the user is away.</summary>
+    BothActionsOff,
+    /// <summary>The app acted on this absence already, and whoever uses the PC now signed in by hand.</summary>
+    AlreadyDone,
+    /// <summary>The signal is lost, and a lost signal may not lock the PC (<see cref="Settings.LockOnSignalLoss"/>).</summary>
+    SignalLossIgnored,
+    /// <summary>The signal is no longer weak, but not close either. The engine keeps checking.</summary>
+    SignalImproved,
 }
 
 /// <summary>
@@ -39,6 +54,9 @@ public interface IAutomationReaction
     /// <summary>A lock is due but held up: once for each cause, until the device is back or the PC locks.</summary>
     void LockDelayed(DelayedAwayAction delayed) { }
 
+    /// <summary>A device is away, but nothing is done; once for each reason, until the device is back or the PC locks.</summary>
+    void NotLocked(NoLockReason why, Guid? device) { }
+
     /// <summary>
     /// Stable close evidence arrived after an automatic lock, or after only the display was turned off: once for each.
     /// The PC may still be locked, or the user may have unlocked it by hand before.
@@ -53,7 +71,9 @@ public interface IAutomationReaction
     /// was quicker.
     /// </summary>
     /// <param name="byApp">Whether it is the app's own lock, as far as is known by then.</param>
-    void SessionLocked(bool byApp) { }
+    /// <param name="userHadLeft">For another lock: whether the user counts as gone already, so that coming back is enough
+    /// to undo it. Never for the app's own, where it doesn't matter.</param>
+    void SessionLocked(bool byApp, bool userHadLeft) { }
 
     /// <summary>The PC stays locked although a device is close; once per lock for each reason, and not in a dry run.</summary>
     void UnlockHeldBack(UnlockObstacle why) { }
@@ -62,6 +82,10 @@ public interface IAutomationReaction
     /// <param name="isSimulated">Whether it was a dry run, which would have woken it.</param>
     void LockedDisplayWoken(bool isSimulated) { }
 
+    /// <summary>The PC was locked, but its display stays on, because the user was back before the lock was confirmed
+    /// (or the PC had slept).</summary>
+    void DisplayLeftOn() { }
+
     /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="UnlockedManually"/>.</summary>
     void SessionUnlocked() { }
 
@@ -69,7 +93,7 @@ public interface IAutomationReaction
     void UnlockRequested(UnlockRequest request) { }
 
     /// <summary>The app should unlock, but the sign-in plug-in didn't take the request; once per lock for each reason.</summary>
-    void UnlockNotSent(UnlockRequestResult why) { }
+    void UnlockNotSent(UnlockAnswer why) { }
 
     /// <summary>The session unlocked right after a request (the macOS <c>unlocked</c> script event).</summary>
     void Unlocked(UnlockRequest request) { }
@@ -81,7 +105,7 @@ public interface IAutomationReaction
     void PasswordMissing() { }
 
     /// <summary>A sign-in with the stored password failed; no more requests until the next lock (once per lock).</summary>
-    void PasswordRejected() { }
+    void PasswordRejected(UnlockAnswer why) { }
 }
 
 /// <summary>
@@ -116,20 +140,24 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void LockDelayed(DelayedAwayAction delayed) => Tell(part => part.LockDelayed(delayed));
 
+    public void NotLocked(NoLockReason why, Guid? device) => Tell(part => part.NotLocked(why, device));
+
     public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) =>
         Tell(part => part.UserReturned(update, left, wokeDisplay));
 
-    public void SessionLocked(bool byApp) => Tell(part => part.SessionLocked(byApp));
+    public void SessionLocked(bool byApp, bool userHadLeft) => Tell(part => part.SessionLocked(byApp, userHadLeft));
 
     public void UnlockHeldBack(UnlockObstacle why) => Tell(part => part.UnlockHeldBack(why));
 
     public void LockedDisplayWoken(bool isSimulated) => Tell(part => part.LockedDisplayWoken(isSimulated));
 
+    public void DisplayLeftOn() => Tell(part => part.DisplayLeftOn());
+
     public void SessionUnlocked() => Tell(part => part.SessionUnlocked());
 
     public void UnlockRequested(UnlockRequest request) => Tell(part => part.UnlockRequested(request));
 
-    public void UnlockNotSent(UnlockRequestResult why) => Tell(part => part.UnlockNotSent(why));
+    public void UnlockNotSent(UnlockAnswer why) => Tell(part => part.UnlockNotSent(why));
 
     public void Unlocked(UnlockRequest request) => Tell(part => part.Unlocked(request));
 
@@ -137,7 +165,7 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void PasswordMissing() => Tell(part => part.PasswordMissing());
 
-    public void PasswordRejected() => Tell(part => part.PasswordRejected());
+    public void PasswordRejected(UnlockAnswer why) => Tell(part => part.PasswordRejected(why));
 
     private void Tell(Action<IAutomationReaction> news)
     {

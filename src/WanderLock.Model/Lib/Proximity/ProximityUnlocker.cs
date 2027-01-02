@@ -166,9 +166,10 @@ public sealed class ProximityUnlocker : IDisposable
         _appLockedAt = null;
         var isNews = _lock is null;
         _lock = new SessionLock(kind, now);
-        if (kind == LockKind.Other && isNews && HadLeftBefore(now))
+        var hadLeft = kind == LockKind.Other && isNews && HadLeftBefore(now);
+        if (hadLeft)
             _lock.DeviceWentAway();
-        _reactions.SessionLocked(byApp: kind == LockKind.Automatic);
+        _reactions.SessionLocked(byApp: kind == LockKind.Automatic, hadLeft);
     }
 
     /// <summary>
@@ -226,6 +227,8 @@ public sealed class ProximityUnlocker : IDisposable
         {
             if (_monitor.HasStableUnlockEvidence())
                 HeldBack(current, UnlockObstacle.DeviceOnlyLocks);
+            else if (_monitor.StrongestUnlockingDevice(settings.MayUnlockWith) is not null) // close, but not enough
+                HeldBack(current, UnlockObstacle.AnotherDeviceNotClose);
             return;
         }
         // Lock takes precedence when both rules hold (any away with any close: one device away, another close), as in
@@ -302,7 +305,8 @@ public sealed class ProximityUnlocker : IDisposable
         }
 
         current.AttemptMade(now);
-        var result = _requester.RequestUnlock();
+        var answer = _requester.RequestUnlock();
+        var result = answer.Result;
         if (result == UnlockRequestResult.NoPassword) // there is one, but the plug-in can't read it
         {
             WarnAboutMissingPassword(current);
@@ -311,14 +315,14 @@ public sealed class ProximityUnlocker : IDisposable
         if (result == UnlockRequestResult.PasswordRejected)
         {
             current.PasswordWasRejected();
-            _reactions.PasswordRejected();
+            _reactions.PasswordRejected(answer);
             return;
         }
         if (result != UnlockRequestResult.Sent)
         {
             // The plug-in didn't take it, so an unlock now is someone else's; a later tick may try again.
             if (current.ShouldReportNotSent(result))
-                _reactions.UnlockNotSent(result);
+                _reactions.UnlockNotSent(answer);
             return;
         }
         var request = new UnlockRequest(_device, _rssi, IsSimulated: false);
