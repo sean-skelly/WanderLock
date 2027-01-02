@@ -217,7 +217,7 @@ public sealed class AppServices : IDisposable
     public TrayIcon CreateTrayIcon()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return Tray ??= Own(new TrayIcon(TrayMenu, Log));
+        return Tray ??= Own(new TrayIcon(TrayMenu, new TrayToolTip(TrayMenu.Status, Workstation), Log));
     }
 
     /// <summary>Dispose every service this created, the most recent first (the tray icon goes first).</summary>
