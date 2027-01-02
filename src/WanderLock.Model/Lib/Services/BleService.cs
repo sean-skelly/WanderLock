@@ -27,6 +27,8 @@ public sealed class BleService : IBleService, IDisposable
     private readonly Dictionary<Guid, SeenDevice> _seenDevices = [];
     private readonly IAdvertisementSource _source;
     private readonly NameFollower _named;
+    private readonly MakerFilter _makers = new();
+    private readonly ILog _log;
     private readonly bool _canReadNames;
     private readonly IPairedDeviceNames? _pairedNames;
     private readonly Func<TimeSpan> _clock;
@@ -37,6 +39,8 @@ public sealed class BleService : IBleService, IDisposable
     private bool _watching;
     private TimeSpan _lastStartAttempt;
     private TimeSpan? _failedAt; // the last time scanning stopped on its own
+    private ushort? _maker; // the only maker listened to, or null for everything
+    private TimeSpan _listenToAllUntil;
     private List<FollowedIdentity> _followed = [];
 
     /// <summary>Without a real name reader no name is ever read.</summary>
@@ -79,7 +83,8 @@ public sealed class BleService : IBleService, IDisposable
         _clock = clock ?? MonotonicClock.Now;
         _canReadNames = nameReader is not null;
         _pairedNames = pairedNames;
-        _named = new NameFollower(nameReader ?? new NoNameReader(), _clock, log ?? throw new ArgumentNullException(nameof(log)));
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+        _named = new NameFollower(nameReader ?? new NoNameReader(), _clock, _log);
 
         _sourceListening = _source.Listen(OnAdvertisementReceived, OnSourceFailed);
     }
@@ -122,6 +127,11 @@ public sealed class BleService : IBleService, IDisposable
         {
             _source.Start();
             _watching = true;
+            _maker = null;
+            lock (_lock)
+            {
+                _makers.Clear();
+            }
             SetAvailability(true, "");
         }
         catch (Exception ex)
@@ -131,8 +141,8 @@ public sealed class BleService : IBleService, IDisposable
     }
 
     /// <summary>
-    /// Called once a second: restart scanning after a failure, at most every <see cref="RetryInterval"/>, and
-    /// let the source act (the simulated source advertises).
+    /// Called once a second: restart scanning after a failure, at most every <see cref="RetryInterval"/>,
+    /// let the source act (the simulated source advertises), and choose what to listen to.
     /// </summary>
     public void Tick()
     {
@@ -142,7 +152,38 @@ public sealed class BleService : IBleService, IDisposable
         {
             _source.Tick();
             _named.Tick();
+            ChooseMaker();
         }
+    }
+
+    /// <summary>
+    /// Listen to all devices for the next <see cref="DiscoveryWindow"/>, for the list of devices nearby.
+    /// </summary>
+    public void ListenToAllForNow()
+    {
+        _listenToAllUntil = _clock() + DiscoveryWindow;
+        if (_watching)
+            ChooseMaker();
+    }
+
+    /// <summary>
+    /// Listen only to the maker of the monitored devices, if that is enough to hear them (<see cref="MakerFilter"/>), else
+    /// to everything. A source that can't change now is asked again the next second.
+    /// </summary>
+    private void ChooseMaker()
+    {
+        var now = _clock();
+        ushort? maker;
+        lock (_lock)
+        {
+            maker = _makers.MakerOf(_monitoredDevices, now);
+        }
+        if (now < _listenToAllUntil)
+            maker = null;
+        if (maker == _maker || !_source.ListenOnlyTo(maker))
+            return;
+        _maker = maker;
+        _log.Detail($"Listening to {(maker is null ? "all devices" : "devices of the chosen device's maker only")}");
     }
 
     /// <summary>
@@ -323,6 +364,9 @@ public sealed class BleService : IBleService, IDisposable
 
         lock (_lock)
         {
+            if (_monitoredDevices.Contains(id) && ProximityEvidence.IsValidRssi(advertisement.Rssi))
+                _makers.Observe(id, advertisement.ManufacturerData?.Keys, now);
+
             // The address was listed on its own until its name was read.
             if (followed is not null)
                 _seenDevices.Remove(sender.Id);

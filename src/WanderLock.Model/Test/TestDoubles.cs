@@ -18,11 +18,28 @@ internal sealed class FakeAdvertisementSource : IAdvertisementSource
     public void Start()
     {
         StartCount++;
+        Maker = null;
         if (StartException is not null)
             throw StartException;
     }
 
     public void Stop() => StopCount++;
+
+    /// <summary>The maker it was last asked to listen to, or null for everything.</summary>
+    public ushort? Maker { get; private set; }
+
+    /// <summary>False: it can't change what it listens to, as when Bluetooth is busy.</summary>
+    public bool CanChangeMaker { get; set; } = true;
+
+    public int MakerRequests;
+
+    public bool ListenOnlyTo(ushort? companyId)
+    {
+        MakerRequests++;
+        if (CanChangeMaker)
+            Maker = companyId;
+        return CanChangeMaker;
+    }
 
     public void Advertise(ulong address, int rssi, string name = "", IReadOnlyList<Guid>? services = null,
         IReadOnlyDictionary<ushort, byte[]>? manufacturerData = null, BleAddressType addressType = BleAddressType.Unspecified,

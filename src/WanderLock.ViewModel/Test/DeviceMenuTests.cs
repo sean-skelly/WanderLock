@@ -66,6 +66,27 @@ public sealed class DeviceMenuTests
         Assert.Empty(_editor.Error);
     }
 
+    [Fact]
+    public void WhileTheListIsShown_AllDevicesAreListenedTo()
+    {
+        var source = new FakeAdvertisementSource();
+        var now = TimeSpan.FromSeconds(1000);
+        using var ble = new BleService(source, NoLog.Instance, () => now);
+        ble.SetMonitoredDevices([Phone]);
+        ble.StartWatching();
+        for (var i = 0; i < MakerFilter.SignalsNeeded; i++)
+        {
+            source.Advertise(0x001122334455, -50, manufacturerData: new Dictionary<ushort, byte[]> { [DeviceNaming.AppleCompanyId] = [0x10] });
+            now += TimeSpan.FromSeconds(1);
+            ble.Tick();
+        }
+        Assert.Equal(DeviceNaming.AppleCompanyId, source.Maker);
+
+        new DeviceMenu(ble, _monitor, _devices, new NearbyIdentifier(ble), _editor, TestStrings.English, _host.Object).Build();
+
+        Assert.Null(source.Maker);
+    }
+
     // ----- A device whose address the system hides, as macOS does -----
 
     private static readonly Guid Hidden = Guid.Parse("1a2b3c4d-0000-0000-0000-000000000001");

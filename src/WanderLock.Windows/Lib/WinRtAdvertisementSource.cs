@@ -30,17 +30,9 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
     [ExcludeFromCodeCoverage(Justification = "Starts a real Bluetooth watcher")]
     public void Start()
     {
-        // An aborted watcher is replaced rather than restarted.
-        if (_watcher is { Status: BluetoothLEAdvertisementWatcherStatus.Aborted })
-            DisposeWatcher();
-
-        if (_watcher is null)
-        {
-            _watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
-            _watcher.Received += OnReceived;
-            _watcher.Stopped += OnStopped;
-        }
-
+        // Always a new watcher: an aborted one can't be restarted, and one for a single maker would stay that way.
+        DisposeWatcher();
+        _watcher = CreateWatcher(companyId: null);
         try
         {
             _watcher.Start();
@@ -52,6 +44,49 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
         }
     }
 
+    /// <summary>
+    /// A running watcher keeps its filter, so another one takes over. It starts before the old one stops: one signal may
+    /// then be reported twice, but none is missed.
+    /// </summary>
+    [ExcludeFromCodeCoverage(Justification = "Starts a real Bluetooth watcher")]
+    public bool ListenOnlyTo(ushort? companyId)
+    {
+        if (_watcher is not { Status: BluetoothLEAdvertisementWatcherStatus.Started } old)
+            return false;
+
+        var next = CreateWatcher(companyId);
+        try
+        {
+            next.Start();
+        }
+        catch (Exception) // the old one goes on, or reports why it can't
+        {
+            Release(next);
+            return false;
+        }
+        _watcher = next;
+        Release(old);
+        return true;
+    }
+
+    /// <summary>What the watcher reports: what is sent with this maker's company ID, or everything if null.</summary>
+    public static BluetoothLEAdvertisementFilter FilterFor(ushort? companyId)
+    {
+        var filter = new BluetoothLEAdvertisementFilter();
+        if (companyId is { } id)
+            filter.Advertisement.ManufacturerData.Add(new BluetoothLEManufacturerData { CompanyId = id });
+        return filter;
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "Creates a real Bluetooth watcher; FilterFor is tested")]
+    private BluetoothLEAdvertisementWatcher CreateWatcher(ushort? companyId)
+    {
+        var watcher = new BluetoothLEAdvertisementWatcher(FilterFor(companyId)) { ScanningMode = BluetoothLEScanningMode.Active };
+        watcher.Received += OnReceived;
+        watcher.Stopped += OnStopped;
+        return watcher;
+    }
+
     [ExcludeFromCodeCoverage(Justification = "Stops a real Bluetooth watcher")]
     public void Stop() => _watcher?.Stop();
 
@@ -61,10 +96,16 @@ public sealed class WinRtAdvertisementSource(SynchronizationContext? context) : 
     {
         if (_watcher is null)
             return;
-        _watcher.Received -= OnReceived;
-        _watcher.Stopped -= OnStopped;
-        _watcher.Stop();
+        Release(_watcher);
         _watcher = null;
+    }
+
+    [ExcludeFromCodeCoverage(Justification = "Stops a real Bluetooth watcher")]
+    private void Release(BluetoothLEAdvertisementWatcher watcher)
+    {
+        watcher.Received -= OnReceived;
+        watcher.Stopped -= OnStopped;
+        watcher.Stop();
     }
 
     /// <summary>
