@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace WanderLock.Wpf;
@@ -20,6 +22,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // The few small windows don't need the graphics card. With it, the first one costs about 40 MB more, until the app quits.
+        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
         // Themed WinForms controls for the tray menu, and the task dialog used by Check for Updates…, in Windows'
         // light or dark app mode (set before any WinForms control is made).
         System.Windows.Forms.Application.EnableVisualStyles();

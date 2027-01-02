@@ -18,4 +18,15 @@ public class AppStartupTests
 
         Assert.True(colorMode > visualStyles && visualStyles >= 0, "SetColorMode(System) should follow EnableVisualStyles in OnStartup");
     }
+
+    [Fact]
+    public void TheWindows_AreDrawnWithoutTheGraphicsCard()
+    {
+        // Set before anything else: the elevated copy for Set Password shows a window too, and then ends.
+        var source = AppSource;
+        var softwareOnly = source.IndexOf("RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;", StringComparison.Ordinal);
+        var firstWindow = source.IndexOf("UnlockSupportCommand.Run(", StringComparison.Ordinal);
+
+        Assert.True(softwareOnly >= 0 && softwareOnly < firstWindow, "OnStartup should choose SoftwareOnly before it can show a window");
+    }
 }
