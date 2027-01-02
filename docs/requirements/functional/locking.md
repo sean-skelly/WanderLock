@@ -52,8 +52,9 @@ A rule's number is never changed or used again. Tests name the rule they check; 
 
 *As a user, I want the display off while I'm away.*
 
-- **LOCK-17:** While **Turn Off the Display** is on, the app must turn the display off when it would lock: after the lock, or instead of it if **Lock the PC** is off. It is off at first.
+- **LOCK-17:** While **Turn Off the Display** is on, the app must turn the display off when it would lock: once the computer is really locked, or instead of the lock if **Lock the PC** is off. It is off at first.
 - **LOCK-18:** If the lock failed, the display must stay on. A dark display would make an open computer look locked.
+- **LOCK-32:** If the user is back before the lock is confirmed, with the device or by signing in, the display must stay on.
 - **LOCK-19:** If the app only turned the display off, it must turn it on again when the device is close, if **Wake the Display** is on.
 
 ## Changing the settings while away
