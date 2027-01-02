@@ -178,7 +178,7 @@ public class MediaPauserTests
         _media.Hidden.Add("Edge");
         _duringWait = wait =>
         {
-            pauser.SessionLocked(byApp);
+            pauser.SessionLocked(byApp, userHadLeft: false);
             _media.Hidden.Clear(); // even if it is back now: nothing plays on a locked PC
         };
 
@@ -274,7 +274,7 @@ public class MediaPauserTests
         (_settings.LockWhenAway, _settings.TurnOffDisplayWhenAway) = (false, true);
         var pauser = Create();
         Samples(-90, 0, 10); // display off, media paused
-        pauser.SessionLocked(byApp: false); // then the session is locked as well
+        pauser.SessionLocked(byApp: false, userHadLeft: false); // then the session is locked as well
 
         Samples(-50, 11, 20);
         Assert.Empty(_media.Resumed);
@@ -346,7 +346,7 @@ public class MediaPauserTests
     [Fact]
     public void ALockTheAppDidNotMake_DoesNotPause()
     {
-        Create().SessionLocked(byApp: true);
+        Create().SessionLocked(byApp: true, userHadLeft: false);
 
         Assert.Equal(2, _media.Playing.Count);
     }

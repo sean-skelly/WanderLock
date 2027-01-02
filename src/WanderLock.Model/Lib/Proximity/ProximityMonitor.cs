@@ -331,6 +331,10 @@ public sealed class ProximityMonitor(Func<TimeSpan> clock, Settings settings)
     public AwayReason AutomaticLockReason(TimeSpan idle, bool protectWhileActive) =>
         LockReason(idle, protectWhileActive, _settings.LockOnSignalLoss);
 
+    /// <summary>Whether there is a reason to lock if a lost signal counts, whatever the settings say about that.</summary>
+    public bool WouldLockOnSignalLoss =>
+        LockReason(TimeSpan.Zero, protectWhileActive: false, lockOnSignalLoss: true) != AwayReason.None;
+
     /// <summary>
     /// Whether the user has left the PC: the app saw a device leave (<see cref="SawDeparture"/>), and the PC hasn't been
     /// used for as long as the app itself would wait before it locks. Whatever the settings say about locking, being in

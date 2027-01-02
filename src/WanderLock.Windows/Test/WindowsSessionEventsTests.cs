@@ -13,7 +13,7 @@ public class WindowsSessionEventsTests
     [InlineData(SessionSwitchReason.RemoteConnect, 0)]
     public void ReportsUnlocked_OnlyForSessionUnlock(SessionSwitchReason reason, int expected)
     {
-        using var session = new WindowsSessionEvents(context: null);
+        using var session = new WindowsSessionEvents(context: null, NoLog.Instance);
         var unlocks = 0;
         using var listening = session.Listen(() => { }, () => unlocks++);
 
@@ -28,7 +28,7 @@ public class WindowsSessionEventsTests
     [InlineData(SessionSwitchReason.ConsoleDisconnect, 0)]
     public void ReportsLocked_OnlyForSessionLock(SessionSwitchReason reason, int expected)
     {
-        using var session = new WindowsSessionEvents(context: null);
+        using var session = new WindowsSessionEvents(context: null, NoLog.Instance);
         var locks = 0;
         using var listening = session.Listen(() => locks++, () => { });
 
@@ -41,7 +41,7 @@ public class WindowsSessionEventsTests
     public void PostsToTheGivenContext()
     {
         var context = new RecordingContext();
-        using var session = new WindowsSessionEvents(context);
+        using var session = new WindowsSessionEvents(context, NoLog.Instance);
         var reported = false;
         using var listening = session.Listen(() => { }, () => reported = true);
 
@@ -56,7 +56,7 @@ public class WindowsSessionEventsTests
     public void WithoutAListener_NothingIsPosted()
     {
         var context = new RecordingContext();
-        using var session = new WindowsSessionEvents(context);
+        using var session = new WindowsSessionEvents(context, NoLog.Instance);
 
         session.HandleSessionSwitch(SessionSwitchReason.SessionUnlock);
 
@@ -66,11 +66,38 @@ public class WindowsSessionEventsTests
     [Fact]
     public void ASecondListener_IsRefused()
     {
-        using var session = new WindowsSessionEvents(context: null);
+        using var session = new WindowsSessionEvents(context: null, NoLog.Instance);
         using var listening = session.Listen(() => { }, () => { });
 
         Assert.Throws<InvalidOperationException>(() => session.Listen(() => { }, () => { }));
     }
+
+    [Theory]
+    [InlineData(SessionSwitchReason.ConsoleDisconnect, "This session left the screen: someone switched user, or connected by Remote Desktop")]
+    [InlineData(SessionSwitchReason.ConsoleConnect, "This session is on the screen")]
+    [InlineData(SessionSwitchReason.RemoteConnect, "Remote Desktop connected to this session")]
+    [InlineData(SessionSwitchReason.RemoteDisconnect, "Remote Desktop disconnected from this session")]
+    [InlineData(SessionSwitchReason.SessionLock, null)] // the unlocker knows more about these two
+    [InlineData(SessionSwitchReason.SessionUnlock, null)]
+    public void UserSwitchesAndRemoteDesktop_AreLogged(SessionSwitchReason reason, string? expected)
+    {
+        var log = new Mock<ILog>();
+        var context = new RecordingContext();
+        using var session = new WindowsSessionEvents(context, log.Object);
+
+        session.HandleSessionSwitch(reason);
+        log.VerifyNoOtherCalls(); // in the order of the other lines, so only from the app's thread
+        context.RunAll();
+
+        if (expected is null)
+            log.VerifyNoOtherCalls();
+        else
+            log.Verify(l => l.Write(LogDetail.Normal, expected), Times.Once);
+    }
+
+    [Fact]
+    public void Constructor_RequiresALog() =>
+        Assert.Throws<ArgumentNullException>(() => new WindowsSessionEvents(context: null, null!));
 
     private sealed class RecordingContext : SynchronizationContext
     {

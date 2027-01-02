@@ -48,7 +48,7 @@ public sealed class MediaPauser(IMediaSessions media, Func<Settings> settings, I
     private Task _pausing = Task.CompletedTask; // pauses still waiting for Windows' answer; a resume waits for them
 
     // Now only an unlock brings the user back, also when only the display was turned off before.
-    public void SessionLocked(bool byApp)
+    public void SessionLocked(bool byApp, bool userHadLeft)
     {
         _locks++;
         _resumeOnReturn = false;

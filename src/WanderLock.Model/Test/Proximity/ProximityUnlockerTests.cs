@@ -28,6 +28,7 @@ public class ProximityUnlockerTests
     private readonly List<UnlockRequest> _unlocked = [];
     private readonly List<UnlockObstacle> _heldBack = [];
     private readonly List<bool> _lockedByApp = [];
+    private bool? _userHadLeft; // as told with the latest lock
     private int _unlockedManually, _passwordMissing, _passwordRejected;
 
     public ProximityUnlockerTests()
@@ -40,7 +41,8 @@ public class ProximityUnlockerTests
         _reactions.Setup(r => r.Unlocked(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _unlocked.Add(request));
         _reactions.Setup(r => r.UnlockedManually()).Callback(() => _unlockedManually++);
         _reactions.Setup(r => r.UnlockHeldBack(It.IsAny<UnlockObstacle>())).Callback((UnlockObstacle why) => _heldBack.Add(why));
-        _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>())).Callback((bool byApp) => _lockedByApp.Add(byApp));
+        _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>(), It.IsAny<bool>()))
+            .Callback((bool byApp, bool userHadLeft) => { _lockedByApp.Add(byApp); _userHadLeft = userHadLeft; });
         _reactions.Setup(r => r.PasswordMissing()).Callback(() => _passwordMissing++);
         _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
@@ -868,6 +870,20 @@ public class ProximityUnlockerTests
         Assert.Equal(1, _asked);
     }
 
+    [Theory]
+    [InlineData(100, true)]
+    [InlineData(0, false)] // Win+L
+    public void WindowsLock_TellsWhetherTheUserCountsAsGone(int idleSeconds, bool expected)
+    {
+        OnlyTurnOffTheDisplay();
+        Samples(-55, 0, 5);
+        Samples(-90, 6, 30);
+
+        WindowsLocksNow(TimeSpan.FromSeconds(idleSeconds));
+
+        Assert.Equal(expected, _userHadLeft);
+    }
+
     [Fact]
     public void WindowsLock_WithADeviceNotCloseSinceWaking_DoesNotCountAsLeft() // LOCK-31
     {
@@ -926,6 +942,24 @@ public class ProximityUnlockerTests
         Assert.True(_workstation.IsLocked);
         Assert.Equal(0, _asked);
         Assert.Equal([UnlockObstacle.AnotherDeviceAway], _heldBack);
+
+        BothSamples(-55, -55, 41, 46);
+        Assert.Equal(1, _asked);
+    }
+
+    [Fact]
+    public void AllClose_WhileAnotherDeviceIsNotCloseYet_SaysSoOnce()
+    {
+        _settings.BackDeviceRule = BackDeviceRule.AllClose;
+        _engine.Configure(_settings);
+        _monitor.SetMonitoredDevices([Phone, Watch]);
+        _workstation.Session = _session;
+        BothSamples(-90, -90, 0, 15);
+        Assert.Empty(_heldBack);
+
+        BothSamples(-55, -90, 16, 40);
+        Assert.Equal([UnlockObstacle.AnotherDeviceNotClose], _heldBack);
+        Assert.Equal(0, _asked);
 
         BothSamples(-55, -55, 41, 46);
         Assert.Equal(1, _asked);
