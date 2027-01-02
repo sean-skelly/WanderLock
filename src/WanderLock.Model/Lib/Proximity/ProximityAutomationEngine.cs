@@ -139,8 +139,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     }
 
     /// <summary>
-    /// Windows only starts a lock. If it came to nothing, start the lock checks again: nothing else would, since the
-    /// device stays away.
+    /// Windows only starts a lock. Once the PC is locked, turn the display off if that is ticked. If the lock came to nothing,
+    /// start the lock checks again: nothing else would, since the device stays away.
     /// </summary>
     private void CheckLastLock()
     {
@@ -153,6 +153,9 @@ public sealed class ProximityAutomationEngine : IDisposable
 
         if (progress != LockProgress.Failed)
         {
+            // Only now: with the display off, a PC that stayed open would look locked. Left on for a user who is back already.
+            if (_settings.TurnOffDisplayWhenAway && _monitor.IsAway && (progress == LockProgress.None || _workstation.IsLocked))
+                _workstation.TurnOffDisplay();
             if (!_isRepeating)
                 return;
             _isRepeating = false;
@@ -282,7 +285,7 @@ public sealed class ProximityAutomationEngine : IDisposable
     /// </summary>
     private void Act(AwayReason reason)
     {
-        var outcome = LockOrTurnOffDisplay();
+        var outcome = StartLockOrTurnOffDisplay();
         if (outcome == AwayOutcome.None)
         {
             ReportDelay(LockDelay.Refused, reason);
@@ -309,15 +312,16 @@ public sealed class ProximityAutomationEngine : IDisposable
         _reactions.LockDelayed(new DelayedAwayAction(cause, reason, IntendedOutcome, _pendingLockDevice, _pendingLockRssi));
     }
 
-    /// <summary>Do what is ticked under When Away, the lock first.</summary>
+    /// <summary>
+    /// Do what is ticked under When Away. With a lock, the display waits until the PC is locked (<see cref="CheckLastLock"/>).
+    /// </summary>
     /// <returns>What came of it; <see cref="AwayOutcome.None"/> if Windows refused the lock.</returns>
-    private AwayOutcome LockOrTurnOffDisplay()
+    private AwayOutcome StartLockOrTurnOffDisplay()
     {
-        if (_settings.LockWhenAway && !_workstation.Lock())
-            return AwayOutcome.None; // and leave the display on: turned off, the PC would look locked
-        if (_settings.TurnOffDisplayWhenAway)
-            _workstation.TurnOffDisplay();
-        return IntendedOutcome;
+        if (_settings.LockWhenAway)
+            return _workstation.Lock() ? AwayOutcome.SessionLocked : AwayOutcome.None;
+        _workstation.TurnOffDisplay();
+        return AwayOutcome.DisplayOff;
     }
 
     /// <summary>What walking away comes to with these settings, unless Windows refuses.</summary>

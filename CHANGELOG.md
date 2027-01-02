@@ -15,6 +15,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **The log of a dry run no longer claims that the display was woken.** With `--dry-run`, it now says that the app would have done it.
 - **A damaged choice between any device and all devices falls back too.** Before, **Away Below** then counted you as away as soon as one of your devices was, although the default is all of them.
 - **Locks the PC also if you leave right after it wakes up, or while Bluetooth doesn't work.** Until now, the app then waited until your phone had been close again, so the PC could stay open for as long as you were away. Now it locks once it can listen again, if nobody is using the PC.
+- **The screen goes dark only once the PC is really locked.** With both **Lock the PC** and **Turn Off the Display** on, it went dark even if Windows accepted the lock and then didn't carry it out, so an open PC looked locked. If you are back before the PC is locked, the screen now stays on.
 
 ## 0.2.0 (2027-01-01)
 
