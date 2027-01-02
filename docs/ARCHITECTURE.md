@@ -1,4 +1,4 @@
-﻿# Architecture
+# Architecture
 
 How WanderLock is put together. For why, see [`DECISIONS.md`](./DECISIONS.md); for how it compares with the macOS app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
 
@@ -111,7 +111,7 @@ Classes that show text take `IStrings` like any other dependency; the windows ge
 | `LockNotifier` | Lock toast (removed on return), the Bluetooth-off warning, and "Password is not set." (removed on unlock) |
 | `MediaPauser` | Pauses playing media on a lock and resumes it after unlock |
 | `EventScript` | Runs the user's script on `away`, `lost`, `back`, `unlocked` and `unlocked-manually` (`EventScript.Events`), with the command the front end gives (`WindowsEventScript`: PowerShell with `%APPDATA%\WanderLock\event-actions.ps1`). `EventScriptEditor` opens the script in Notepad for the menu, and creates a missing one from `WindowsEventScript.NewFile` |
-| `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths and addresses; nothing with the simulated devices |
+| `ILog`: `FileLog`, `RedactingLog`, `NoLog` | The log: files by day and size in a folder the front end chooses (`WindowsLogFolder`), behind a filter that takes out paths, addresses, account IDs, and the names of the account and the computer; nothing with the simulated devices |
 | `RunLog` | The log's lines about the run itself: its start, its end, and at the next start that the last run had no end (a crash, ended by force, or the PC going off) |
 | `AutomationLog`, `SignalLog` | What is logged about locks, returns, unlocks and why the PC stayed locked, and about the monitored devices' signal; `DeviceNumbers` calls them "device 1", "device 2" |
 | `IdentifyLog` | For the Detailed log: when Identify Nearby Devices becomes available or unavailable, at most one line in 10 seconds |
