@@ -10,10 +10,13 @@ namespace WanderLock.Services;
 /// and the advertisement source and power events post to that thread.
 /// </remarks>
 /// <param name="power">System sleep/wake notifications; monitoring is suspended while asleep.</param>
-/// <param name="log">Told when sleep or Bluetooth interrupts monitoring.</param>
+/// <param name="log">Told when sleep, Bluetooth or a pause of the app interrupts monitoring.</param>
 public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor monitor, ProximityAutomationEngine engine,
     SignalLog signalLog, ISystemPowerEvents power, ILog log) : IDisposable
 {
+    /// <summary>A longer time between two ticks is logged as a pause.</summary>
+    public static readonly TimeSpan LongestPause = TimeSpan.FromSeconds(5);
+
     private readonly IBleService _ble = ble ?? throw new ArgumentNullException(nameof(ble));
     private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly ProximityAutomationEngine _engine = engine ?? throw new ArgumentNullException(nameof(engine));
@@ -26,6 +29,7 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
     private bool _started;
     private bool _asleep;
     private bool _suspended;
+    private TimeSpan? _lastTickAt; // null after a sleep, which is no pause of the app
 
     /// <summary>
     /// Start scanning, copy the current monitored set to the monitor and start following changes and samples.
@@ -53,9 +57,19 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
         if (!_started)
             return;
 
+        NoticePause();
         _steps.Run("Updating Bluetooth", _ble.Tick);
         _steps.Run("Locking", _engine.Tick);
         _steps.Run("Logging the signal", _signalLog.Tick);
+    }
+
+    /// <summary>A laptop with Modern Standby may sleep without announcing it, and then the app can't have seen anything.</summary>
+    private void NoticePause()
+    {
+        var now = _monitor.Now;
+        if (!_asleep && now - _lastTickAt is { } pause && pause > LongestPause)
+            _log.Info($"The app stood still for {pause.TotalSeconds:0} s: it hung, or the PC slept without announcing it");
+        _lastTickAt = now;
     }
 
     public void Dispose()
@@ -100,6 +114,7 @@ public sealed class ProximityAutomationHost(IBleService ble, ProximityMonitor mo
     private void OnResumed()
     {
         _asleep = false;
+        _lastTickAt = null;
         _log.Info($"The PC woke up");
         UpdateSuspension();
     }

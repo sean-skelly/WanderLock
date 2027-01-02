@@ -166,9 +166,10 @@ public sealed class ProximityUnlocker : IDisposable
         _appLockedAt = null;
         var isNews = _lock is null;
         _lock = new SessionLock(kind, now);
-        if (kind == LockKind.Other && isNews && HadLeftBefore(now))
+        var hadLeft = kind == LockKind.Other && isNews && HadLeftBefore(now);
+        if (hadLeft)
             _lock.DeviceWentAway();
-        _reactions.SessionLocked(byApp: kind == LockKind.Automatic);
+        _reactions.SessionLocked(byApp: kind == LockKind.Automatic, hadLeft);
     }
 
     /// <summary>
@@ -226,6 +227,8 @@ public sealed class ProximityUnlocker : IDisposable
         {
             if (_monitor.HasStableUnlockEvidence())
                 HeldBack(current, UnlockObstacle.DeviceOnlyLocks);
+            else if (_monitor.StrongestUnlockingDevice(settings.MayUnlockWith) is not null) // close, but not enough
+                HeldBack(current, UnlockObstacle.AnotherDeviceNotClose);
             return;
         }
         // Lock takes precedence when both rules hold (any away with any close: one device away, another close), as in

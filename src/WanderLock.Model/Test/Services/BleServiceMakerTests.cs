@@ -15,11 +15,16 @@ public sealed class BleServiceMakerTests : IDisposable
 
     private TimeSpan _now = TimeSpan.FromSeconds(1000);
     private readonly FakeAdvertisementSource _source = new();
+    private readonly List<string> _normal = [];
+    private readonly List<string> _detailed = [];
     private readonly BleService _ble;
 
     public BleServiceMakerTests()
     {
-        _ble = new BleService(_source, NoLog.Instance, () => _now);
+        var log = new Mock<ILog>();
+        log.Setup(l => l.Write(It.IsAny<LogDetail>(), It.IsAny<string>()))
+            .Callback((LogDetail detail, string line) => (detail == LogDetail.Normal ? _normal : _detailed).Add(line));
+        _ble = new BleService(_source, log.Object, () => _now);
         _ble.StartWatching();
     }
 
@@ -249,6 +254,103 @@ public sealed class BleServiceMakerTests : IDisposable
         var requests = _source.MakerRequests;
         Hear(5);
         Assert.Equal(requests, _source.MakerRequests); // nothing to change
+    }
+
+    private const string OneMaker = "Listening to devices of the chosen device's maker only: it is known well enough";
+
+    [Fact]
+    public void EachChange_SaysWhy_WithDetailed()
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        Hear(30);
+        Pass((int)MakerFilter.QuietAfter.TotalSeconds + 1);
+        Hear(30);
+        _ble.ListenToAllForNow();
+        Hear((int)BleService.DiscoveryWindow.TotalSeconds + 1);
+        _ble.SetMonitoredDevices([Phone, Watch]);
+        Hear(1);
+
+        Assert.Equal([
+            OneMaker,
+            "Listening to all devices: a chosen device went quiet",
+            OneMaker,
+            "Listening to all devices: the devices nearby are shown",
+            OneMaker,
+            "Listening to all devices: a chosen device isn't known well enough yet"], _detailed);
+        Assert.Empty(_normal);
+    }
+
+    [Fact]
+    public void OtherReasonsToListenToEverything_AreNamedToo()
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        Hear(30);
+        Hear(10, maker: null);
+        Assert.Equal("Listening to all devices: a chosen device often doesn't say its maker", _detailed[^1]);
+
+        _ble.SetMonitoredDevices([Watch]);
+        Hear(30, WatchAddress);
+        _ble.SetMonitoredDevices([]);
+        Pass(1);
+        Assert.Equal("Listening to all devices: no device is chosen", _detailed[^1]);
+    }
+
+    [Fact]
+    public void AnotherMakerAmongTheChosenDevices_IsNamed()
+    {
+        _ble.SetMonitoredDevices([Phone]);
+        Hear(30);
+        _ble.ListenToAllForNow(); // otherwise the other one isn't heard at all
+        _ble.SetMonitoredDevices([Phone, Watch]);
+        for (var i = 0; i < 20; i++)
+        {
+            Hear(1);
+            Hear(1, WatchAddress, Samsung);
+        }
+        _ble.SetMonitoredDevices([Phone]);
+        Hear(1);
+        Assert.Equal(OneMaker, _detailed[^1]);
+
+        _ble.SetMonitoredDevices([Phone, Watch]);
+        Hear(1);
+
+        Assert.Equal("Listening to all devices: the chosen devices have different makers", _detailed[^1]);
+    }
+
+    [Fact]
+    public void AChangeThatFails_IsLoggedOnce_UntilOneWorks()
+    {
+        const string failed = "Couldn't change which devices Bluetooth listens to (still all devices); trying again every second";
+        _ble.SetMonitoredDevices([Phone]);
+        _source.CanChangeMaker = false;
+        Hear(MakerFilter.SignalsNeeded + 10);
+        Assert.Equal([failed], _normal);
+
+        _source.CanChangeMaker = true;
+        Hear(1);
+        Assert.Equal([failed], _normal);
+        Assert.Equal([OneMaker], _detailed);
+
+        _source.CanChangeMaker = false;
+        Pass((int)MakerFilter.QuietAfter.TotalSeconds + 5);
+        Assert.Equal([failed, "Couldn't change which devices Bluetooth listens to (still one maker's); trying again every second"], _normal);
+    }
+
+    [Fact]
+    public void AnotherErrorWhileBluetoothDoesNotWork_IsLogged_EachOnce()
+    {
+        _source.Fail("RadioNotAvailable");
+        foreach (var error in new[] { "RadioNotAvailable", "no radio", "RadioNotAvailable", "no radio" })
+        {
+            _source.StartException = new InvalidOperationException(error);
+            Pass((int)BleService.RetryInterval.TotalSeconds);
+        }
+        Assert.Equal(["Bluetooth still doesn't work, now because of: no radio"], _normal);
+
+        _source.StartException = null;
+        Pass(5);
+        _source.Fail("no radio"); // news again, but for the host to log
+        Assert.Single(_normal);
     }
 
     [Fact]
