@@ -51,7 +51,8 @@ public sealed class AppServices : IDisposable
             var logFile = new FileLog(files.Logs, () => DateTime.Now, () => Settings?.Settings.LogDetail ?? LogDetail.Normal,
                 () => introduction());
             Log = simulateBluetooth ? NoLog.Instance
-                : new RedactingLog(logFile, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                : new RedactingLog(logFile, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    Environment.UserName, Environment.MachineName);
             Run = new RunLog(Log, simulateBluetooth ? [] : logFile.NewestMessages()); // read before anything is written
 
             // Settings, and whether an unlock password is stored: only the sign-in plug-in can read it
