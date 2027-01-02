@@ -69,6 +69,18 @@ public class AboutViewModelTests
     }
 
     [Fact]
+    public void License_HasTheWholeMitText()
+    {
+        // .NET's license in the third-party notices is the same MIT text.
+        var notices = OneLine(File.ReadAllText(Path.Combine(TestPaths.RepositoryRoot, "THIRD-PARTY-NOTICES.txt")));
+        var license = OneLine(Create().LicenseText);
+
+        Assert.Contains(license[license.IndexOf("Permission is hereby granted", StringComparison.Ordinal)..], notices);
+
+        static string OneLine(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    [Fact]
     public void ThirdPartyNotices_AreTheFrontEnds()
     {
         var about = Create();
