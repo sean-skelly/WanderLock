@@ -52,7 +52,7 @@ public sealed class LogCultureTests : IDisposable
         var monitor = new ProximityMonitor(() => now, new Settings());
         monitor.SetMonitoredDevices([Phone]);
         monitor.OnSample(Phone, -72);
-        var signal = new SignalLog(_log.Object, monitor, new DeviceNumbers());
+        var signal = new SignalLog(_log.Object, monitor, new DeviceNumbers(), () => 0);
         signal.OnSample(new RssiSample(Phone, -72));
         signal.OnSample(new RssiSample(Phone, -75));
 

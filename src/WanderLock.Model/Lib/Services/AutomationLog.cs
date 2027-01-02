@@ -2,7 +2,7 @@ namespace WanderLock.Services;
 
 /// <summary>
 /// Logs each lock, return and unlock with what decided it: the signal, the limit it is compared with, and how long the
-/// PC had been idle. Also why the PC stays locked although a device is close.
+/// PC had been idle. Also why the PC stays open although a device is away, or locked although one is close.
 /// </summary>
 /// <param name="monitor">For the signal at the moment someone unlocks by hand.</param>
 /// <param name="settings">The current settings, read for each line.</param>
@@ -41,6 +41,19 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         _log.Info($"{what}: {_devices.Of(delayed.Device)} {Why(delayed.Reason, delayed.Rssi)}");
     }
 
+    public void NotLocked(NoLockReason why, Guid? device)
+    {
+        var who = _devices.Of(device);
+        _log.Info($"{why switch
+        {
+            NoLockReason.BothActionsOff => $"Not locked: {who} is away, but both actions under When Away are off",
+            NoLockReason.AlreadyDone => $"Not locked again: {who} is away, but the app acted on this absence already, and someone signed in by hand",
+            NoLockReason.SignalLossIgnored => $"Not locked: {who} is lost, but a lost signal is set to not lock",
+            NoLockReason.SignalImproved => $"Not locked yet: {who} is no longer weak, but not close either; still checking",
+            _ => $"Not locked: {who}, {why}",
+        }}");
+    }
+
     public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay)
     {
         var display = (wokeDisplay, left.IsSimulated) switch
@@ -52,8 +65,8 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         _log.Info($"Back: {_devices.Of(update.Device)}, {Signal(update.Rssi, _settings().BackRssiThreshold)}{display}");
     }
 
-    public void SessionLocked(bool byApp) =>
-        _log.Info($"Windows reports the PC locked, {(byApp ? "by the app" : $"not by the app: Win+L, Windows itself or another program; PC idle for {IdleSeconds} s")}");
+    public void SessionLocked(bool byApp, bool userHadLeft) =>
+        _log.Info($"Windows reports the PC locked, {(byApp ? "by the app" : $"not by the app: Win+L, Windows itself or another program; PC idle for {IdleSeconds} s, the user {(userHadLeft ? "counts as gone already" : "doesn't count as gone")}")}");
 
     public void SessionUnlocked() => _log.Info($"Windows reports the PC unlocked");
 
@@ -92,6 +105,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
             },
             UnlockObstacle.DeviceOnlyLocks => "it is followed by name, and such devices may only lock",
             UnlockObstacle.AnotherDeviceAway => "another device is away",
+            UnlockObstacle.AnotherDeviceNotClose => "all devices have to be close, and another one isn't yet",
             UnlockObstacle.GaveUp => "the sign-in plug-in was asked several times, and the PC is still locked",
             _ => why.ToString(),
         };

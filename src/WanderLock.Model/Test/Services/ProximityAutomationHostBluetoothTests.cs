@@ -28,7 +28,7 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         _power.Setup(p => p.Listen(It.IsAny<Action>(), It.IsAny<Action>()))
             .Callback((Action s, Action r) => (_suspending, _resumed) = (s, r))
             .Returns(Mock.Of<IDisposable>());
-        _host = new ProximityAutomationHost(_ble, _monitor, engine, new SignalLog(_signals.Object, _monitor, new DeviceNumbers()), _power.Object, _log.Object);
+        _host = new ProximityAutomationHost(_ble, _monitor, engine, new SignalLog(_signals.Object, _monitor, new DeviceNumbers(), () => 0), _power.Object, _log.Object);
     }
 
     public void Dispose()

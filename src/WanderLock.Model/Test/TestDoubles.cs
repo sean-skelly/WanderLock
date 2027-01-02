@@ -109,7 +109,7 @@ internal static class TestEngine
 /// <summary>A signal log for tests that need one but don't look at it.</summary>
 internal static class TestSignalLog
 {
-    public static SignalLog For(ProximityMonitor monitor) => new(NoLog.Instance, monitor, new DeviceNumbers());
+    public static SignalLog For(ProximityMonitor monitor) => new(NoLog.Instance, monitor, new DeviceNumbers(), () => 0);
 }
 
 /// <summary>Reads device names over a connection; each test completes the reads by hand.</summary>
