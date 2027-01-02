@@ -17,6 +17,7 @@ namespace WanderLock.Wpf.View;
 public sealed partial class TrayIcon : IDisposable
 {
     private readonly TrayMenuViewModel _viewModel;
+    private readonly TrayToolTip _toolTip;
     private readonly ILog _log;
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
@@ -29,9 +30,10 @@ public sealed partial class TrayIcon : IDisposable
     private Action? _balloonClicked;
     private bool _disposed;
 
-    public TrayIcon(TrayMenuViewModel viewModel, ILog log)
+    public TrayIcon(TrayMenuViewModel viewModel, TrayToolTip toolTip, ILog log)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _toolTip = toolTip ?? throw new ArgumentNullException(nameof(toolTip));
         _log = log ?? throw new ArgumentNullException(nameof(log));
         _lightTaskbar = IsLightTaskbar();
         _icons = CreateIcons(_lightTaskbar);
@@ -83,7 +85,7 @@ public sealed partial class TrayIcon : IDisposable
             _shownState = state;
         }
 
-        var tip = _viewModel.Status.ToolTip;
+        var tip = _toolTip.Refresh();
         if (_notifyIcon.Text != tip)
             _notifyIcon.Text = tip;
     }
