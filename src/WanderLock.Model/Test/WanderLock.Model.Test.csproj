@@ -26,6 +26,7 @@
 
   <!-- What the scripts in tools/ share: they belong to no project, so their tests are here -->
   <ItemGroup>
+    <Compile Include="..\..\..\tools\PersonalDetails.cs" Link="Tools\PersonalDetails.cs" />
     <Compile Include="..\..\..\tools\StringsFiles.cs" Link="Tools\StringsFiles.cs" />
   </ItemGroup>
 

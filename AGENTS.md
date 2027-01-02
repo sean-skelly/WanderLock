@@ -103,4 +103,4 @@ The repository is meant to be public, and removing something later means rewriti
 
 Findings from tests with real devices can go in the docs: describe the behaviour, signal strengths and timings, not the device or its owner.
 
-**Before every commit,** check the staged diff and the message for the above, and check that `git config user.email` gives a GitHub no-reply address. `./tools/Find-PersonalDetails.ps1 -Message "<the commit message>"` helps, but it can't recognise everything, so read the diff too.
+**Before every commit,** check the staged diff and the message for the above, and check that `git config user.email` gives a GitHub no-reply address. `dotnet run tools/FindPersonalDetails.cs -- --message "<the commit message>"` helps, but it can't recognise everything, so read the diff too.
