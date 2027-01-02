@@ -1106,6 +1106,102 @@ public class ProximityAutomationEngineTests
         using var listening = _monitor.Listen(_ => { }); // the monitor's one listener is free again
     }
 
+    // ----- Why nothing is done, for the log -----
+
+    private void Seconds(int? rssi, int from, int to)
+    {
+        for (var t = from; t <= to; t++)
+        {
+            if (rssi is { } heard)
+                Samples(heard, t, t);
+            TickAt(t);
+        }
+    }
+
+    private List<(NoLockReason Why, Guid? Device)> NotLocked =>
+        [.. _reactions.Invocations.Where(i => i.Method.Name == nameof(IAutomationReaction.NotLocked))
+            .Select(i => ((NoLockReason)i.Arguments[0]!, (Guid?)i.Arguments[1]))];
+
+    [Fact]
+    public void ALostSignal_WithDoNotLock_SaysWhyNothingIsDone_OnceForEachAbsence() // LOCK-4
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockOnSignalLoss = false });
+        Seconds(-50, 0, 5);
+
+        Seconds(null, 6, 200);
+        Assert.Equal([(NoLockReason.SignalLossIgnored, Phone)], NotLocked);
+
+        Seconds(-50, 201, 205);
+        Seconds(null, 206, 400);
+        Assert.Equal([NoLockReason.SignalLossIgnored, NoLockReason.SignalLossIgnored], NotLocked.Select(n => n.Why)); // not that it got better on its way back
+        Assert.Empty(_locks);
+    }
+
+    [Fact]
+    public void WithBothActionsOff_ItSaysWhyNothingIsDone()
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, LockWhenAway = false });
+
+        Seconds(-90, 0, 60);
+
+        Assert.Equal([(NoLockReason.BothActionsOff, Phone)], NotLocked);
+    }
+
+    [Fact]
+    public void AfterALockAndASignInByHand_ASleepSaysWhyItDoesNotLockAgain() // LOCK-13
+    {
+        Seconds(-90, 0, 20);
+        _workstation.IsLocked = false; // signed in by hand
+        _workstation.Progress = LockProgress.None;
+        _engine.Suspend();
+        _engine.Resume();
+
+        Seconds(-90, 21, 60);
+
+        Assert.Equal([(NoLockReason.AlreadyDone, Phone)], NotLocked);
+        Assert.Single(_locks);
+    }
+
+    [Fact]
+    public void WhileThePcIsLocked_ItNeedsNoReasonForNotLocking() // LOCK-16
+    {
+        Seconds(-90, 0, 20);
+        _workstation.Progress = LockProgress.None;
+        _engine.Suspend();
+        _engine.Resume();
+
+        Seconds(-90, 21, 60);
+
+        Assert.Empty(NotLocked);
+    }
+
+    [Fact]
+    public void ASignalThatGetsBetterWhileThePcIsInUse_IsNamedOnce() // LOCK-11
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, AwayRssiThreshold = -80, BackRssiThreshold = -60 });
+        _idle.Idle = TimeSpan.Zero;
+        Seconds(-90, 0, 20);
+
+        for (var t = 21; t < 81; t += 20) // between the two limits, and weak again, several times
+        {
+            Seconds(-70, t, t + 9);
+            Seconds(-90, t + 10, t + 19);
+        }
+
+        Assert.Equal([(NoLockReason.SignalImproved, Phone)], NotLocked);
+        _reactions.Verify(r => r.LockDelayed(It.IsAny<DelayedAwayAction>()), Times.Once);
+    }
+
+    [Fact]
+    public void ALock_NeedsNoReasonForNotLocking()
+    {
+        Seconds(-50, 0, 5);
+        Seconds(-90, 6, 60);
+
+        Assert.Single(_locks);
+        Assert.Empty(NotLocked);
+    }
+
     [Fact]
     public void Configure_RejectsInvalidSettings()
     {

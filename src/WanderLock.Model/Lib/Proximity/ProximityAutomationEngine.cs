@@ -65,6 +65,9 @@ public sealed class ProximityAutomationEngine : IDisposable
     /// </summary>
     public static readonly TimeSpan LockResumeDelay = TimeSpan.FromSeconds(1);
 
+    /// <summary>A signal that is between weak and close for less than this is only on its way back.</summary>
+    private static readonly TimeSpan SignalImprovedFor = TimeSpan.FromSeconds(10);
+
     private readonly ProximityMonitor _monitor;
     private readonly IIdleTimeSource _idle;
     private readonly IWorkstation _workstation;
@@ -74,6 +77,8 @@ public sealed class ProximityAutomationEngine : IDisposable
     private Settings _settings;
     private bool _lockChecksActive;
     private LockDelay _reportedDelay; // of the pending lock, so that it is reported once and not on every tick
+    private readonly HashSet<NoLockReason> _reportedNoLock = []; // for this absence, for the same reason
+    private TimeSpan? _noReasonSince; // the lock checks found no reason to lock from then on
     private Guid? _pendingLockDevice;
     private int? _pendingLockRssi;
     private TimeSpan? _lockResumesAt; // locking was turned on while the lock rule held: start the lock checks then
@@ -248,7 +253,10 @@ public sealed class ProximityAutomationEngine : IDisposable
                 return;
             _lastAway = (update.Device, update.Rssi);
             if (!_settings.ActsWhenAway || IsAlreadyDone)
+            {
+                ReportNotLocked(_settings.ActsWhenAway ? NoLockReason.AlreadyDone : NoLockReason.BothActionsOff, update.Device);
                 return;
+            }
             (_pendingLockDevice, _pendingLockRssi) = _lastAway;
             if (!_lockChecksActive)
             {
@@ -278,10 +286,16 @@ public sealed class ProximityAutomationEngine : IDisposable
 
         var idle = _idle.GetIdleTime();
         var reason = _monitor.AutomaticLockReason(idle, _settings.PreventLockWhileInUse);
+        if (reason != AwayReason.None || _monitor.WouldLockOnSignalLoss)
+            _noReasonSince = null;
         if (reason != AwayReason.None)
             Act(reason);
         else if (_monitor.AutomaticLockReason(idle, protectWhileActive: false) is var held and not AwayReason.None)
             ReportDelay(LockDelay.PcInUse, held);
+        else if (_monitor.WouldLockOnSignalLoss)
+            ReportNotLocked(NoLockReason.SignalLossIgnored, _pendingLockDevice);
+        else if (_monitor.Now - (_noReasonSince ??= _monitor.Now) >= SignalImprovedFor)
+            ReportNotLocked(NoLockReason.SignalImproved, _pendingLockDevice);
         // Otherwise keep checking while the lock rule holds. A device that counts as away stays so until it is close
         // again, so if its signal only gets a little better while the PC is in use, no update would start the checks again.
     }
@@ -319,6 +333,13 @@ public sealed class ProximityAutomationEngine : IDisposable
         _reactions.LockDelayed(new DelayedAwayAction(cause, reason, IntendedOutcome, _pendingLockDevice, _pendingLockRssi));
     }
 
+    /// <summary>A PC that is locked already needs no reason.</summary>
+    private void ReportNotLocked(NoLockReason why, Guid? device)
+    {
+        if (!_workstation.IsLocked && _reportedNoLock.Add(why))
+            _reactions.NotLocked(why, device);
+    }
+
     /// <summary>
     /// Do what is ticked under When Away. With a lock, the display waits until the PC is locked (<see cref="CheckLastLock"/>).
     /// </summary>
@@ -351,6 +372,8 @@ public sealed class ProximityAutomationEngine : IDisposable
         _lockResumesAt = null;
         _lockChecksActive = false;
         _reportedDelay = LockDelay.None;
+        _reportedNoLock.Clear();
+        _noReasonSince = null;
         _isRepeating = false;
         _pendingLockDevice = null;
         _pendingLockRssi = null;

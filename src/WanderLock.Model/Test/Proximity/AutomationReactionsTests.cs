@@ -26,6 +26,8 @@ public class AutomationReactionsTests
         [typeof(UnlockRequest)] = Request,
         [typeof(UnlockRequestResult)] = UnlockRequestResult.NoAnswer,
         [typeof(UnlockObstacle)] = UnlockObstacle.TurnedOff,
+        [typeof(NoLockReason)] = NoLockReason.AlreadyDone,
+        [typeof(Guid?)] = Guid.Empty,
     };
 
     private readonly List<string> _calls = [];
@@ -61,7 +63,8 @@ public class AutomationReactionsTests
         reactions.AutomaticallyLocked(Locked);
         reactions.LockDelayed(Delayed);
         reactions.UserReturned(Returned, Locked, wokeDisplay: true);
-        reactions.SessionLocked(byApp: true);
+        reactions.NotLocked(NoLockReason.AlreadyDone, null);
+        reactions.SessionLocked(byApp: true, userHadLeft: false);
         reactions.UnlockHeldBack(UnlockObstacle.TurnedOff);
         reactions.LockedDisplayWoken(isSimulated: true);
         reactions.DisplayLeftOn();
@@ -76,7 +79,8 @@ public class AutomationReactionsTests
         part.Verify(p => p.AutomaticallyLocked(Locked), Times.Once);
         part.Verify(p => p.LockDelayed(Delayed), Times.Once);
         part.Verify(p => p.UserReturned(Returned, Locked, true), Times.Once);
-        part.Verify(p => p.SessionLocked(true), Times.Once);
+        part.Verify(p => p.NotLocked(NoLockReason.AlreadyDone, null), Times.Once);
+        part.Verify(p => p.SessionLocked(true, false), Times.Once);
         part.Verify(p => p.UnlockHeldBack(UnlockObstacle.TurnedOff), Times.Once);
         part.Verify(p => p.LockedDisplayWoken(true), Times.Once);
         part.Verify(p => p.DisplayLeftOn(), Times.Once);

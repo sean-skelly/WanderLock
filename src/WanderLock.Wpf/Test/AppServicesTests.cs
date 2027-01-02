@@ -274,9 +274,9 @@ public sealed class AppServicesTests : IDisposable
     {
         // The log first, so a lock is on record whatever the others do; the status line before the notification appears.
         Assert.Equal(
-            [typeof(AutomationLog), typeof(AutomationViewModel), typeof(LockNotifier), typeof(MediaPauser), typeof(EventScript), typeof(AutomaticUpdateChecks)],
+            [typeof(AutomationLog), typeof(SignalLog), typeof(AutomationViewModel), typeof(LockNotifier), typeof(MediaPauser), typeof(EventScript), typeof(AutomaticUpdateChecks)],
             _services.Reactions.Parts.Select(p => p.GetType()));
-        Assert.Same(_services.Automation, _services.Reactions.Parts[1]);
+        Assert.Same(_services.Automation, _services.Reactions.Parts[2]);
     }
 
     [Fact]
