@@ -76,6 +76,17 @@ public class RunLogTests
         Assert.Equal(["Started: version 1"], StartAfter("Started: version 1", "Stopped", "Started the event script: away"));
     }
 
+    [Theory]
+    [InlineData(200, true, "The system's last full start was 3 h 20 min ago; the PC is locked")]
+    [InlineData(4, false, "The system's last full start was 0 h 4 min ago; the PC isn't locked")]
+    [InlineData(6005, null, "The system's last full start was 100 h 5 min ago")]
+    public void TheComputer_IsDescribed(int minutes, bool? isLocked, string expected)
+    {
+        new RunLog(_log, []).Computer(TimeSpan.FromMinutes(minutes), isLocked);
+
+        Assert.Equal([expected], _lines);
+    }
+
     [Fact]
     public void Constructor_RequiresItsParts()
     {

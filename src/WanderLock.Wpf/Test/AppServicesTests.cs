@@ -66,6 +66,7 @@ public sealed class AppServicesTests : IDisposable
         Assert.Contains("Settings: BackRssiThreshold -60, AwayRssiThreshold -80, ", lines[1]);
         Assert.Contains(lines, l => l.EndsWith("Setting changed: AwayRssiThreshold -80 to -85"));
         Assert.Single(lines, l => l.Contains(" State: unlock support ") && l.Contains(", password ") && l.Contains(", starts with Windows: "));
+        Assert.Single(lines, l => l.Contains(" The system's last full start was ") && l.EndsWith(" min ago")); // in a dry run, it doesn't know about the lock
         Assert.EndsWith("Stopped", lines[^1]);
     }
 

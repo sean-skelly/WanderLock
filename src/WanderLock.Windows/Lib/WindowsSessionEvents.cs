@@ -9,13 +9,16 @@ namespace WanderLock.Windows;
 public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
 {
     private readonly SynchronizationContext? _context;
+    private readonly ILog _log;
     private readonly SingleListener<(Action Locked, Action Unlocked)> _listener = new();
     private bool _disposed;
 
     /// <param name="context">Where to report; null reports on the calling thread.</param>
-    public WindowsSessionEvents(SynchronizationContext? context)
+    /// <param name="log">Told when another user or Remote Desktop takes the screen, or gives it back.</param>
+    public WindowsSessionEvents(SynchronizationContext? context, ILog log)
     {
         _context = context;
+        _log = log ?? throw new ArgumentNullException(nameof(log));
         SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
@@ -26,7 +29,7 @@ public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
         return _listener.Listen((locked, unlocked));
     }
 
-    /// <summary>Report a session lock or unlock.</summary>
+    /// <summary>Report a session lock or unlock, and log the session going to another screen.</summary>
     public void HandleSessionSwitch(SessionSwitchReason reason)
     {
         var (locked, unlocked) = _listener.Current;
@@ -35,7 +38,7 @@ public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
         {
             SessionSwitchReason.SessionLock   => locked,
             SessionSwitchReason.SessionUnlock => unlocked,
-            _                                 => null,
+            _                                 => LogFor(reason),
         };
 #pragma warning restore IDE0055
         if (callback is null)
@@ -46,6 +49,16 @@ public sealed class WindowsSessionEvents : ISessionEvents, IDisposable
         else
             _context.Post(_ => callback(), null);
     }
+
+    /// <summary>What to log when the session goes to another screen: nobody at this PC may be using it then.</summary>
+    private Action? LogFor(SessionSwitchReason reason) => reason switch
+    {
+        SessionSwitchReason.ConsoleDisconnect => () => _log.Info($"This session left the screen: someone switched user, or connected by Remote Desktop"),
+        SessionSwitchReason.ConsoleConnect => () => _log.Info($"This session is on the screen"),
+        SessionSwitchReason.RemoteConnect => () => _log.Info($"Remote Desktop connected to this session"),
+        SessionSwitchReason.RemoteDisconnect => () => _log.Info($"Remote Desktop disconnected from this session"),
+        _ => null,
+    };
 
     public void Dispose()
     {

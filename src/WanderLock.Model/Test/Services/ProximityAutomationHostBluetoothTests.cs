@@ -187,6 +187,51 @@ public sealed class ProximityAutomationHostBluetoothTests : IDisposable
         Assert.Equal(["Bluetooth works again"], lines.Skip(3));
     }
 
+    private List<string> Lines => [.. _log.Invocations.Select(i => (string)i.Arguments[1]!)];
+
+    [Fact]
+    public void APauseThatNobodyAnnounced_IsLogged()
+    {
+        _host.Start();
+        Wait(3);
+
+        _now += TimeSpan.FromSeconds(40);
+        _host.Tick();
+        Wait(3);
+
+        Assert.Equal(["The app stood still for 40 s: it hung, or the PC slept without announcing it"], Lines);
+    }
+
+    [Fact]
+    public void AShortPause_IsNotLogged()
+    {
+        _host.Start();
+        Wait(3);
+
+        _now += ProximityAutomationHost.LongestPause;
+        _host.Tick();
+
+        Assert.Empty(Lines);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the timer runs before the news of the wake arrives
+    public void AnAnnouncedSleep_IsNotAPause(bool ticksFirst)
+    {
+        _host.Start();
+        Wait(3);
+
+        _suspending();
+        _now += TimeSpan.FromHours(8);
+        if (ticksFirst)
+            _host.Tick();
+        _resumed();
+        Wait(3);
+
+        Assert.Equal(["The PC goes to sleep", "The PC woke up"], Lines);
+    }
+
     [Fact]
     public void BluetoothBackWhileAsleep_StaysSuspendedUntilWake() // LOCK-22
     {

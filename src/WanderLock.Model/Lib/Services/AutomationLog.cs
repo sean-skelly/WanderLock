@@ -116,6 +116,9 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
         ? "Dry run, would have woken the display: a device is close"
         : "Woke the display: a device is close and the PC is locked")}");
 
+    public void DisplayLeftOn() =>
+        _log.Info($"Left the display on: by the time the lock was confirmed, the user was back, or the PC had slept");
+
     public void Unlocked(UnlockRequest request) => _log.Info($"The app's request unlocked the PC");
 
     public void UnlockedManually()

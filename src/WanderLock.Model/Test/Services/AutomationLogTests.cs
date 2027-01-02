@@ -134,6 +134,14 @@ public class AutomationLogTests
     }
 
     [Fact]
+    public void ADisplayLeftOn_SaysWhy()
+    {
+        _automation.DisplayLeftOn();
+
+        Assert.Equal("Left the display on: by the time the lock was confirmed, the user was back, or the PC had slept", Line());
+    }
+
+    [Fact]
     public void Devices_KeepTheirNumbers()
     {
         _automation.UserReturned(new PresenceUpdate(true, false, Phone, -58), Left, false);

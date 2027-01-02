@@ -159,8 +159,13 @@ public sealed class ProximityAutomationEngine : IDisposable
         if (progress != LockProgress.Failed)
         {
             // Only now: with the display off, a PC that stayed open would look locked. Left on for a user who is back already.
-            if (_settings.TurnOffDisplayWhenAway && _monitor.IsAway && (progress == LockProgress.None || _workstation.IsLocked))
-                _workstation.TurnOffDisplay();
+            if (_settings.TurnOffDisplayWhenAway)
+            {
+                if (_monitor.IsAway && (progress == LockProgress.None || _workstation.IsLocked))
+                    _workstation.TurnOffDisplay();
+                else
+                    _reactions.DisplayLeftOn();
+            }
             if (!_isRepeating)
                 return;
             _isRepeating = false;
