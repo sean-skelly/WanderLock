@@ -12,7 +12,7 @@ How the app's text is organised, and how to add or update a language.
 | Translations | `src/WanderLock.Model/Lib/Localization/Strings.<language>.resx` | One file per language; built into a satellite assembly (`<language>/WanderLock.Model.resources.dll`) |
 | `IStrings` / `ResourceStrings` | `src/WanderLock.Model/Lib/Localization/` | Looks up text by key: `_strings[Text.WhenAway]`, `_strings.Format(Text.UpdateAvailableMessage, version)` |
 | `Text` | `src/WanderLock.Model/Lib/Localization/Text.cs` | One typed key per entry in `Strings.resx`, named after it (`when_away` is `Text.WhenAway`) |
-| Export / import scripts | `tools/Export-Strings.ps1`, `tools/Import-Strings.ps1` | Move text between the `.resx` files and CSV files for translators |
+| Export / import scripts | `tools/ExportStrings.cs`, `tools/ImportStrings.cs` | Move text between the `.resx` files and CSV files for translators |
 
 - **Language choice:** the Windows display language, as the macOS app follows macOS. Anything not translated shows in English.
 - **Keys** are the macOS app's own (`do_not_lock`, `update_available_message`, …) where the string exists there, so the Mac's translations were imported directly. Windows-only strings have their own keys.
@@ -26,7 +26,7 @@ There are two kinds of translation, and in every language most are still drafts.
 - **Done:** the macOS app's human translations (its `Localizable.strings` and About box), imported wherever its English matches this app's English.
 - **Draft:** AI translations of everything else, not yet checked by a speaker of the language. They show in the app like any other translation; the export lists them as `draft` so a reviewer can find them. Also drafts: the Mac translations corrected on 2026-12-24 (see below).
 
-Run `./tools/Export-Strings.ps1` for the current figures.
+Run `dotnet run tools/ExportStrings.cs` for the current figures.
 
 On 2026-12-24 the drafts were checked against the terms Windows uses in each language, and 100 strings were corrected, all left as drafts. Where Windows and the Mac translations differ, the app now uses Windows' word in every string, the Mac translations included:
 
@@ -48,15 +48,15 @@ The drafts keep Windows' own terms elsewhere too (German "Infobereich der Taskle
 
 ## Translating
 
-The scripts need PowerShell 7 (`pwsh`). Run them from the repository root.
+The scripts need only the .NET SDK. Run them from the repository root. What comes after `--` is for the script; the top of each script lists its options.
 
 ### Update an existing language
 
 1. **Export** what still needs work:
    ```powershell
-   ./tools/Export-Strings.ps1 -Language de -ToDo
+   dotnet run tools/ExportStrings.cs -- de --to-do
    ```
-   This writes `Strings.de.csv` in the current folder: with `-ToDo`, the missing, outdated and draft strings; without it, every string.
+   This writes `Strings.de.csv` in the current folder: with `--to-do`, the missing, outdated and draft strings; without it, every string.
 
 2. **Translate** in Excel (save as *CSV UTF-8*) or any text editor. Only fill in or correct the **Translation** column.
 
@@ -76,10 +76,10 @@ The scripts need PowerShell 7 (`pwsh`). Run them from the repository root.
 
 3. **Import** the CSV:
    ```powershell
-   ./tools/Import-Strings.ps1 ./Strings.de.csv
+   dotnet run tools/ImportStrings.cs -- Strings.de.csv
    ```
    Rows with a translation are written to `Strings.de.resx`; empty rows leave it unchanged. A row is skipped, with a warning, if its key is unknown or its placeholders differ from the English.
-   To import machine or AI translations, add `-Draft`: every imported row is then marked as a draft, whatever its Status column says.
+   To import machine or AI translations, add `--draft`: every imported row is then marked as a draft, whatever its Status column says.
 
 4. **Check** with the tests, then rebuild:
    ```powershell
@@ -91,9 +91,9 @@ The scripts need PowerShell 7 (`pwsh`). Run them from the repository root.
 The same steps with the new language's name (a .NET culture name such as `fr`, `es`, `pt-BR`):
 
 ```powershell
-./tools/Export-Strings.ps1 -Language fr      # every string "missing"
+dotnet run tools/ExportStrings.cs -- fr              # every string "missing"
 # translate Strings.fr.csv
-./tools/Import-Strings.ps1 ./Strings.fr.csv  # creates Strings.fr.resx
+dotnet run tools/ImportStrings.cs -- Strings.fr.csv  # creates Strings.fr.resx
 ```
 
 No code changes are needed: the build picks up the new file. Add the language to `Translations_ExistForTheMacLanguages` in `StringsTests.cs`, which lists the expected languages.

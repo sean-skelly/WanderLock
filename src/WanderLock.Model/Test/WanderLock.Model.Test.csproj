@@ -24,6 +24,11 @@
     <ProjectReference Include="..\Lib\WanderLock.Model.csproj" />
   </ItemGroup>
 
+  <!-- What the scripts in tools/ share: they belong to no project, so their tests are here -->
+  <ItemGroup>
+    <Compile Include="..\..\..\tools\StringsFiles.cs" Link="Tools\StringsFiles.cs" />
+  </ItemGroup>
+
   <!-- The namespaces under test and the test libraries, for every file -->
   <ItemGroup>
     <Using Include="WanderLock.Bluetooth" />
