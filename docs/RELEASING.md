@@ -109,6 +109,18 @@ The workflow has written them in the draft. If something is missing, add it to t
 1. Open the draft on GitHub and choose **Publish release**. GitHub makes the tag now, on the commit that was built. For a beta, **Set as a pre-release** must be ticked; the workflow has done that.
 2. An older build's **Check for Updates…** offers the new release, says that it is important if it should be, and Download opens the exe's link. The update check offers the first `.exe` file of the release (`UpdateChecker.PickDownload`).
 3. If this version fixes a known issue, add it to "Fixed in" in the notes of every older release that lists the bug. The [rules for known issues](#known-issues) say how.
+4. Unless it is a beta, add this release's settings file to the tests, so that every later version is tested with it ([DES-18](./requirements/design/architecture.md#saved-settings)). The release's own code has to write it:
+   1. Copy the file of the release before it from `ReleasedSettings.cs` (in `src/WanderLock.Model/Test/Services`) to a `settings.json` outside the repository. Its devices are made up. Never use your own settings: the repository is public.
+   2. Check out the release's tag, save this as `release-settings.cs` in the repository's root, and run `dotnet run release-settings.cs <path of the copy>`:
+      ```csharp
+      #:project src/WanderLock.Model/Lib/WanderLock.Model.csproj
+      #:property PublishAot=false
+      using WanderLock.Services;
+
+      var settings = new SettingsService(new SettingsFile(args[0]), NoLog.Instance, "1.3.0"); // the release's version
+      settings.Change(s => s.AwayAfter = 30_000); // and each new setting, to something other than its default
+      ```
+   3. Delete `release-settings.cs`. On a branch from `main`, also after a hot fix, add the result to `ReleasedSettings.cs` as `V1_3_0`, and to `TheSettingsOfEveryRelease_AreRead_AndStillThereAfterASave` in `SettingsVersionsTests.cs`. The files of earlier releases stay as they are.
 
 ---
 
