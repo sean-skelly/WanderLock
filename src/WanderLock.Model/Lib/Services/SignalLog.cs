@@ -3,15 +3,53 @@ namespace WanderLock.Services;
 /// <summary>
 /// Logs the monitored devices' signal: each change between present and away, and for <see cref="LogDetail.Detailed"/>
 /// every ten seconds the smoothed signal and the readings behind it, as gaps between them can keep a PC from locking.
+/// A lock, a device that goes away and its return also show the last two minutes, to tell a signal that faded from one
+/// that dropped out.
 /// </summary>
-public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers devices)
+/// <param name="othersHeard">How many other devices were heard lately (<see cref="BleService.DiscoveryWindow"/>). None at
+/// all when a signal is lost means that Bluetooth went deaf, not that the device left.</param>
+public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers devices, Func<int> othersHeard) : IAutomationReaction
 {
     /// <summary>How often the signal itself is logged: about 1 MB a day for one device.</summary>
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
+    /// <summary>How far back the signal before a lock or a return goes, one value for each <see cref="Interval"/>.</summary>
+    public static readonly TimeSpan TraceLength = TimeSpan.FromMinutes(2);
+
+    /// <summary>One device's smoothed signal over the last <see cref="TraceLength"/>: one value for each second in which
+    /// it was heard, in memory only.</summary>
+    private sealed class Trace(TimeSpan startedAt)
+    {
+        private readonly Queue<(TimeSpan At, int Rssi)> _values = [];
+
+        public void Add(int rssi, TimeSpan now)
+        {
+            while (_values.TryPeek(out var oldest) && now - oldest.At >= TraceLength)
+                _values.Dequeue();
+            _values.Enqueue((now, rssi));
+        }
+
+        /// <summary>The last value of each interval up to now, the oldest first; not from before the start.</summary>
+        public string Describe(TimeSpan now)
+        {
+            var count = Math.Clamp((int)Math.Ceiling((now - startedAt) / Interval), 1, (int)(TraceLength / Interval));
+            var values = new int?[count];
+            foreach (var (at, rssi) in _values)
+            {
+                var intervalsAgo = (int)((now - at) / Interval);
+                if (intervalsAgo < count)
+                    values[count - 1 - intervalsAgo] = rssi;
+            }
+            return string.Join(", ", values.Select(v => v is { } rssi ? Invariant($"{rssi}") : "none")) + (values.Any(v => v is not null) ? " dBm" : "");
+        }
+    }
+
     /// <summary>What was heard from one device since the last line.</summary>
     private sealed class Heard
     {
+        /// <summary>Whether anything was heard since the last tick.</summary>
+        public bool IsNew { get; set; }
+
         private int _count;
         private int _strongest;
         private int _weakest;
@@ -25,6 +63,7 @@ public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers 
             _weakest = _count == 0 ? rssi : Math.Min(_weakest, rssi);
             _count++;
             _lastAt = now;
+            IsNew = true;
         }
 
         /// <summary>Describe it, and start again for the next line.</summary>
@@ -47,9 +86,12 @@ public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers 
     private readonly ILog _log = log ?? throw new ArgumentNullException(nameof(log));
     private readonly ProximityMonitor _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
     private readonly DeviceNumbers _devices = devices ?? throw new ArgumentNullException(nameof(devices));
+    private readonly Func<int> _othersHeard = othersHeard ?? throw new ArgumentNullException(nameof(othersHeard));
     private readonly Dictionary<Guid, Heard> _heard = [];
     private Dictionary<Guid, DevicePresence> _reported = [];
     private TimeSpan? _nextSignal;
+    private readonly Dictionary<Guid, Trace> _traces = [];
+    private TimeSpan? _tracedAt;
 
     /// <summary>A reading of a monitored device that counts for its presence.</summary>
     public void OnSample(RssiSample sample) => HeardFrom(sample.Device).Add(sample.Rssi, _monitor.Now);
@@ -58,7 +100,18 @@ public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers 
     public void Suspend()
     {
         _heard.Clear();
+        _traces.Clear();
         _nextSignal = null;
+    }
+
+    public void AutomaticallyLocked(AwayAction locked) => LogTrace();
+
+    public void UserReturned(PresenceUpdate update, AwayAction left, bool wokeDisplay) => LogTrace();
+
+    public void SessionLocked(bool byApp, bool userHadLeft)
+    {
+        if (!byApp) // the app's own showed it already
+            LogTrace();
     }
 
     /// <summary>Once a second, after the engine's tick.</summary>
@@ -68,21 +121,65 @@ public sealed class SignalLog(ILog log, ProximityMonitor monitor, DeviceNumbers 
             return;
 
         var readings = _monitor.Readings;
+        AddToTraces(readings);
         var someoneLeft = false;
+        var leftOrCameBack = false;
         foreach (var reading in readings)
         {
             if (_reported.TryGetValue(reading.Device, out var before) && before == reading.Presence)
                 continue;
-            _log.Info($"{_devices.Of(reading.Device)} {Describe(reading.Presence)}, {Signal(reading.Rssi)}");
+            var isLost = reading is { Presence: DevicePresence.Away, Rssi: null };
+            _log.Info($"{_devices.Of(reading.Device)} {Describe(reading.Presence)}, {Signal(reading.Rssi)}{(isLost ? $"; {OthersHeard()}" : "")}");
             someoneLeft |= reading.Presence == DevicePresence.Away;
+            leftOrCameBack |= reading.Presence == DevicePresence.Away || before == DevicePresence.Away;
         }
         if (someoneLeft && !_monitor.IsAway)
             _log.Info($"Not enough to lock with this device rule: another device doesn't count as away");
+        if (leftOrCameBack)
+            LogTrace();
         _reported = readings.ToDictionary(r => r.Device, r => r.Presence);
         foreach (var id in _heard.Keys.Where(id => !_reported.ContainsKey(id)).ToList())
             _heard.Remove(id);
+        foreach (var id in _traces.Keys.Where(id => !_reported.ContainsKey(id)).ToList())
+            _traces.Remove(id);
 
         LogSignal(readings);
+    }
+
+    private void AddToTraces(IReadOnlyList<DeviceReading> readings)
+    {
+        var now = _monitor.Now;
+        foreach (var reading in readings)
+        {
+            if (!_traces.TryGetValue(reading.Device, out var trace))
+                _traces[reading.Device] = trace = new Trace(now);
+            var heard = HeardFrom(reading.Device);
+            if (heard.IsNew && reading.Rssi is { } rssi)
+                trace.Add(rssi, now);
+            heard.IsNew = false;
+        }
+    }
+
+    /// <summary>Not twice for what belongs together, such as a lost signal and the lock because of it.</summary>
+    private void LogTrace()
+    {
+        var now = _monitor.Now;
+        if (_traces.Count == 0 || now - _tracedAt < Interval)
+            return;
+        _tracedAt = now;
+        _log.Info($"Signal before, every {Interval.TotalSeconds:0} s: {string.Join("; ", _traces.Select(t => $"{_devices.Of(t.Key)} {t.Value.Describe(now)}"))}");
+    }
+
+    private string OthersHeard()
+    {
+        var others = _othersHeard();
+        var count = others switch
+        {
+            0 => "no other device",
+            1 => "1 other device",
+            _ => Invariant($"{others} other devices"),
+        };
+        return Invariant($"{count} heard in the last {BleService.DiscoveryWindow.TotalSeconds:0} s");
     }
 
     private void LogSignal(IReadOnlyList<DeviceReading> readings)

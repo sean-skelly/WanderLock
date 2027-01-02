@@ -7,6 +7,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 ### Improved
 
 - **Your devices and settings survive going back to an older version.** From this version on, the app keeps settings that it doesn't know, so they are still there when you update again. Going back to 0.2.0 or older can still lose what is new. Before an update changes your settings for the first time, the app keeps a copy of them, called `settings.previous.json`, in `%APPDATA%\WanderLock`.
+- **The log tells you more about a lock that came, or didn't.** It now says why the PC stays open although your phone is away, and why it stays locked although your phone is close. With each lock and return, it also shows the last two minutes of signal.
 - **Uses less memory after you have opened the About window.** Until now, opening it once could take about 40 MB more than needed, until you quit the app.
 - **Uses less processor time while your phone is near the PC.** While the menu is closed, the app now listens only to devices from your phone's maker, once it knows that it hears your phone that way. When you open the menu, devices from other makers can take a few seconds to appear in the list.
 

@@ -115,8 +115,10 @@ public sealed class AppServices : IDisposable
             UpdateChecks = Own(new AutomaticUpdateChecks(updates));
             var idle = new WindowsIdleTimeSource();
             var numbers = new DeviceNumbers();
+            var signalLog = new SignalLog(Log, Monitor, numbers, () => Ble.GetNearbyDevices().Count(d => !d.IsMonitored));
             Reactions = new AutomationReactions([
                 new AutomationLog(Log, idle, Monitor, settings, numbers),
+                signalLog,
                 Automation,
                 Own(new LockNotifier(Ble, toasts, settings, Strings)),
                 new MediaPauser(new SmtcMediaSessions(Log), settings, Log),
@@ -133,7 +135,7 @@ public sealed class AppServices : IDisposable
             // The saved monitored and followed devices go to Bluetooth, and the settings to the engine, now and after
             // each change; then the host connects Bluetooth and sleep and wake to the decision path.
             Own(new SettingsBinding(Settings, Ble, Engine));
-            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, new SignalLog(Log, Monitor, numbers), power, Log));
+            Host = Own(new ProximityAutomationHost(Ble, Monitor, Engine, signalLog, power, Log));
 
             // The tray menu, and what the log says about its Identify Nearby Devices
             var identifier = new NearbyIdentifier(Ble);
