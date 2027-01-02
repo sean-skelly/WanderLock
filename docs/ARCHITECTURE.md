@@ -1,4 +1,4 @@
-# Architecture
+﻿# Architecture
 
 How WanderLock is put together. For why, see [`DECISIONS.md`](./DECISIONS.md); for how it compares with the macOS app, [`FEATURE_COMPARISON.md`](./FEATURE_COMPARISON.md).
 
