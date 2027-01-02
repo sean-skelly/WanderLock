@@ -72,7 +72,7 @@ public sealed class AppServices : IDisposable
             // Windows. Automation locks for real; a dry run reports what it would do instead.
             Workstation = dryRun ? new DryRunWorkstation() : Own(new WindowsWorkstation(Log));
             var power = Own(new WindowsPowerEvents(SynchronizationContext.Current));
-            var session = Own(new WindowsSessionEvents(SynchronizationContext.Current));
+            var session = Own(new WindowsSessionEvents(SynchronizationContext.Current, Log));
             var display = Own(new WindowsDisplayEvents(Log));
             var urls = new ShellUrlOpener();
             var processes = new ProcessLauncher();
@@ -149,6 +149,7 @@ public sealed class AppServices : IDisposable
 
             string state() => $"State: unlock support {unlockSupport.Description}, password {(Passwords.HasPassword ? "stored" : "not stored")}, starts with Windows: {(launchAtLogin.IsEnabled ? "yes" : "no")}";
             Log.Info($"{state()}");
+            Run.Computer(TimeSpan.FromMilliseconds(Environment.TickCount64), dryRun ? null : Workstation.IsLocked);
             introduction = () => [RunLog.StillRunning(version()), settingsLine(), state()];
             created?.Invoke();
         }

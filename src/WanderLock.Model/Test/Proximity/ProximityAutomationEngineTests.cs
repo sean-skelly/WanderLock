@@ -848,9 +848,11 @@ public class ProximityAutomationEngineTests
 
         _workstation.Progress = LockProgress.Locked;
         TickAt(15);
+        TickAt(16);
 
         Assert.Equal(1, _workstation.LockCount);
         Assert.Equal(0, _workstation.DisplayOffCount);
+        _reactions.Verify(r => r.DisplayLeftOn(), Times.Once);
     }
 
     [Fact]
@@ -863,6 +865,21 @@ public class ProximityAutomationEngineTests
         TickAt(11);
 
         Assert.Equal(0, _workstation.DisplayOffCount);
+        _reactions.Verify(r => r.DisplayLeftOn(), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ADisplayThatGoesOff_OrMayStayOn_IsNotLeftOn(bool turnsOffDisplay)
+    {
+        _engine.Configure(new Settings { AwayAfter = 10_000, SignalTimeout = 60_000, TurnOffDisplayWhenAway = turnsOffDisplay });
+        Samples(-90, 0, 10);
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(11);
+
+        _reactions.Verify(r => r.DisplayLeftOn(), Times.Never);
     }
 
     [Fact]

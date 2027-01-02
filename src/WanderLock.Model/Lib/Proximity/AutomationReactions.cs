@@ -62,6 +62,10 @@ public interface IAutomationReaction
     /// <param name="isSimulated">Whether it was a dry run, which would have woken it.</param>
     void LockedDisplayWoken(bool isSimulated) { }
 
+    /// <summary>The PC was locked, but its display stays on, because the user was back before the lock was confirmed
+    /// (or the PC had slept).</summary>
+    void DisplayLeftOn() { }
+
     /// <summary>The session was unlocked, by anyone; after <see cref="Unlocked"/> or <see cref="UnlockedManually"/>.</summary>
     void SessionUnlocked() { }
 
@@ -124,6 +128,8 @@ public sealed class AutomationReactions : IAutomationReaction
     public void UnlockHeldBack(UnlockObstacle why) => Tell(part => part.UnlockHeldBack(why));
 
     public void LockedDisplayWoken(bool isSimulated) => Tell(part => part.LockedDisplayWoken(isSimulated));
+
+    public void DisplayLeftOn() => Tell(part => part.DisplayLeftOn());
 
     public void SessionUnlocked() => Tell(part => part.SessionUnlocked());
 
