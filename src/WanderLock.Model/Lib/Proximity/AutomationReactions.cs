@@ -93,7 +93,7 @@ public interface IAutomationReaction
     void UnlockRequested(UnlockRequest request) { }
 
     /// <summary>The app should unlock, but the sign-in plug-in didn't take the request; once per lock for each reason.</summary>
-    void UnlockNotSent(UnlockRequestResult why) { }
+    void UnlockNotSent(UnlockAnswer why) { }
 
     /// <summary>The session unlocked right after a request (the macOS <c>unlocked</c> script event).</summary>
     void Unlocked(UnlockRequest request) { }
@@ -157,7 +157,7 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void UnlockRequested(UnlockRequest request) => Tell(part => part.UnlockRequested(request));
 
-    public void UnlockNotSent(UnlockRequestResult why) => Tell(part => part.UnlockNotSent(why));
+    public void UnlockNotSent(UnlockAnswer why) => Tell(part => part.UnlockNotSent(why));
 
     public void Unlocked(UnlockRequest request) => Tell(part => part.Unlocked(request));
 

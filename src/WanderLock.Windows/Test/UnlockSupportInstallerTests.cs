@@ -94,6 +94,17 @@ public sealed class UnlockSupportInstallerTests : IDisposable
     }
 
     [Fact]
+    public void EachStep_IsReported_SoThatAFailureCanNameIt()
+    {
+        var steps = new List<SetupStep>();
+
+        _installer.Install(NativeDll(), steps.Add);
+        _installer.Uninstall(steps.Add);
+
+        Assert.Equal([SetupStep.ReadingPlugIn, SetupStep.CopyingPlugIn, SetupStep.RegisteringPlugIn, SetupStep.UnregisteringPlugIn], steps);
+    }
+
+    [Fact]
     public void Uninstall_RemovesTheRegistration_AndTheDll()
     {
         _installer.Install(NativeDll());

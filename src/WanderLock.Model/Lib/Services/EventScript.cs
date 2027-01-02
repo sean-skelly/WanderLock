@@ -8,7 +8,9 @@ namespace WanderLock.Services;
 /// </summary>
 public interface IProcessLauncher
 {
-    void Start(string fileName, IReadOnlyList<string> arguments);
+    /// <param name="ended">Told the exit code when the process ends, however long that takes, on any thread; null if nobody
+    /// needs it.</param>
+    void Start(string fileName, IReadOnlyList<string> arguments, Action<int>? ended = null);
 }
 
 /// <summary>
@@ -87,13 +89,20 @@ public sealed class EventScript(ProximityMonitor monitor, IDeviceDirectory devic
 
         try
         {
-            _launcher.Start(_command.Program, args);
+            _launcher.Start(_command.Program, args, exitCode => LogEnd(eventName, exitCode));
             _log.Info($"Started the event script: {eventName}");
         }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or IOException)
         {
             _log.Problem("The event script can't be started", ex);
         }
+    }
+
+    /// <summary>An error in the script would otherwise go unseen, as it has no window. Called on any thread, perhaps much later.</summary>
+    private void LogEnd(string eventName, int exitCode)
+    {
+        if (exitCode != 0)
+            _log.Info($"The event script ended with error code {exitCode}: {eventName}");
     }
 
     public void AutomaticallyLocked(AwayAction locked)

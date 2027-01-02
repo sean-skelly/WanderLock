@@ -16,6 +16,8 @@ public class AutomationReactionsTests
     private static readonly DelayedAwayAction Delayed = new(LockDelay.PcInUse, AwayReason.Away, AwayOutcome.SessionLocked, Device: null, Rssi: -85);
     private static readonly UnlockRequest Request = new(Device: null, Rssi: -55, IsSimulated: false);
 
+    private static readonly UnlockAnswer NoAnswer = new(UnlockRequestResult.NoAnswer);
+
     /// <summary>A value for each kind of detail, to tell every news of the interface, also news added later.</summary>
     private static readonly Dictionary<Type, object> Details = new()
     {
@@ -24,7 +26,7 @@ public class AutomationReactionsTests
         [typeof(PresenceUpdate)] = Returned,
         [typeof(bool)] = true,
         [typeof(UnlockRequest)] = Request,
-        [typeof(UnlockRequestResult)] = UnlockRequestResult.NoAnswer,
+        [typeof(UnlockAnswer)] = NoAnswer,
         [typeof(UnlockObstacle)] = UnlockObstacle.TurnedOff,
         [typeof(NoLockReason)] = NoLockReason.AlreadyDone,
         [typeof(Guid?)] = Guid.Empty,
@@ -70,7 +72,7 @@ public class AutomationReactionsTests
         reactions.DisplayLeftOn();
         reactions.SessionUnlocked();
         reactions.UnlockRequested(Request);
-        reactions.UnlockNotSent(UnlockRequestResult.NoAnswer);
+        reactions.UnlockNotSent(NoAnswer);
         reactions.Unlocked(Request);
         reactions.UnlockedManually();
         reactions.PasswordMissing();
@@ -86,7 +88,7 @@ public class AutomationReactionsTests
         part.Verify(p => p.DisplayLeftOn(), Times.Once);
         part.Verify(p => p.SessionUnlocked(), Times.Once);
         part.Verify(p => p.UnlockRequested(Request), Times.Once);
-        part.Verify(p => p.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
+        part.Verify(p => p.UnlockNotSent(NoAnswer), Times.Once);
         part.Verify(p => p.Unlocked(Request), Times.Once);
         part.Verify(p => p.UnlockedManually(), Times.Once);
         part.Verify(p => p.PasswordMissing(), Times.Once);

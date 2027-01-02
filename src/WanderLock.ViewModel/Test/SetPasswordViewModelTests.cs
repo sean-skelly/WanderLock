@@ -42,6 +42,7 @@ public class SetPasswordViewModelTests
 
         _store.Verify(s => s.Save(It.IsAny<string>()), Times.Never);
         Assert.Equal("Enter a password.", dialog.Error);
+        Assert.Null(dialog.Failure);
     }
 
     [Fact]
@@ -53,6 +54,19 @@ public class SetPasswordViewModelTests
         Assert.False(dialog.Save("hunter2"));
 
         Assert.Equal("The password could not be saved: disk full", dialog.Error);
+        Assert.Equal("disk full", dialog.Failure?.Message);
+    }
+
+    [Fact]
+    public void AFailure_IsForgotten_OnceItWorks()
+    {
+        _store.SetupSequence(s => s.Save(It.IsAny<string>())).Throws(new IOException("disk full")).Pass();
+        var dialog = Create();
+
+        Assert.False(dialog.Save("hunter2"));
+        Assert.True(dialog.Save("hunter2"));
+
+        Assert.Null(dialog.Failure);
     }
 
     [Theory]
@@ -85,6 +99,7 @@ public class SetPasswordViewModelTests
         Assert.False(dialog.Remove());
 
         Assert.Equal("The password could not be removed: denied", dialog.Error);
+        Assert.Equal("denied", dialog.Failure?.Message);
     }
 
     [Fact]

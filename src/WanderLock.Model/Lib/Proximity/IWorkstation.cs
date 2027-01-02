@@ -52,7 +52,7 @@ public interface IDisplayEvents
 public interface IUnlockRequester
 {
     /// <summary>Ask the plug-in, which has the password (<see cref="IPasswordStore"/>).</summary>
-    UnlockRequestResult RequestUnlock();
+    UnlockAnswer RequestUnlock();
 }
 
 /// <summary>
@@ -72,6 +72,11 @@ public interface IUnlockSupport
     /// <summary>The version of the plug-in that this app would install.</summary>
     Version CarriedVersion { get; }
 }
+
+/// <summary>An unlock request's result, with what else the log should say about it.</summary>
+/// <param name="Problem">The kind of error, if the connection failed in an unusual way: no message, which could hold
+/// private details; otherwise empty.</param>
+public readonly record struct UnlockAnswer(UnlockRequestResult Result, string Problem = "");
 
 /// <summary>
 /// What became of an unlock request. All but <see cref="Sent"/>, <see cref="PasswordRejected"/> and

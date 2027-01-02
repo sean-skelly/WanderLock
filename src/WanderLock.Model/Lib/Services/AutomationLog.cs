@@ -73,9 +73,9 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
     public void UnlockRequested(UnlockRequest request) =>
         _log.Info($"{(request.IsSimulated ? "Dry run, would have unlocked" : "Asked the sign-in plug-in to unlock")}: {_devices.Of(request.Device)}, {Signal(request.Rssi, _settings().BackRssiThreshold)}");
 
-    public void UnlockNotSent(UnlockRequestResult why)
+    public void UnlockNotSent(UnlockAnswer why)
     {
-        var reason = why switch
+        var reason = why.Result switch
         {
             UnlockRequestResult.NotListening => "the sign-in plug-in isn't listening",
             UnlockRequestResult.NotTrusted => "the pipe doesn't belong to Windows, so nothing was sent",
@@ -83,7 +83,7 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
             UnlockRequestResult.NoAnswer => "the sign-in plug-in didn't answer in time",
             UnlockRequestResult.NotLocked => "the sign-in plug-in says that the PC isn't locked",
             UnlockRequestResult.Refused => "the sign-in plug-in refused this user",
-            _ => "the connection to the sign-in plug-in failed",
+            _ => $"the connection to the sign-in plug-in failed{(why.Problem.Length > 0 ? $" ({why.Problem})" : "")}",
         };
         _log.Info($"Can't unlock: {reason}");
     }

@@ -34,7 +34,7 @@ public class ProximityUnlockerTests
     public ProximityUnlockerTests()
     {
         _requester.Setup(r => r.RequestUnlock()).Callback(() => _asked++)
-            .Returns(() => _replies.Count > 0 ? _replies.Dequeue() : UnlockRequestResult.Sent);
+            .Returns(() => new UnlockAnswer(_replies.Count > 0 ? _replies.Dequeue() : UnlockRequestResult.Sent));
         _support.SetupGet(s => s.IsInstalled).Returns(true);
         _passwords.SetupGet(p => p.HasPassword).Returns(true);
         _reactions.Setup(r => r.UnlockRequested(It.IsAny<UnlockRequest>())).Callback((UnlockRequest request) => _requested.Add(request));
@@ -1040,7 +1040,7 @@ public class ProximityUnlockerTests
         Samples(-55, 11, 30);
         Assert.Equal(ProximityUnlocker.MaxAttempts, _asked);
 
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NotListening), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NotListening, "")), Times.Once);
     }
 
     [Fact]
@@ -1052,8 +1052,8 @@ public class ProximityUnlockerTests
 
         Samples(-55, 11, 19);
 
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NotListening), Times.Once);
-        _reactions.Verify(r => r.UnlockNotSent(UnlockRequestResult.NoAnswer), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NotListening, "")), Times.Once);
+        _reactions.Verify(r => r.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.NoAnswer, "")), Times.Once);
     }
 
     [Fact]
