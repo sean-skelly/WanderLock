@@ -133,7 +133,7 @@ public class ProximityMonitorTests
         Assert.True(_monitor.HasStableUnlockEvidence());
         Assert.True(_monitor.Presence);
         Assert.False(_monitor.IsAway);
-        Assert.Equal([new PresenceUpdate(IsBack: true, IsAway: false, Phone, -55)], _updates);
+        Assert.Equal([new PresenceUpdate(IsBack: true, IsAway: false, Phone, -55, DeviceIsClose: true)], _updates);
     }
 
     [Fact]
@@ -165,19 +165,18 @@ public class ProximityMonitorTests
         var update = Assert.Single(_updates);
         Assert.True(update.IsBack);
         Assert.False(update.IsAway);
-        Assert.True(update.FreshCloseEvidenceOnly); // the rules' outcome is unchanged
+        Assert.True(update.DeviceIsClose);
     }
 
     [Fact]
-    public void AChangeOfTheRulesOutcome_IsNotMarkedAsFreshCloseEvidenceOnly()
+    public void AnUpdate_SaysWhetherItsDeviceIsClose()
     {
         _monitor.SetMonitoredDevices([Phone]);
         Samples(Phone, -90, 0, 10); // away
 
         Samples(Phone, -55, 11, 16); // back
 
-        Assert.Equal(2, _updates.Count);
-        Assert.All(_updates, u => Assert.False(u.FreshCloseEvidenceOnly));
+        Assert.Equal([false, true], _updates.Select(u => u.DeviceIsClose));
     }
 
     [Fact]
