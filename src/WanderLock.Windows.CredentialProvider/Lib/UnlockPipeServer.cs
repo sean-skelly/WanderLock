@@ -15,7 +15,7 @@ namespace WanderLock.Windows.CredentialProvider;
 /// <item>it is the first instance of the name, so a pipe squatted by another process makes it fail rather
 /// than share the name;</item>
 /// <item>each caller is checked again (impersonated at identification level), one message is read, a
-/// one-byte <see cref="UnlockReply"/> is written, and the server waits for the client to hang up.</item>
+/// <see cref="UnlockResponse"/> is written, and the server waits for the client to hang up.</item>
 /// </list>
 /// Runs on a background thread. Nothing it does may throw to LogonUI or make LogonUI wait: each wait on a
 /// client is bounded by the timeout (a client that stalls is dropped, and the next one served), and
@@ -33,7 +33,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
     private readonly SecurityIdentifier _allowedUser;
     private readonly SecurityIdentifier? _owner;
     private readonly SecurityIdentifier? _extraAccess;
-    private readonly Func<UnlockReply> _onUnlock;
+    private readonly Func<UnlockResponse> _onUnlock;
     private readonly CancellationTokenSource _stop = new();
 
     /// <summary>Held only to create the pipe and to stop, so a pipe never outlives <see cref="Dispose"/>.</summary>
@@ -47,7 +47,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
     /// <param name="timeout">How long the server waits on a client at each step (its request; then taking the
     /// reply and hanging up); two seconds by default.</param>
     public UnlockPipeServer(string pipeName, SecurityIdentifier allowedUser, SecurityIdentifier? owner,
-        Func<UnlockReply> onUnlock, SecurityIdentifier? extraAccess = null, TimeSpan? timeout = null)
+        Func<UnlockResponse> onUnlock, SecurityIdentifier? extraAccess = null, TimeSpan? timeout = null)
     {
         _timeout = timeout ?? DefaultTimeout;
         ArgumentException.ThrowIfNullOrEmpty(pipeName);
@@ -116,7 +116,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
                 if (stop.IsCancellationRequested)
                     return;
                 pipe = NamedPipeServerStreamAcl.Create(_pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Message,
-                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, UnlockProtocol.MessageLength + 1, 1,
+                    PipeOptions.Asynchronous | PipeOptions.FirstPipeInstance, UnlockProtocol.MessageLength + 1, UnlockProtocol.ReplyLength,
                     CreateSecurity());
                 _pipe = pipe;
             }
@@ -189,7 +189,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
         var buffer = new byte[UnlockProtocol.MessageLength + 1]; // one more, to notice a longer message
         try
         {
-            var reply = UnlockReply.BadRequest;
+            UnlockResponse reply = UnlockReply.BadRequest;
             if (!IsAllowedCaller(pipe))
             {
                 reply = UnlockReply.Refused;
@@ -207,7 +207,7 @@ internal sealed partial class UnlockPipeServer : IDisposable
             // A timer of its own: the handler may have taken a while.
             using var answer = CancellationTokenSource.CreateLinkedTokenSource(stop);
             answer.CancelAfter(_timeout);
-            await pipe.WriteAsync(new[] { (byte)reply }, answer.Token).ConfigureAwait(false);
+            await pipe.WriteAsync(UnlockProtocol.EncodeReply(reply), answer.Token).ConfigureAwait(false);
             await pipe.FlushAsync(answer.Token).ConfigureAwait(false);
             // Disconnecting discards a reply the client hasn't read, so wait for the client to hang up, which it
             // does once it has the reply (a read of 0 bytes). WaitForPipeDrain can't be timed out or cancelled.

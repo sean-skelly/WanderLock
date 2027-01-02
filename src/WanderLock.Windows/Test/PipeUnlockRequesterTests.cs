@@ -19,7 +19,7 @@ public sealed class PipeUnlockRequesterTests : IDisposable
 
     private readonly string _pipeName = "WanderLock.Tests." + Guid.NewGuid().ToString("N");
     private int _received;
-    private UnlockReply _reply = UnlockReply.Accepted;
+    private UnlockResponse _reply = UnlockReply.Accepted;
     private UnlockPipeServer? _server;
 
     private void StartServer()
@@ -77,12 +77,21 @@ public sealed class PipeUnlockRequesterTests : IDisposable
     }
 
     [Fact]
-    public void ARejectedPassword_IsReported()
+    public void ARejectedPassword_IsReported() // as a plug-in before 1.1 says it
     {
         _reply = UnlockReply.PasswordRejected;
         StartServer();
 
-        Assert.Equal(UnlockRequestResult.PasswordRejected, Requester(DefaultOwner).RequestUnlock().Result);
+        Assert.Equal(new UnlockAnswer(UnlockRequestResult.PasswordRejected), Requester(DefaultOwner).RequestUnlock());
+    }
+
+    [Fact]
+    public void AFailedSignIn_IsReportedWithItsReason()
+    {
+        _reply = new UnlockResponse(UnlockReply.PasswordRejected, unchecked((int)0xC0000234));
+        StartServer();
+
+        Assert.Equal(new UnlockAnswer(UnlockRequestResult.PasswordRejected, "the account is locked (0xC0000234)"), Requester(DefaultOwner).RequestUnlock());
     }
 
     [Fact]

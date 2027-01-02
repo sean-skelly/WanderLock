@@ -43,6 +43,7 @@ internal sealed unsafe partial class WanderLockCredentialProvider : ICredentialP
     private SecurityIdentifier? _signedIn; // the session's user; null if nobody is signed in, or it couldn't be found out
     private IDisposable? _server;
     private bool _signInFailed;
+    private (int Status, int SubStatus) _signInError; // the numbers Windows gave for it, for the app's log
     private WanderLockCredential? _credential;
 
     /// <summary>For LogonUI (through the class factory).</summary>
@@ -92,6 +93,16 @@ internal sealed unsafe partial class WanderLockCredentialProvider : ICredentialP
     };
 
     // ----- Requests from the tray app (pipe thread) -----
+
+    /// <summary>The tray app asks to unlock: what became of it, and the error if a sign-in failed during this lock.</summary>
+    internal UnlockResponse AnswerRequest()
+    {
+        var reply = RequestUnlock();
+        if (reply != UnlockReply.PasswordRejected)
+            return reply;
+        lock (_gate)
+            return new UnlockResponse(reply, _signInError.Status, _signInError.SubStatus);
+    }
 
     /// <summary>The tray app asks to unlock.</summary>
     internal UnlockReply RequestUnlock()
@@ -183,13 +194,16 @@ internal sealed unsafe partial class WanderLockCredentialProvider : ICredentialP
 
     /// <summary>The sign-in failed: drop the credential so the tile goes away, and refuse further requests
     /// for the rest of this lock (the tray app then asks the user to set the password again).</summary>
-    internal void SignInFailed()
+    /// <param name="status">The NTSTATUS that Windows gave; the app logs it.</param>
+    /// <param name="subStatus">Its details.</param>
+    internal void SignInFailed(int status, int subStatus)
     {
         ICredentialProviderEvents? events;
         nuint context;
         lock (_gate)
         {
             _signInFailed = true;
+            _signInError = (status, subStatus);
             _pending.Clear();
             _credential = null;
             events = _events;
@@ -229,7 +243,7 @@ internal sealed unsafe partial class WanderLockCredentialProvider : ICredentialP
     internal IDisposable? StartServerFor(SecurityIdentifier user)
     {
         var server = new UnlockPipeServer(UnlockProtocol.PipeName(Process.GetCurrentProcess().SessionId), user,
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), RequestUnlock);
+            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), AnswerRequest);
         server.Start();
         return server;
     }

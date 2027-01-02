@@ -44,7 +44,7 @@ public class ProximityUnlockerTests
         _reactions.Setup(r => r.SessionLocked(It.IsAny<bool>(), It.IsAny<bool>()))
             .Callback((bool byApp, bool userHadLeft) => { _lockedByApp.Add(byApp); _userHadLeft = userHadLeft; });
         _reactions.Setup(r => r.PasswordMissing()).Callback(() => _passwordMissing++);
-        _reactions.Setup(r => r.PasswordRejected()).Callback(() => _passwordRejected++);
+        _reactions.Setup(r => r.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected, ""))).Callback(() => _passwordRejected++);
         _monitor = new ProximityMonitor(() => _now, _settings);
         var idle = new Mock<IIdleTimeSource>();
         idle.Setup(i => i.GetIdleTime()).Returns(() => _idle);
