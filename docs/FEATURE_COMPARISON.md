@@ -30,7 +30,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 | Pause "Now Playing" | **Pause Media While Locked**, for any app that uses Windows' media controls | ✅ |
 | Notification when locked | The same, and can be turned off | ✅ |
 | Lock Screen Now | Left out: Win+L does it, and follows the same rule for unlocking (DECISIONS.md 17) | ➖ |
-| Use Screensaver to Lock | Left out: it may leave the PC open (DECISIONS.md 17) | ➖ |
+| Use Screensaver to Lock, removed in 1.14.7 as unreliable | Never added: it may leave the PC open (DECISIONS.md 17) | ➖ |
 
 ## Waking and unlocking
 
@@ -55,7 +55,7 @@ What WanderLock does today, next to the macOS app [BLEUnlock](https://github.com
 | 8 languages | The same 8. Most texts are AI drafts that a speaker of the language still has to check | 🟡 |
 | About box | The same, with the licence and a button for the logs | ✅ |
 | Zip file or Homebrew | One exe, not signed yet, as on the Mac (DECISIONS.md 13, 14) | 🟡 |
-| — | A log, with **Log Detail** under Setup | ➕ |
+| **Export Diagnostics…** saves recent events and the settings in a file | A log that is always written, with the version and the settings. **Log Detail** is under Setup, **Open Logs** in the About window | ✅ |
 | — | The last lock and last unlock, with time and reason, under Setup | ➕ |
 
 ## Defaults that differ
