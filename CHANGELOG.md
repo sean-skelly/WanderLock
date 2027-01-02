@@ -10,6 +10,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **The log tells you more about a lock that came, or didn't.** It now says why the PC stays open although your phone is away, and why it stays locked although your phone is close. With each lock and return, it also shows the last two minutes of signal.
 - **Uses less memory after you have opened the About window.** Until now, opening it once could take about 40 MB more than needed, until you quit the app.
 - **Uses less processor time while your phone is near the PC.** While the menu is closed, the app now listens only to devices from your phone's maker, once it knows that it hears your phone that way. When you open the menu, devices from other makers can take a few seconds to appear in the list.
+- **The log is safer to share.** Error messages from Windows can name your account, your computer or a folder on your network. The app now takes these out before it writes them to the log, and more forms of Bluetooth addresses too.
 
 ### Fixed
 
