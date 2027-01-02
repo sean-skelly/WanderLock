@@ -22,5 +22,5 @@ public class ProcessLauncherTests
 
     [Fact]
     public void AMissingProgram_IsReportedAtOnce() =>
-        Assert.Throws<System.ComponentModel.Win32Exception>(() => new ProcessLauncher().Start(Path.Combine(Path.GetTempPath(), "missing.exe"), [], _ => { }));
+        Assert.Throws<System.ComponentModel.Win32Exception>(() => new ProcessLauncher().Start(Path.Combine(Environment.SystemDirectory, "no-such-program.exe"), [], _ => { }));
 }
