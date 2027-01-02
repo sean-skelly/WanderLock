@@ -16,6 +16,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 - **A damaged choice between any device and all devices falls back too.** Before, **Away Below** then counted you as away as soon as one of your devices was, although the default is all of them.
 - **Locks the PC also if you leave right after it wakes up, or while Bluetooth doesn't work.** Until now, the app then waited until your phone had been close again, so the PC could stay open for as long as you were away. Now it locks once it can listen again, if nobody is using the PC.
 - **With "any device", the PC no longer locks a second time without reason.** If one of your devices was away and you had signed in by hand, a short pause in the signal of another one could lock the PC again while nobody was using it.
+- **The screen goes dark only once the PC is really locked.** With both **Lock the PC** and **Turn Off the Display** on, it went dark even if Windows accepted the lock and then didn't carry it out, so an open PC looked locked. If you are back before the PC is locked, the screen now stays on.
 
 ## 0.2.0 (2027-01-01)
 

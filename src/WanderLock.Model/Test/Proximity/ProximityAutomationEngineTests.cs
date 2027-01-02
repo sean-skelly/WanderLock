@@ -800,6 +800,86 @@ public class ProximityAutomationEngineTests
         Assert.False(Assert.Single(_locks).IsRepeat);
     }
 
+    // ----- Locking, and turning the display off -----
+
+    private static Settings LockAndDisplayOff() => new() { AwayAfter = 10_000, SignalTimeout = 60_000, TurnOffDisplayWhenAway = true };
+
+    [Fact]
+    public void TheDisplay_GoesOff_OnceThePcIsReallyLocked() // LOCK-17
+    {
+        _engine.Configure(LockAndDisplayOff());
+        Samples(-90, 0, 10);
+        TickAt(11);
+        Assert.Equal(1, _workstation.LockCount);
+        Assert.Equal(0, _workstation.DisplayOffCount); // Windows has only started the lock
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(12);
+        TickAt(13);
+
+        Assert.Equal(1, _workstation.DisplayOffCount);
+    }
+
+    [Fact]
+    public void ALockThatCameToNothing_LeavesTheDisplayOn_UntilOneWorks() // LOCK-18
+    {
+        _engine.Configure(LockAndDisplayOff());
+        Samples(-90, 0, 10);
+        for (var t = 15; t <= 25; t += 5)
+        {
+            _workstation.TheLockCameToNothing();
+            TickAt(t);
+        }
+        Assert.Equal(4, _workstation.LockCount);
+        Assert.Equal(0, _workstation.DisplayOffCount);
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(26);
+
+        Assert.Equal(1, _workstation.DisplayOffCount);
+    }
+
+    [Fact]
+    public void BackBeforeTheLockIsConfirmed_TheDisplayStaysOn() // LOCK-32
+    {
+        _engine.Configure(LockAndDisplayOff());
+        Samples(-90, 0, 10);
+        Samples(-55, 11, 14);
+
+        _workstation.Progress = LockProgress.Locked;
+        TickAt(15);
+
+        Assert.Equal(1, _workstation.LockCount);
+        Assert.Equal(0, _workstation.DisplayOffCount);
+    }
+
+    [Fact]
+    public void SignedInByHandBeforeTheLockIsConfirmed_TheDisplayStaysOn() // LOCK-32
+    {
+        _engine.Configure(LockAndDisplayOff());
+        Samples(-90, 0, 10);
+
+        (_workstation.Progress, _workstation.IsLocked) = (LockProgress.Locked, false); // locked and unlocked since the last tick
+        TickAt(11);
+
+        Assert.Equal(0, _workstation.DisplayOffCount);
+    }
+
+    [Fact]
+    public void ASleepBeforeTheLockIsConfirmed_LeavesTheDisplayOn_ForWhoeverWakesThePc()
+    {
+        _engine.Configure(LockAndDisplayOff());
+        Samples(-90, 0, 10);
+        _engine.Suspend();
+        _workstation.Progress = LockProgress.Locked;
+
+        At(500);
+        _engine.Resume();
+        TickAt(501);
+
+        Assert.Equal(0, _workstation.DisplayOffCount);
+    }
+
     // ----- Only turning the display off -----
 
     [Fact]
