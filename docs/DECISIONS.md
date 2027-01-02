@@ -31,7 +31,7 @@ Not in the macOS app's order.
 `.resx` files with the macOS app's keys, given to classes as `IStrings`. The app follows the Windows display language. The macOS app's translations are used where the English matches; the rest are AI drafts, marked `[draft]` until a speaker of the language has checked them.
 
 ### 23. What the log may contain
-People attach logs to public issues, so passwords, keys, device names and addresses are never written; devices are "device 1", "device 2". Error messages go through a filter that takes out paths and addresses. The lines are in English in every language. A level that logs nearly everything was turned down: too large, harder to read, and it would record the neighbours' devices. The elevated copy of the app writes no log, because a program with administrator rights shouldn't write to a folder that ordinary programs control.
+People attach logs to public issues, so passwords, keys, device names and addresses are never written; devices are "device 1", "device 2". Error messages go through a filter that takes out paths, addresses, account IDs, and the names of the account and the computer. The lines are in English in every language. A level that logs nearly everything was turned down: too large, harder to read, and it would record the neighbours' devices. The elevated copy of the app writes no log, because a program with administrator rights shouldn't write to a folder that ordinary programs control.
 
 ---
 
