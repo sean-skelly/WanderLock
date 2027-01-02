@@ -74,8 +74,9 @@ public interface IUnlockSupport
 }
 
 /// <summary>An unlock request's result, with what else the log should say about it.</summary>
-/// <param name="Problem">The kind of error, if the connection failed in an unusual way: no message, which could hold
-/// private details; otherwise empty.</param>
+/// <param name="Problem">The kind of error, if the connection failed in an unusual way, or why the system refused the sign-in
+/// (<see cref="UnlockRequestResult.PasswordRejected"/>), if that is known: no message, which could hold private details;
+/// otherwise empty.</param>
 public readonly record struct UnlockAnswer(UnlockRequestResult Result, string Problem = "");
 
 /// <summary>

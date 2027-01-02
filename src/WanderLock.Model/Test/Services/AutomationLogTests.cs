@@ -96,6 +96,14 @@ public class AutomationLogTests
     }
 
     [Fact]
+    public void AFailedSignIn_SaysWhy_IfThePlugInDoes()
+    {
+        _automation.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected, "the account is locked (0xC0000234)"));
+
+        Assert.Equal("Can't unlock: the system refused the sign-in: the account is locked (0xC0000234)", Line());
+    }
+
+    [Fact]
     public void ARefusedLock_IsNamed()
     {
         _automation.LockDelayed(new DelayedAwayAction(LockDelay.Refused, AwayReason.Away, AwayOutcome.SessionLocked, Phone, -72));
@@ -210,7 +218,7 @@ public class AutomationLogTests
         _automation.Unlocked(new UnlockRequest(Phone, -58, IsSimulated: false));
         _automation.UnlockedManually();
         _automation.PasswordMissing();
-        _automation.PasswordRejected();
+        _automation.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected));
 
         Assert.Equal(9, _log.Invocations.Select(i => i.Arguments[1]).Distinct().Count());
         Assert.All(_log.Invocations, i => Assert.Equal(LogDetail.Normal, i.Arguments[0]));

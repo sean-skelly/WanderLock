@@ -312,7 +312,7 @@ public sealed class ProximityUnlocker : IDisposable
         if (result == UnlockRequestResult.PasswordRejected)
         {
             current.PasswordWasRejected();
-            _reactions.PasswordRejected();
+            _reactions.PasswordRejected(answer);
             return;
         }
         if (result != UnlockRequestResult.Sent)

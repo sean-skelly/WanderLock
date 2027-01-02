@@ -203,7 +203,7 @@ public class LockNotifierTests
     {
         using var notifier = Create();
 
-        notifier.PasswordRejected();
+        notifier.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected));
         Assert.Equal(("WanderLock", "The stored password didn't work. If your Windows password changed, use Set Password…"),
             _toasts.Shown[LockNotifier.PasswordTag]);
 
@@ -215,7 +215,7 @@ public class LockNotifierTests
     public void AnUnlockByTheApp_RemovesThePasswordNotification()
     {
         using var notifier = Create();
-        notifier.PasswordRejected();
+        notifier.PasswordRejected(new UnlockAnswer(UnlockRequestResult.PasswordRejected));
 
         notifier.Unlocked(new UnlockRequest(Phone, -55, IsSimulated: false));
 

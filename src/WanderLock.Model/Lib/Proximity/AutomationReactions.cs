@@ -81,7 +81,7 @@ public interface IAutomationReaction
     void PasswordMissing() { }
 
     /// <summary>A sign-in with the stored password failed; no more requests until the next lock (once per lock).</summary>
-    void PasswordRejected() { }
+    void PasswordRejected(UnlockAnswer why) { }
 }
 
 /// <summary>
@@ -137,7 +137,7 @@ public sealed class AutomationReactions : IAutomationReaction
 
     public void PasswordMissing() => Tell(part => part.PasswordMissing());
 
-    public void PasswordRejected() => Tell(part => part.PasswordRejected());
+    public void PasswordRejected(UnlockAnswer why) => Tell(part => part.PasswordRejected(why));
 
     private void Tell(Action<IAutomationReaction> news)
     {

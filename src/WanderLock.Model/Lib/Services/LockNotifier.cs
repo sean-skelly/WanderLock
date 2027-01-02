@@ -94,7 +94,7 @@ public sealed class LockNotifier : IAutomationReaction, IDisposable
     public void PasswordMissing() =>
         _toasts.Show(PasswordTag, AppInfo.Name, _strings[Text.PasswordNotSet]);
 
-    public void PasswordRejected() =>
+    public void PasswordRejected(UnlockAnswer why) =>
         _toasts.Show(PasswordTag, AppInfo.Name, _strings[Text.PasswordRejected]);
 
     public void Unlocked(UnlockRequest request) => _toasts.Remove(PasswordTag);

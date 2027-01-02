@@ -4,7 +4,8 @@ namespace WanderLock.Windows.CredentialProvider.Test;
 
 /// <summary>
 /// The message the tray app sends the sign-in plug-in over the named pipe: "BLEU", version, command. It carries no
-/// password: the plug-in keeps that itself. The reply is one status byte.
+/// password: the plug-in keeps that itself. The reply is one status byte, and after a failed sign-in also the two numbers
+/// that Windows gave for it.
 /// </summary>
 public class UnlockProtocolTests
 {
@@ -51,6 +52,36 @@ public class UnlockProtocolTests
         var command = UnlockProtocol.EncodeUnlock();
         command[5] = 99;
         Assert.Equal(UnlockDecodeResult.UnknownCommand, UnlockProtocol.DecodeUnlock(command));
+    }
+
+    [Fact]
+    public void AReply_IsOneByte_WithoutAFailedSignIn()
+    {
+        Assert.Equal([0], UnlockProtocol.EncodeReply(UnlockReply.Accepted));
+        Assert.Equal([1], UnlockProtocol.EncodeReply(new UnlockResponse(UnlockReply.NotLocked, 5, 6))); // the numbers belong to a failed sign-in only
+        Assert.Equal([4], UnlockProtocol.EncodeReply(UnlockReply.PasswordRejected)); // no number is known
+    }
+
+    [Fact]
+    public void AFailedSignIn_IsRepliedWithItsNumbers()
+    {
+        var response = new UnlockResponse(UnlockReply.PasswordRejected, unchecked((int)0xC000006D), unchecked((int)0xC000006A));
+
+        var reply = UnlockProtocol.EncodeReply(response);
+
+        Assert.Equal([4, 0x6D, 0, 0, 0xC0, 0x6A, 0, 0, 0xC0], reply);
+        Assert.Equal(UnlockProtocol.ReplyLength, reply.Length);
+        Assert.Equal(response, UnlockProtocol.DecodeReply(reply));
+    }
+
+    [Theory]
+    [InlineData(1)] // from a plug-in before 1.1
+    [InlineData(5)] // cut off
+    public void AReplyWithoutBothNumbers_IsReadWithoutThem(int length)
+    {
+        byte[] reply = [4, 1, 2, 3, 4, 5, 6, 7, 8];
+
+        Assert.Equal(new UnlockResponse(UnlockReply.PasswordRejected), UnlockProtocol.DecodeReply(reply.AsSpan(..length)));
     }
 
     [Fact]

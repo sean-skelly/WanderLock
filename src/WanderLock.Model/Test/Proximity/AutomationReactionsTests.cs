@@ -17,6 +17,7 @@ public class AutomationReactionsTests
     private static readonly UnlockRequest Request = new(Device: null, Rssi: -55, IsSimulated: false);
 
     private static readonly UnlockAnswer NoAnswer = new(UnlockRequestResult.NoAnswer);
+    private static readonly UnlockAnswer Rejected = new(UnlockRequestResult.PasswordRejected, "wrong password");
 
     /// <summary>A value for each kind of detail, to tell every news of the interface, also news added later.</summary>
     private static readonly Dictionary<Type, object> Details = new()
@@ -72,7 +73,7 @@ public class AutomationReactionsTests
         reactions.Unlocked(Request);
         reactions.UnlockedManually();
         reactions.PasswordMissing();
-        reactions.PasswordRejected();
+        reactions.PasswordRejected(Rejected);
 
         part.Verify(p => p.AutomaticallyLocked(Locked), Times.Once);
         part.Verify(p => p.LockDelayed(Delayed), Times.Once);
@@ -86,7 +87,7 @@ public class AutomationReactionsTests
         part.Verify(p => p.Unlocked(Request), Times.Once);
         part.Verify(p => p.UnlockedManually(), Times.Once);
         part.Verify(p => p.PasswordMissing(), Times.Once);
-        part.Verify(p => p.PasswordRejected(), Times.Once);
+        part.Verify(p => p.PasswordRejected(Rejected), Times.Once);
         part.VerifyNoOtherCalls();
         Assert.Empty(_failures);
     }

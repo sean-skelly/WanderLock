@@ -6,7 +6,7 @@ namespace WanderLock.Windows.CredentialProvider.Test;
 
 /// <summary>
 /// The plug-in's end of the pipe, with real pipes in this process: it answers only the locked session's
-/// user, reads one message, and replies with one byte.
+/// user, reads one message, and replies with one byte, or a few more after a failed sign-in.
 /// </summary>
 public sealed class UnlockPipeServerTests : IDisposable
 {
@@ -23,7 +23,7 @@ public sealed class UnlockPipeServerTests : IDisposable
     private static readonly TimeSpan HangLimit = TimeSpan.FromSeconds(10);
 
     private UnlockPipeServer Start(SecurityIdentifier allowedUser, SecurityIdentifier? extraAccess = null,
-        TimeSpan? timeout = null, Func<UnlockReply>? onUnlock = null)
+        TimeSpan? timeout = null, Func<UnlockResponse>? onUnlock = null)
     {
         _server = new UnlockPipeServer(_pipeName, allowedUser, owner: null, onUnlock ?? (() =>
         {
@@ -75,6 +75,16 @@ public sealed class UnlockPipeServerTests : IDisposable
         Start(CurrentUser);
 
         Assert.Equal((byte)UnlockReply.NotLocked, Send(_pipeName, UnlockProtocol.EncodeUnlock()));
+    }
+
+    [Fact]
+    public void AnAppFromBeforeTheNumbers_StillGetsTheReply_AndSoDoesTheNextOne()
+    {
+        // It reads one byte and hangs up, although the reply after a failed sign-in is longer now.
+        Start(CurrentUser, onUnlock: () => new UnlockResponse(UnlockReply.PasswordRejected, 1, 2));
+
+        Assert.Equal((byte)UnlockReply.PasswordRejected, Send(_pipeName, UnlockProtocol.EncodeUnlock()));
+        Assert.Equal((byte)UnlockReply.PasswordRejected, Send(_pipeName, UnlockProtocol.EncodeUnlock()));
     }
 
     [Fact]

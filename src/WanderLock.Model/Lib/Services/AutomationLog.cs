@@ -113,7 +113,13 @@ public sealed class AutomationLog(ILog log, IIdleTimeSource idle, ProximityMonit
 
     public void PasswordMissing() => _log.Info($"Can't unlock: no password is stored, or it can't be read");
 
-    public void PasswordRejected() => _log.Info($"Can't unlock: Windows rejected the stored password");
+    public void PasswordRejected(UnlockAnswer why)
+    {
+        if (why.Problem.Length == 0) // from a sign-in plug-in that doesn't say why
+            _log.Info($"Can't unlock: Windows rejected the stored password");
+        else
+            _log.Info($"Can't unlock: the system refused the sign-in: {why.Problem}");
+    }
 
     /// <summary>Why the PC locks: a lost signal by how long it waited, since the last signal may have been strong.</summary>
     private string Why(AwayReason reason, int? rssi) => reason == AwayReason.Lost

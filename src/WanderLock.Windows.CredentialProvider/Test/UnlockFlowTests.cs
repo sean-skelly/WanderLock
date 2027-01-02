@@ -248,6 +248,27 @@ public sealed unsafe partial class UnlockFlowTests
     }
 
     [Fact]
+    public void AfterAFailedSignIn_TheAppIsToldTheNumbers()
+    {
+        LockScreen();
+        Request(_provider, "pw");
+        OfferedCredential().ReportResult(unchecked((int)0xC000006E), unchecked((int)0xC0000071), out _, out _); // the password expired
+
+        Assert.Equal(new UnlockResponse(UnlockReply.PasswordRejected, unchecked((int)0xC000006E), unchecked((int)0xC0000071)), _provider.AnswerRequest());
+        _provider.UnAdvise();
+        Assert.Equal(new UnlockResponse(UnlockReply.NotLocked), _provider.AnswerRequest());
+    }
+
+    [Fact]
+    public void WithoutAFailedSignIn_TheAppIsToldNoNumbers()
+    {
+        _stored = "pw";
+        LockScreen();
+
+        Assert.Equal(new UnlockResponse(UnlockReply.Accepted), _provider.AnswerRequest());
+    }
+
+    [Fact]
     public void AfterAFailedSignIn_FurtherRequestsAreRefused_UntilTheNextLock()
     {
         // One wrong password only: Windows locks local accounts out after 10 by default.
