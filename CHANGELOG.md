@@ -6,6 +6,7 @@ What is new in each version of WanderLock, for the people who use it. The newest
 
 ### Improved
 
+- **The log says more about what went wrong.** If installing or removing unlock support or setting the password fails, it now has the error's number and the step that failed. It also tells when your own script ends with an error.
 - **Your devices and settings survive going back to an older version.** From this version on, the app keeps settings that it doesn't know, so they are still there when you update again. Going back to 0.2.0 or older can still lose what is new. Before an update changes your settings for the first time, the app keeps a copy of them, called `settings.previous.json`, in `%APPDATA%\WanderLock`.
 - **Uses less memory after you have opened the About window.** Until now, opening it once could take about 40 MB more than needed, until you quit the app.
 - **Uses less processor time while your phone is near the PC.** While the menu is closed, the app now listens only to devices from your phone's maker, once it knows that it hears your phone that way. When you open the menu, devices from other makers can take a few seconds to appear in the list.

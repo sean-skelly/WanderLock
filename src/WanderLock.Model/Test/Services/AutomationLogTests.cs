@@ -80,11 +80,19 @@ public class AutomationLogTests
         var failures = Enum.GetValues<UnlockRequestResult>().Except([UnlockRequestResult.Sent, UnlockRequestResult.PasswordRejected, UnlockRequestResult.NoPassword]).ToList();
 
         foreach (var failure in failures)
-            _automation.UnlockNotSent(failure);
+            _automation.UnlockNotSent(new UnlockAnswer(failure));
 
         var lines = _log.Invocations.Select(i => (string)i.Arguments[1]!).ToList();
         Assert.Equal(failures.Count, lines.Distinct().Count());
         Assert.All(lines, line => Assert.StartsWith("Can't unlock: ", line));
+    }
+
+    [Fact]
+    public void AFailedConnection_SaysWhichError()
+    {
+        _automation.UnlockNotSent(new UnlockAnswer(UnlockRequestResult.Failed, "IOException 0x8007006D"));
+
+        Assert.Equal("Can't unlock: the connection to the sign-in plug-in failed (IOException 0x8007006D)", Line());
     }
 
     [Fact]

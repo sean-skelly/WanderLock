@@ -302,7 +302,8 @@ public sealed class ProximityUnlocker : IDisposable
         }
 
         current.AttemptMade(now);
-        var result = _requester.RequestUnlock();
+        var answer = _requester.RequestUnlock();
+        var result = answer.Result;
         if (result == UnlockRequestResult.NoPassword) // there is one, but the plug-in can't read it
         {
             WarnAboutMissingPassword(current);
@@ -318,7 +319,7 @@ public sealed class ProximityUnlocker : IDisposable
         {
             // The plug-in didn't take it, so an unlock now is someone else's; a later tick may try again.
             if (current.ShouldReportNotSent(result))
-                _reactions.UnlockNotSent(result);
+                _reactions.UnlockNotSent(answer);
             return;
         }
         var request = new UnlockRequest(_device, _rssi, IsSimulated: false);

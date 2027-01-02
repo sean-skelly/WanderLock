@@ -23,12 +23,16 @@ public sealed class SetPasswordViewModel(IPasswordStore store, IStrings strings)
     /// <summary>Why the last <see cref="Save"/> or <see cref="Remove"/> failed, or empty.</summary>
     public string Error { get; private set; } = "";
 
+    /// <summary>The error behind <see cref="Error"/>, for the log; null if there was none, as with an empty password.</summary>
+    public Exception? Failure { get; private set; }
+
     /// <summary>Store the password; false (with <see cref="Error"/>) if it is empty or can't be written.</summary>
     public bool Save(string password)
     {
         if (string.IsNullOrEmpty(password))
         {
             Error = _strings[Text.PasswordEmpty];
+            Failure = null;
             return false;
         }
 
@@ -44,11 +48,13 @@ public sealed class SetPasswordViewModel(IPasswordStore store, IStrings strings)
         {
             change();
             Error = "";
+            Failure = null;
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
         {
             Error = _strings.Format(failed, ex.Message);
+            Failure = ex;
             return false;
         }
     }

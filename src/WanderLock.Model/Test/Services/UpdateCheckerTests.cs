@@ -51,12 +51,12 @@ public sealed class UpdateCheckerTests
 
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        _log.Verify(l => l.Write(LogDetail.Normal, "The update check failed: HttpRequestException: offline"), Times.Once);
+        _log.Verify(l => l.Write(LogDetail.Normal, "Update check (asked for) failed: HttpRequestException: offline"), Times.Once);
     }
 
     [Theory]
-    [InlineData("v1.3.0", "Update check: v1.3.0 is available")]
-    [InlineData("v1.2.0", "Update check: this version is up to date")]
+    [InlineData("v1.3.0", "Update check (asked for): v1.3.0 is available")]
+    [InlineData("v1.2.0", "Update check (asked for): this version is up to date")]
     public async Task ACheckThatWorks_IsLogged(string tag, string expected)
     {
         Release(tag);
@@ -73,7 +73,20 @@ public sealed class UpdateCheckerTests
 
         await Create().CheckNowAsync(TestContext.Current.CancellationToken);
 
-        _log.Verify(l => l.Write(LogDetail.Normal, "The update check failed: the answer isn't a release"), Times.Once);
+        _log.Verify(l => l.Write(LogDetail.Normal, "Update check (asked for) failed: the answer isn't a release"), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(false, "Update check (automatic): v1.3.0 is available")]
+    [InlineData(true, "Update check (automatic) failed: HttpRequestException: offline")]
+    public async Task AnAutomaticCheck_IsLoggedAsOne(bool isOffline, string expected)
+    {
+        if (isOffline)
+            _source.Setup(s => s.GetLatestReleaseJsonAsync(It.IsAny<CancellationToken>())).ThrowsAsync(new HttpRequestException("offline"));
+
+        await Create("1.2.0").CheckIfDueAsync(TestContext.Current.CancellationToken);
+
+        _log.Verify(l => l.Write(LogDetail.Normal, expected), Times.Once);
     }
 
     [Fact]

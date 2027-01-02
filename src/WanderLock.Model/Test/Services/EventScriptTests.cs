@@ -136,6 +136,25 @@ public sealed class EventScriptTests : IDisposable
         log.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(1, "The event script ended with error code 1: away")]
+    [InlineData(-1073741510, "The event script ended with error code -1073741510: away")]
+    public void AScriptThatEndsWithAnError_IsLogged(int exitCode, string? expected)
+    {
+        File.WriteAllText(ScriptPath, "# test");
+        var lines = new List<string>();
+        var log = new Mock<ILog>();
+        log.Setup(l => l.Write(LogDetail.Normal, It.IsAny<string>())).Callback((LogDetail _, string line) => lines.Add(line));
+        new EventScript(_monitor, _ble, _launcher.Object, Command, log.Object).Run("away", Tag, -90);
+        var ended = Assert.IsType<Action<int>>(Assert.Single(_launcher.Invocations).Arguments[2]);
+        Assert.Equal(["Started the event script: away"], lines); // it doesn't wait
+
+        ended(exitCode);
+
+        Assert.Equal(expected is null ? [] : [expected], lines.Skip(1));
+    }
+
     [Fact]
     public void Run_WithoutAScript_DoesNothing()
     {
@@ -358,7 +377,7 @@ public sealed class EventScriptTests : IDisposable
     {
         File.WriteAllText(ScriptPath, "# test");
         var throwing = new Mock<IProcessLauncher>();
-        throwing.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>()))
+        throwing.Setup(l => l.Start(It.IsAny<string>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<Action<int>?>()))
             .Throws(new System.ComponentModel.Win32Exception("not found"));
         var script = new EventScript(_monitor, _ble, throwing.Object, Command, NoLog.Instance);
 

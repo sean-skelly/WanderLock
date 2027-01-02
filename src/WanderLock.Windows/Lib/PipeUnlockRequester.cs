@@ -25,7 +25,7 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
 
     public string PipeName { get; } = pipeName ?? UnlockProtocol.PipeName(Process.GetCurrentProcess().SessionId);
 
-    public UnlockRequestResult RequestUnlock()
+    public UnlockAnswer RequestUnlock()
     {
         try
         {
@@ -38,15 +38,15 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
 
             var owner = pipe.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
             if (!ExpectedOwner.Equals(owner))
-                return UnlockRequestResult.NotTrusted;
+                return new UnlockAnswer(UnlockRequestResult.NotTrusted);
 
             var reply = new byte[1];
             using var limit = new CancellationTokenSource(_timeout);
             // Waiting here is safe: pipe I/O completes on the thread pool, never needing the UI thread.
             if (ExchangeAsync(pipe, UnlockProtocol.EncodeUnlock(), reply, limit.Token).GetAwaiter().GetResult() != 1)
-                return UnlockRequestResult.NoAnswer;
+                return new UnlockAnswer(UnlockRequestResult.NoAnswer);
 #pragma warning disable IDE0055 // aligned by hand
-            return (UnlockReply)reply[0] switch
+            var result = (UnlockReply)reply[0] switch
             {
                 UnlockReply.Accepted         => UnlockRequestResult.Sent,
                 UnlockReply.PasswordRejected => UnlockRequestResult.PasswordRejected,
@@ -56,18 +56,26 @@ public sealed class PipeUnlockRequester(SecurityIdentifier? expectedOwner = null
                 _                            => UnlockRequestResult.Failed,
             };
 #pragma warning restore IDE0055
+            return new UnlockAnswer(result, result == UnlockRequestResult.Failed ? $"it answered {reply[0]}" : "");
         }
         catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException
             or InvalidOperationException or OperationCanceledException)
         {
             return ex switch
             {
-                TimeoutException => UnlockRequestResult.NotListening, // only connecting throws it
-                OperationCanceledException => UnlockRequestResult.NoAnswer, // not in time, so it hasn't accepted
-                UnauthorizedAccessException => UnlockRequestResult.AccessDenied,
-                _ => UnlockRequestResult.Failed,
+                TimeoutException => new UnlockAnswer(UnlockRequestResult.NotListening), // only connecting throws it
+                OperationCanceledException => new UnlockAnswer(UnlockRequestResult.NoAnswer), // not in time, so it hasn't accepted
+                UnauthorizedAccessException => new UnlockAnswer(UnlockRequestResult.AccessDenied),
+                _ => new UnlockAnswer(UnlockRequestResult.Failed, Describe(ex)),
             };
         }
+    }
+
+    /// <summary>The kind of error, for the log: its message could hold private details.</summary>
+    public static string Describe(Exception error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        return FormattableString.Invariant($"{error.GetType().Name} 0x{error.HResult:X8}");
     }
 
     /// <summary>Send the request and read the one-byte reply; the number of bytes read.</summary>

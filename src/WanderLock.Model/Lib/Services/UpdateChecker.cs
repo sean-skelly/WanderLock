@@ -96,7 +96,11 @@ public sealed class UpdateChecker
     /// The menu's Check for Updates…: always contacts GitHub, remembers or clears the pending update, and
     /// doesn't notify (the caller shows the result).
     /// </summary>
-    public async Task<UpdateCheckResult> CheckNowAsync(CancellationToken cancellationToken = default)
+    public Task<UpdateCheckResult> CheckNowAsync(CancellationToken cancellationToken = default) =>
+        CheckAsync("Update check (asked for)", cancellationToken);
+
+    /// <param name="what">What the log calls this check.</param>
+    private async Task<UpdateCheckResult> CheckAsync(string what, CancellationToken cancellationToken)
     {
         string json;
         try
@@ -106,13 +110,13 @@ public sealed class UpdateChecker
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException)
         {
             if (!cancellationToken.IsCancellationRequested) // the app is stopping: no problem
-                _log.Problem("The update check failed", ex);
+                _log.Problem($"{what} failed", ex);
             return new UpdateCheckResult(UpdateCheckStatus.Failed, Error: ex.Message);
         }
 
         if (ParseRelease(json) is not { } release)
         {
-            _log.Info($"The update check failed: the answer isn't a release");
+            _log.Info($"{what} failed: the answer isn't a release");
             return new UpdateCheckResult(UpdateCheckStatus.Failed, Error: _strings[Text.UpdateInvalidResponse]);
         }
 
@@ -126,7 +130,7 @@ public sealed class UpdateChecker
                 ? new PendingUpdate(release.Version, download?.OriginalString, release.ReleaseUrl.OriginalString, release.ImportantBefore)
                 : null;
         }); // if it can't be saved, it still applies until the app stops
-        _log.Info($"Update check: {(isNewer ? $"{release.Version} is available{(isImportant ? ", and important" : "")}" : "this version is up to date")}");
+        _log.Info($"{what}: {(isNewer ? $"{release.Version} is available{(isImportant ? ", and important" : "")}" : "this version is up to date")}");
         return isNewer
             ? new UpdateCheckResult(UpdateCheckStatus.Available, release.Version, download, release.ReleaseUrl, IsImportant: isImportant)
             : new UpdateCheckResult(UpdateCheckStatus.UpToDate, release.Version, ReleaseUrl: release.ReleaseUrl);
@@ -151,7 +155,7 @@ public sealed class UpdateChecker
             && since >= TimeSpan.Zero && since < Interval)
             return;
 
-        var result = await CheckNowAsync(cancellationToken);
+        var result = await CheckAsync("Update check (automatic)", cancellationToken);
         if (result.Status != UpdateCheckStatus.Available || (result.IsImportant ? _importantNotified == result.Version : _notified))
             return;
         _notified = true;
