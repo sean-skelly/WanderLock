@@ -35,6 +35,7 @@ public sealed class DeviceMenu(IBleService ble, ProximityMonitor monitor, Device
         if (!_ble.IsBluetoothAvailable)
             items.Add(TrayMenuItem.Label(_strings.DescribeBluetoothError(_ble.LastBluetoothError), key: "bluetooth-error"));
 
+        _ble.ListenToAllForNow(); // the menu is open, and builds this again every second
         var monitored = _ble.GetMonitoredUuids();
         var nearby = _ble.GetNearbyDevices();
         var nearbyIds = nearby.Select(d => d.Uuid).ToHashSet();

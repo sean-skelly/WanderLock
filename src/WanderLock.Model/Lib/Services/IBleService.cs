@@ -21,6 +21,12 @@ public interface IBleService : IDeviceDirectory, IBluetoothStatus
     /// <summary>Called once a second: retries scanning after a failure.</summary>
     void Tick();
 
+    /// <summary>
+    /// Listen to all devices for a while, as the user looks at the list: otherwise only those of the chosen devices' maker
+    /// may be heard, which takes less processor time. Call it again for as long as that lasts.
+    /// </summary>
+    void ListenToAllForNow();
+
     /// <summary>The devices heard recently, strongest first, without waiting.</summary>
     List<Device> GetNearbyDevices();
 

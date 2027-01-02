@@ -25,6 +25,24 @@ public class WinRtAdvertisementSourceTests
         Assert.Equal(BleAddressType.Random, advertisement.Sender.AddressType);
     }
 
+    [Fact]
+    public void ForOneMaker_TheFilterAsksForItsCompanyId_AndElseForNothing()
+    {
+        var section = Assert.Single(WinRtAdvertisementSource.FilterFor(0x004C).Advertisement.ManufacturerData);
+        Assert.Equal(0x004C, section.CompanyId);
+        Assert.Equal(0u, section.Data?.Length ?? 0); // whatever it sends
+
+        Assert.Empty(WinRtAdvertisementSource.FilterFor(null).Advertisement.ManufacturerData);
+    }
+
+    [Fact]
+    public void BeforeScanning_ThereIsNothingToChange()
+    {
+        using var source = new WinRtAdvertisementSource(null);
+
+        Assert.False(source.ListenOnlyTo(0x004C));
+    }
+
     [Theory]
     [InlineData(BluetoothAddressType.Public, BleAddressType.Public)]
     [InlineData(BluetoothAddressType.Random, BleAddressType.Random)]

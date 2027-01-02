@@ -40,6 +40,13 @@ public interface IAdvertisementSource
 
     void Stop();
 
+    /// <summary>
+    /// Report only what is sent with this maker's company ID from now on, or everything if null, without a pause in
+    /// between. <see cref="Start"/> begins with everything.
+    /// </summary>
+    /// <returns>False if that isn't possible (now, or ever); then nothing changes.</returns>
+    bool ListenOnlyTo(ushort? companyId) => false;
+
     /// <summary>Called about once a second by the app while scanning; only the simulated source uses it.</summary>
     void Tick() { }
 
